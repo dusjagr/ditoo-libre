@@ -200,10 +200,10 @@ See [docs/PROTOCOL.md](docs/PROTOCOL.md) for the full RFCOMM Channel 1 packet fo
 
 `android/` packages the exact same graphical web interface (**Live Hub**, **Controls & Alarms**, and **16×16 Pixel Studio**) into a standalone Android APK backed by native Classic Bluetooth RFCOMM (`BluetoothSocket`) — no terminal, Termux, or PC server required.
 
-### How to Build or Download the APK
+### How to Install the APK (1-Tap)
 
-1. **GitHub Actions (recommended):** Push to GitHub and download the `ditoo-libre-android-debug-apk` artifact from the **Build Android APK** workflow (`.github/workflows/android-apk.yml`).
-2. **Android Studio:** Open the `android/` folder in Android Studio (JDK 17, Android SDK 35) and click **Run** or **Build APK(s)**.
+1. **Direct Download (easiest — no unzipping, no GitHub login):** Open [Releases → `ditoo-libre.apk`](https://github.com/dusjagr/ditoo-libre/releases/download/latest/ditoo-libre.apk) directly on your Android phone, then tap **Open → Install** (if Google Play Protect warns about an unrecognized developer, tap **More details → Install anyway**).
+2. **Android Studio (build from source):** Open the `android/` folder in Android Studio (JDK 17, Android SDK 35) and click **Run** or **Build APK(s)**.
 
 ### Using It on Your Phone
 

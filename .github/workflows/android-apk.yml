@@ -2,6 +2,8 @@ name: Build Android APK
 
 on:
   push:
+    branches:
+      - main
     paths:
       - "android/**"
       - "web/**"
@@ -12,6 +14,9 @@ on:
       - "web/**"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -36,8 +41,25 @@ jobs:
         working-directory: android
         run: gradle testDebugUnitTest assembleDebug
 
+      - name: Copy raw APK with clean filename
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk ditoo-libre.apk
+
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ditoo-libre-apk-build-${{ github.run_number }}
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ditoo-libre.apk
+
+      - name: Publish direct 1-tap APK to GitHub Release (latest)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest ditoo-libre.apk --clobber
+            gh release edit latest --notes "Direct 1-tap Android APK (build #${{ github.run_number }}, commit ${{ github.sha }}). Tap \`ditoo-libre.apk\` on your Android phone to download & install without unzipping."
+          else
+            gh release create latest ditoo-libre.apk \
+              --title "ditoo-libre Android APK (latest)" \
+              --notes "Direct 1-tap Android APK (build #${{ github.run_number }}, commit ${{ github.sha }}). Tap \`ditoo-libre.apk\` on your Android phone to download & install without unzipping."
+          fi
