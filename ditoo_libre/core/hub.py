@@ -287,6 +287,9 @@ class DitooHub:
                         "override": hub.override_active,
                     })
                     return
+                if path == "/api/events":
+                    self._send_json(200, {"ok": True, "events": []})
+                    return
                 if path == "/api/live":
                     self._send_json(200, {
                         "ok": True,

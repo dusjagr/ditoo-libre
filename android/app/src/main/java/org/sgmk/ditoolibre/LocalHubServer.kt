@@ -187,6 +187,11 @@ class LocalHubServer(
                         .put("override", overrideActive),
                 )
             }
+            "/api/events" -> {
+                val arr = JSONArray()
+                for (ev in bt.drainButtonEvents()) arr.put(ev)
+                sendJson(out, 200, JSONObject().put("ok", true).put("events", arr))
+            }
             "/api/live" -> {
                 val obj = JSONObject()
                     .put("ok", true)

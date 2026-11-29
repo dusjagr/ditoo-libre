@@ -15,6 +15,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
 
 data class PairedDitoo(val name: String, val mac: String)
 
@@ -22,12 +23,31 @@ class DitooBluetooth(private val context: Context) {
 
     companion object {
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+        private const val MID_VOL = 12
     }
 
     private val lock = Any()
     private var socket: BluetoothSocket? = null
     private var outStream: OutputStream? = null
     private var inStream: InputStream? = null
+    private var rxThread: Thread? = null
+
+    @Volatile private var queryingAlarms: Boolean = false
+    @Volatile private var lastVol: Int? = null
+    private val buttonEvents = ConcurrentLinkedQueue<String>()
+
+    fun pushButtonEvent(ev: String) {
+        if (buttonEvents.size < 64) buttonEvents.add(ev)
+    }
+
+    fun drainButtonEvents(): List<String> {
+        val out = mutableListOf<String>()
+        while (true) {
+            val ev = buttonEvents.poll() ?: break
+            out.add(ev)
+        }
+        return out
+    }
 
     @Volatile
     var selectedMac: String? = null
@@ -133,6 +153,7 @@ class DitooBluetooth(private val context: Context) {
             socket = sock
             outStream = sock.outputStream
             inStream = sock.inputStream
+            lastVol = null
             try {
                 outStream?.write(DitooProtocol.cmdBrightness(brightness))
                 outStream?.flush()
@@ -140,7 +161,79 @@ class DitooBluetooth(private val context: Context) {
                 closeUnlocked()
                 throw e
             }
+            startRxThreadUnlocked(sock)
         }
+    }
+
+    private fun startRxThreadUnlocked(sock: BluetoothSocket) {
+        rxThread?.interrupt()
+        val th = Thread {
+            val rxBuf = mutableListOf<Byte>()
+            val tmp = ByteArray(256)
+            var suppressMidUntil = 0L
+            while (!Thread.currentThread().isInterrupted && sock.isConnected) {
+                if (queryingAlarms) {
+                    try {
+                        Thread.sleep(30)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                    continue
+                }
+                val n = try {
+                    val ins = sock.inputStream
+                    val avail = ins.available()
+                    if (avail > 0) ins.read(tmp, 0, minOf(avail, tmp.size)) else 0
+                } catch (_: IOException) {
+                    break
+                }
+                if (n <= 0) {
+                    try {
+                        Thread.sleep(25)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                    continue
+                }
+                for (i in 0 until n) rxBuf.add(tmp[i])
+                for (pkt in DitooProtocol.parsePackets(rxBuf)) {
+                    if (pkt.size < 6) continue
+                    val payload = pkt.copyOfRange(3, pkt.size - 3)
+                    if (payload.size >= 3 &&
+                        (payload[0].toInt() and 0xFF) == 0x04 &&
+                        (payload[2].toInt() and 0xFF) == 0x55
+                    ) {
+                        val cmd = payload[1].toInt() and 0xFF
+                        when (cmd) {
+                            0x09 -> if (payload.size >= 4) {
+                                val vol = payload[3].toInt() and 0xFF
+                                val prev = lastVol
+                                lastVol = vol
+                                val now = System.currentTimeMillis()
+                                if (prev != null && now >= suppressMidUntil) {
+                                    if (vol > prev || (vol == 16 && prev == 16)) {
+                                        pushButtonEvent("vol_up")
+                                    } else if (vol < prev || (vol == 0 && prev == 0)) {
+                                        pushButtonEvent("vol_down")
+                                    }
+                                    if (vol <= 2 || vol >= 14) {
+                                        suppressMidUntil = now + 450L
+                                        lastVol = MID_VOL
+                                        sendPacket(DitooProtocol.cmdVolume(MID_VOL))
+                                    }
+                                }
+                            }
+                            0x46 -> pushButtonEvent("sun")
+                        }
+                    }
+                }
+            }
+        }.apply {
+            isDaemon = true
+            name = "DitooRx"
+            start()
+        }
+        rxThread = th
     }
 
     fun sendPacket(pkt: ByteArray): Boolean {
@@ -183,37 +276,45 @@ class DitooBluetooth(private val context: Context) {
 
     fun queryAlarms(timeoutMs: Long = 1200L): List<AlarmSlot> {
         if (!isConnected) connect()
-        synchronized(lock) {
-            val ins = inStream ?: throw IOException("Not connected")
-            // Drain any stale buffered bytes first
-            while (ins.available() > 0) {
-                ins.skip(ins.available().toLong())
-            }
-            val out = outStream ?: throw IOException("Not connected")
-            out.write(DitooProtocol.cmdGetAlarms())
-            out.flush()
-
-            val deadline = System.currentTimeMillis() + timeoutMs
-            val buf = ByteArrayOutputStream()
-            val tmp = ByteArray(1024)
-            while (System.currentTimeMillis() < deadline) {
-                val avail = ins.available()
-                if (avail > 0) {
-                    val n = ins.read(tmp, 0, minOf(avail, tmp.size))
-                    if (n > 0) {
-                        buf.write(tmp, 0, n)
-                        val alarms = DitooProtocol.parseAlarmsResponse(buf.toByteArray())
-                        if (alarms.isNotEmpty()) return alarms
-                    }
-                } else {
-                    Thread.sleep(40)
+        queryingAlarms = true
+        try {
+            Thread.sleep(40)
+            synchronized(lock) {
+                val ins = inStream ?: throw IOException("Not connected")
+                // Drain any stale buffered bytes first
+                while (ins.available() > 0) {
+                    ins.skip(ins.available().toLong())
                 }
+                val out = outStream ?: throw IOException("Not connected")
+                out.write(DitooProtocol.cmdGetAlarms())
+                out.flush()
+
+                val deadline = System.currentTimeMillis() + timeoutMs
+                val buf = ByteArrayOutputStream()
+                val tmp = ByteArray(1024)
+                while (System.currentTimeMillis() < deadline) {
+                    val avail = ins.available()
+                    if (avail > 0) {
+                        val n = ins.read(tmp, 0, minOf(avail, tmp.size))
+                        if (n > 0) {
+                            buf.write(tmp, 0, n)
+                            val alarms = DitooProtocol.parseAlarmsResponse(buf.toByteArray())
+                            if (alarms.isNotEmpty()) return alarms
+                        }
+                    } else {
+                        Thread.sleep(40)
+                    }
+                }
+                return DitooProtocol.parseAlarmsResponse(buf.toByteArray())
             }
-            return DitooProtocol.parseAlarmsResponse(buf.toByteArray())
+        } finally {
+            queryingAlarms = false
         }
     }
 
     private fun closeUnlocked() {
+        rxThread?.interrupt()
+        rxThread = null
         try {
             inStream?.close()
         } catch (_: IOException) {
