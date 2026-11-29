@@ -115,6 +115,7 @@
       <div style="text-align:center; margin-top:12px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
         <button class="btn" onclick="cycleActive(-1)">◀ Prev</button>
         <button class="btn" onclick="cycleActive(1)">Next ▶</button>
+        <button class="btn" onclick="showClock()">🕒 Clock</button>
         <button class="btn" onclick="stopAuto()">⏹ Stop</button>
         <button class="btn primary" id="uploadBtn" onclick="uploadSelectedLoop()">🎞️ Upload Loop (0x49)</button>
       </div>
@@ -126,7 +127,7 @@
           <button id="tabPremade" class="tab-btn active" onclick="switchTab('premade', true)">📡 Streamed Visuals (12)</button>
           <button id="tabViz" class="tab-btn" onclick="switchTab('viz', true)">🎵 Original Audio-Reactive Visuals (12)</button>
         </div>
-        <div class="hint" id="tabHint">Our own 16×16 visuals streamed over BT (not audio-reactive) · ◀/▶ cycle · Lever switches mode</div>
+        <div class="hint" id="tabHint">Our own 16×16 visuals streamed over BT (not audio-reactive) · ☼ Sun or ◀/▶ cycles (+ Clock)</div>
       </div>
 
       <div id="premadeGrid" class="presets"></div>
@@ -300,6 +301,7 @@ const VIZ_LIST = [
 let activeTab = 'premade'; // 'premade' | 'viz'
 let selectedKind = 'dingir';
 let activeVizIdx = 0;
+let showingClock = false;
 let latestFrames = {};
 
 function draw16(canvas, pixels) {
@@ -375,8 +377,8 @@ function switchTab(tab, triggerOnDitoo = false) {
   vizGrid.classList.toggle('hidden', tab !== 'viz');
   document.getElementById('uploadBtn').classList.toggle('hidden', tab !== 'premade');
   document.getElementById('tabHint').textContent = tab === 'premade'
-    ? 'Our own 16×16 visuals streamed over BT (not audio-reactive) · ◀/▶ cycle · Lever switches mode'
-    : 'Original built-in Ditoo ROM visuals played internally (audio-reactive) · ◀/▶ cycle · Lever switches mode';
+    ? 'Our own 16×16 visuals streamed over BT (not audio-reactive) · ☼ Sun or ◀/▶ cycles (+ Clock)'
+    : 'Original built-in Ditoo ROM visuals played internally (audio-reactive) · ☼ Sun or ◀/▶ cycles (+ Clock)';
   if (triggerOnDitoo) {
     if (tab === 'premade') sendPreset(selectedKind, PRESET_LABELS[selectedKind]);
     else selectViz(activeVizIdx);
@@ -384,6 +386,7 @@ function switchTab(tab, triggerOnDitoo = false) {
 }
 
 async function sendPreset(kind, label) {
+  showingClock = false;
   activeTab = 'premade';
   switchTab('premade', false);
   setActivePremadeCard(kind);
@@ -403,6 +406,7 @@ async function sendPreset(kind, label) {
 }
 
 async function selectViz(idx) {
+  showingClock = false;
   activeTab = 'viz';
   switchTab('viz', false);
   setActiveVizCard(idx);
@@ -422,11 +426,61 @@ async function selectViz(idx) {
   }
 }
 
-function cycleActive(delta) {
+async function showClock() {
+  showingClock = true;
+  setActivePremadeCard('');
+  for (const item of VIZ_LIST) {
+    document.getElementById('viz_' + item.id)?.classList.remove('active');
+  }
+  const cx = document.getElementById('liveCanvas').getContext('2d');
+  cx.fillStyle = '#050408';
+  cx.fillRect(0, 0, 16, 16);
+  cx.fillStyle = '#00f0dc';
+  // Minimal 16x16 clock icon
+  cx.fillRect(2, 5, 1, 6); cx.fillRect(3, 5, 2, 1); cx.fillRect(3, 10, 2, 1); cx.fillRect(5, 5, 1, 6);
+  cx.fillRect(7, 6, 1, 1); cx.fillRect(7, 9, 1, 1);
+  cx.fillRect(9, 5, 1, 6); cx.fillRect(10, 5, 2, 1); cx.fillRect(10, 10, 2, 1); cx.fillRect(12, 5, 1, 6);
+  document.getElementById('liveMeta').textContent = '🕒 Native Ditoo Clock';
+  try {
+    await fetch('/api/cmd', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'clock', clock_type: 0, show_time: true, rgb: [0, 240, 220] })
+    });
+  } catch (e) {}
+}
+
+function cycleActive(delta, includeClock = false) {
   if (activeTab === 'viz') {
+    if (includeClock) {
+      if (showingClock) {
+        selectViz(delta > 0 ? 0 : VIZ_LIST.length - 1);
+      } else if (delta > 0 && activeVizIdx === VIZ_LIST.length - 1) {
+        showClock();
+      } else if (delta < 0 && activeVizIdx === 0) {
+        showClock();
+      } else {
+        selectViz(activeVizIdx + delta);
+      }
+      return;
+    }
     selectViz(activeVizIdx + delta);
   } else {
     const curIdx = Math.max(0, PRESET_KEYS.indexOf(selectedKind));
+    if (includeClock) {
+      if (showingClock) {
+        const idx = delta > 0 ? 0 : PRESET_KEYS.length - 1;
+        sendPreset(PRESET_KEYS[idx], PRESET_LABELS[PRESET_KEYS[idx]]);
+      } else if (delta > 0 && curIdx === PRESET_KEYS.length - 1) {
+        showClock();
+      } else if (delta < 0 && curIdx === 0) {
+        showClock();
+      } else {
+        const nextIdx = (curIdx + delta + PRESET_KEYS.length) % PRESET_KEYS.length;
+        sendPreset(PRESET_KEYS[nextIdx], PRESET_LABELS[PRESET_KEYS[nextIdx]]);
+      }
+      return;
+    }
     const nextIdx = (curIdx + delta + PRESET_KEYS.length) % PRESET_KEYS.length;
     const kind = PRESET_KEYS[nextIdx];
     sendPreset(kind, PRESET_LABELS[kind]);
@@ -473,7 +527,7 @@ window.addEventListener('keydown', e => {
   else if (e.key === ' ') { e.preventDefault(); switchTab(activeTab === 'premade' ? 'viz' : 'premade', true); }
 });
 
-// Ditoo physical button polling (◀ Prev, ▶ Next, Lever switches Premade <-> Music Viz)
+// Ditoo physical button polling (☼ Sun cycles visuals + Clock without touching music apps; ◀/▶/Lever on Linux)
 let pollingEv = false;
 setInterval(() => {
   if (pollingEv) return;
@@ -483,8 +537,9 @@ setInterval(() => {
     .then(j => {
       if (j && Array.isArray(j.events)) {
         for (const ev of j.events) {
-          if (ev === 'prev') cycleActive(-1);
-          else if (ev === 'next') cycleActive(1);
+          if (ev === 'prev') cycleActive(-1, true);
+          else if (ev === 'next') cycleActive(1, true);
+          else if (ev === 'sun') setTimeout(() => cycleActive(1, true), 110);
           else if (ev === 'lever') switchTab(activeTab === 'premade' ? 'viz' : 'premade', true);
         }
       }
