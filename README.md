@@ -26,6 +26,19 @@ Control your Ditoo's 16×16 LED matrix, music visualizers, clock, alarms, mood l
 
 ---
 
+## Interface Tour
+
+| Controls, 12 Music Visualizers & 10-Slot Alarms (`/controls`) | 16×16 Pixel & Animation Studio (`/studio`) |
+| :---: | :---: |
+| <img src="docs/images/web_controls.png" alt="ditoo-libre Controls, Music Visualizers and Alarms" width="440"> | <img src="docs/images/web_studio.png" alt="ditoo-libre 16x16 Pixel and Animation Studio" width="440"> |
+
+<p align="center">
+  <strong>Playable 16×16 C64 Bruce Lee (<code>/bruce</code>)</strong><br>
+  <img src="docs/images/web_bruce.png" alt="ditoo-libre Playable 16x16 C64 Bruce Lee Game" width="520">
+</p>
+
+---
+
 ## Option 1: Use on Android (Easiest — 1-Tap Install)
 
 No computer or terminal needed — the Android app gives you the full graphical interface directly on your phone over Bluetooth.
