@@ -52,5 +52,5 @@ Physical button presses on the Ditoo arrive in two ways on Linux:
 - **Ditoo-Specific Empirical Findings (SGMK / Hackteria Lab):**
   - Classic Bluetooth `Ditoo-audio` exposes RFCOMM **Channel 1** (`Serial Port 1`) for the binary protocol; `Ditoo-light` is a separate BLE beacon and Channel 3 is HFP audio.
   - `0x42` returns `04 42 55` followed by ten 10-byte alarm slot records; all 15 built-in ROM tones (`1..15`) were empirically auditioned and catalogued in `ditoo_libre/modes/explorer.py`.
-  - `0x45 0x03` (Timebox-Evo VJ Effects) is ignored on Ditoo firmware, whereas `0x45 0x04 <id>` (Audio-Reactive Music Visualizers) maps empirically to: `1` Color Vortex, `2` Neon Diamonds, `3` Pixel Dancer, `4` Falling Blocks, `5` Side Rainbow EQ, `6` Cyber Cat Face, `7` Matrix Rain, `8` Funky Afro, `9` Rainbow Wave, `10` Robot Face, `11` Blue EQ + Peaks.
+  - `0x45 0x03` (Timebox-Evo VJ Effects) is ignored on Ditoo firmware, whereas `0x45 0x04 <id>` (Audio-Reactive Music Visualizers) maps empirically to: `0` Grey EQ, `1` Duck Face, `2` Center Rainbow EQ, `3` Funky Afro, `4` Matrix Rain, `5` Froggy, `6` Side Rainbow EQ, `7` Robot Face, `8` Falling Blocks, `9` Pixel Dancer, `10` Diamonds, `11` Forest Bitch Dance.
   - Physical button presses are split across Linux AVRCP (`/dev/input/event*` for `◀`, `▶`, `Lever`) and unsolicited RFCOMM Ch.1 frames (`+`, `−`, `☼`).

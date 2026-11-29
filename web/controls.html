@@ -357,99 +357,147 @@ function sendScore() {
 
 // Empirically catalogued Ditoo Music Visualizers (0x45 04) with 16x16 pixel preview icons
 const VIZ_LIST = [
-  { id: 0, name: "Classic EQ", draw: (p) => {
-    const h = [4,7,10,12,9,6,11,13,8,5,9,11,7,4,6,3];
-    for (let x = 0; x < 16; x++) for (let y = 15; y >= 16 - h[x]; y--) {
-      p(x, y, y < 5 ? '#ff2e55' : (y < 9 ? '#facc15' : '#22c55e'));
+  { id: 0, name: "Grey EQ", draw: (p) => {
+    const bars  = [10, 7, 11, 10, 6, 5, 5, 5, 4, 3, 4, 1, 3, 2, 1];
+    const peaks = [12, 13, 13, 12, 8, 7, 7, 7, 6, 5, 5, 4, 4, 3, 2];
+    for (let i = 0; i < bars.length; i++) {
+      const x = i + 1;
+      for (let y = 14; y >= 15 - bars[i]; y--) p(x, y, '#1a8cff');
+      p(x, 15 - peaks[i], '#ff1e1e');
     }
   }},
-  { id: 1, name: "Color Vortex", draw: (p) => {
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-      const d = Math.hypot(x - 7.5, y - 7.5);
-      if (d < 2.2) p(x, y, '#a855f7');
-      else if (d < 3.6) p(x, y, (x + y) % 2 ? '#facc15' : '#1d4ed8');
-      else if (d < 6.0) p(x, y, '#2563eb');
-      else if (d < 7.6) p(x, y, '#22c55e');
-      else p(x, y, '#c26b2d');
+  { id: 1, name: "Duck Face", draw: (p) => {
+    const eye = (x0) => {
+      for (let y = 2; y <= 7; y++) for (let x = x0; x < x0 + 5; x++) {
+        if ((y === 2 || y === 7) && (x === x0 || x === x0 + 4)) continue;
+        p(x, y, '#0055ff');
+      }
+      for (let y = 3; y <= 6; y++) for (let x = x0 + 1; x < x0 + 4; x++) p(x, y, '#38e8ff');
+      p(x0 + 2, 6, '#050408'); p(x0 + 3, 6, '#050408');
+    };
+    eye(2); eye(9);
+    for (let x = 3; x <= 12; x++) { p(x, 8, '#9be848'); p(x, 14, '#74d638'); }
+    for (let x = 2; x <= 13; x++) { p(x, 9, '#74d638'); p(x, 13, '#9be848'); }
+  }},
+  { id: 2, name: "Center Rainbow EQ", draw: (p) => {
+    const cols = [
+      [1, 2, 14, '#ff1a3c'], [2, 2, 14, '#e600c8'], [3, 3, 13, '#7b1aff'],
+      [4, 3, 13, '#1a4cff'], [5, 6, 10, '#1a6bff'], [6, 7, 9, '#00a8ff'],
+      [7, 5, 11, '#00c8e6'], [8, 6, 10, '#00d9b5'], [9, 6, 10, '#00d67a'],
+      [10, 6, 10, '#1ce060'], [11, 5, 11, '#6ce838'], [12, 7, 9, '#ff9c28'],
+      [13, 6, 10, '#ff2020'], [14, 6, 10, '#1a78ff'], [15, 6, 10, '#1a55ff']
+    ];
+    for (const [x, y0, y1, c] of cols) for (let y = y0; y <= y1; y++) p(x, y, c);
+  }},
+  { id: 3, name: "Funky Afro", draw: (p) => {
+    for (let y = 1; y <= 6; y++) for (let x = 1; x <= 14; x++) {
+      if (y === 1 && (x < 3 || x > 12)) continue;
+      if (y === 2 && (x < 2 || x > 13)) continue;
+      if (y === 6 && (x < 2 || x > 13)) continue;
+      p(x, y, (x + y) % 3 === 0 ? '#8b1aff' : '#6a00ff');
+    }
+    for (let y = 7; y <= 14; y++) for (let x = 4; x <= 11; x++) p(x, y, '#9be858');
+    for (let y = 11; y <= 13; y++) { p(3, y, '#9be858'); p(12, y, '#9be858'); }
+    p(5, 8, '#ff1a1a'); p(10, 8, '#ff1a1a');
+    for (let x = 5; x <= 10; x++) p(x, 12, '#050408');
+  }},
+  { id: 4, name: "Matrix Rain", draw: (p) => {
+    const drops = [
+      [5,3,2],[8,3,2],[12,6,1],[1,8,1],[10,8,1],[12,8,1],
+      [6,10,2],[10,10,3],[2,12,2],[4,11,2],[8,12,3],[6,13,3],[5,15,1],[10,15,1]
+    ];
+    for (const [x, y, len] of drops) for (let i = 0; i < len; i++) p(x, y + i, '#18e870');
+  }},
+  { id: 5, name: "Froggy", draw: (p) => {
+    for (let y = 2; y <= 5; y++) for (let x = 2; x <= 13; x++) p(x, y, '#1478ff');
+    p(1,1,'#1478ff'); p(2,1,'#1478ff'); p(6,1,'#1478ff'); p(7,1,'#1478ff'); p(8,1,'#1478ff'); p(9,1,'#1478ff'); p(13,1,'#1478ff'); p(14,1,'#1478ff');
+    p(1,2,'#1478ff'); p(14,2,'#1478ff'); p(1,6,'#1478ff'); p(14,6,'#1478ff');
+    p(2,6,'#1478ff'); p(3,6,'#1478ff'); p(6,6,'#1478ff'); p(9,6,'#1478ff'); p(12,6,'#1478ff'); p(13,6,'#1478ff');
+    for (let y = 3; y <= 5; y++) { p(7, y, '#050408'); p(8, y, '#050408'); }
+    p(2,14,'#1478ff'); p(3,14,'#1478ff'); p(12,14,'#1478ff'); p(13,14,'#1478ff');
+    for (let y = 8; y <= 13; y++) for (let x = 2; x <= 13; x++) {
+      if (y === 13 && (x < 3 || x > 12)) continue;
+      p(x, y, '#00d964');
+    }
+    p(6,7,'#00d964'); p(7,7,'#00d964'); p(8,7,'#00d964'); p(9,7,'#00d964');
+    for (let x = 5; x <= 10; x++) p(x, 12, '#8c1aff');
+  }},
+  { id: 6, name: "Side Rainbow EQ", draw: (p) => {
+    const rows = [
+      [1, 1, '#ff1a3c'], [2, 4, '#e600c8'], [3, 3, '#8c1aff'], [4, 1, '#4f46e5'],
+      [5, 1, '#2563eb'], [6, 1, '#1d4ed8'], [7, 1, '#0284c7'], [8, 1, '#06b6d4'],
+      [9, 3, '#10d978'], [10, 2, '#18d960'], [11, 2, '#22c55e'], [12, 2, '#ff9c28'],
+      [13, 2, '#ff3020'], [14, 2, '#ff1a28'], [15, 1, '#dc143c']
+    ];
+    for (const [y, len, c] of rows) {
+      for (let i = 0; i < len; i++) { p(i, y, c); p(15 - i, y, c); }
     }
   }},
-  { id: 2, name: "Neon Diamonds", draw: (p) => {
+  { id: 7, name: "Robot Face", draw: (p) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, '#881aff');
+    // Eyebrow slits
+    for (let x = 2; x <= 5; x++) p(x, 2, '#050408');
+    for (let x = 10; x <= 13; x++) p(x, 2, '#050408');
+    // Eye sockets + cyan eyes + pupils
+    for (let y = 4; y <= 7; y++) {
+      for (let x = 1; x <= 6; x++) p(x, y, '#050408');
+      for (let x = 9; x <= 14; x++) p(x, y, '#050408');
+    }
+    for (let y = 5; y <= 6; y++) {
+      for (let x = 2; x <= 5; x++) p(x, y, '#60b8ff');
+      for (let x = 10; x <= 13; x++) p(x, y, '#60b8ff');
+    }
+    p(3, 6, '#050408'); p(11, 6, '#050408');
+    // Open talking mouth + teeth
+    for (let x = 2; x <= 13; x++) p(x, 11, '#050408');
+    for (let x = 2; x <= 13; x++) p(x, 12, '#050408');
+    for (let x = 4; x <= 11; x++) p(x, 13, '#050408');
+    for (let x = 4; x <= 6; x++) p(x, 11, '#7dd3fc');
+    for (let x = 9; x <= 11; x++) p(x, 11, '#7dd3fc');
+  }},
+  { id: 8, name: "Falling Blocks", draw: (p) => {
+    const blk = (x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) p(x, y, c); };
+    blk(6, 1, 2, 1, '#ff1a1a'); p(2, 3, '#1a8cff');
+    blk(10, 3, 2, 2, '#1455ff'); p(10, 4, '#22c55e');
+    blk(2, 5, 2, 2, '#18e870'); p(8, 6, '#ff1a1a');
+    blk(6, 9, 2, 2, '#1455ff'); blk(10, 9, 3, 3, '#e600e6');
+    blk(1, 12, 2, 2, '#f5d04c'); blk(4, 11, 2, 2, '#18e870');
+    blk(6, 13, 3, 3, '#18e870'); blk(9, 12, 2, 3, '#f5d04c');
+    blk(11, 15, 2, 1, '#18e870'); p(5, 15, '#1455ff'); p(13, 14, '#1455ff');
+  }},
+  { id: 9, name: "Pixel Dancer", draw: (p) => {
+    for (let x = 1; x <= 14; x++) p(x, 14, '#86efac');
+    for (let x = 1; x <= 14; x++) if (x !== 7 && x !== 8 && x !== 13) p(x, 15, '#6ee872');
+    for (let y = 2; y <= 4; y++) for (let x = 7; x <= 9; x++) p(x, y, '#86efac');
+    p(7, 3, '#d0f4ff'); p(8, 3, '#d0f4ff'); p(8, 5, '#86efac');
+    for (let y = 6; y <= 9; y++) for (let x = 7; x <= 9; x++) p(x, y, '#ef2020');
+    p(10, 7, '#ef2020');
+    p(5, 6, '#86efac'); p(6, 7, '#86efac'); p(11, 8, '#86efac'); p(12, 9, '#86efac');
+    for (let x = 6; x <= 9; x++) p(x, 10, '#1448ff');
+    p(6, 11, '#86efac'); p(8, 11, '#1448ff'); p(9, 11, '#1448ff');
+    p(5, 12, '#1448ff'); p(8, 12, '#86efac'); p(7, 13, '#1448ff');
+  }},
+  { id: 10, name: "Diamonds", draw: (p) => {
     const dia = (cx, cy, r, c) => {
       for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++)
         if (Math.abs(x) + Math.abs(y) <= r) p(cx + x, cy + y, c);
     };
-    dia(3, 4, 1, '#22c55e'); dia(8, 4, 2, '#4ade80'); dia(13, 4, 1, '#f59e0b');
-    dia(7, 11, 3, '#f59e0b'); dia(12, 11, 2, '#2563eb');
+    dia(3, 4, 1, '#10d968'); dia(8, 4, 2, '#6ee872');
+    p(12, 3, '#e88a38'); p(12, 4, '#e88a38'); p(13, 4, '#e88a38'); p(12, 5, '#e88a38');
+    dia(7, 11, 3, '#e88230'); dia(11, 11, 2, '#1455ff');
   }},
-  { id: 3, name: "Pixel Dancer", draw: (p) => {
-    for (let x = 1; x < 15; x++) { p(x, 14, '#86efac'); if (x % 3) p(x, 15, '#4ade80'); }
-    for (let y = 2; y <= 4; y++) for (let x = 7; x <= 9; x++) p(x, y, '#86efac');
-    p(7, 3, '#e0f2fe'); p(8, 3, '#e0f2fe'); p(8, 5, '#86efac');
-    for (let y = 6; y <= 9; y++) for (let x = 7; x <= 9; x++) p(x, y, '#ef4444');
-    p(5, 6, '#86efac'); p(6, 7, '#86efac'); p(10, 7, '#ef4444'); p(11, 8, '#86efac'); p(12, 9, '#86efac');
-    p(6, 10, '#2563eb'); p(7, 10, '#2563eb'); p(8, 10, '#2563eb'); p(9, 10, '#2563eb');
-    p(6, 11, '#86efac'); p(8, 11, '#2563eb'); p(9, 11, '#2563eb'); p(5, 12, '#2563eb'); p(8, 12, '#86efac');
-  }},
-  { id: 4, name: "Falling Blocks", draw: (p) => {
-    const blk = (x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) p(x, y, c); };
-    blk(6, 1, 2, 1, '#ef4444'); blk(2, 5, 2, 2, '#22c55e'); blk(10, 3, 2, 2, '#2563eb');
-    blk(7, 9, 2, 2, '#2563eb'); blk(11, 9, 3, 3, '#d946ef'); blk(1, 12, 2, 2, '#facc15');
-    blk(4, 11, 2, 2, '#22c55e'); blk(6, 13, 3, 3, '#22c55e'); blk(9, 12, 2, 3, '#facc15');
-  }},
-  { id: 5, name: "Side Rainbow EQ", draw: (p) => {
-    const cols = ['#ef4444','#d946ef','#a855f7','#6366f1','#2563eb','#0284c7','#06b6d4','#14b8a6','#22c55e','#22c55e','#84cc16','#f59e0b','#f97316','#ef4444','#dc2626'];
-    const lens = [1,4,3,2,1,1,1,1,3,2,1,2,2,2,1];
-    for (let y = 0; y < 15; y++) {
-      for (let i = 0; i < lens[y]; i++) { p(i, y, cols[y]); p(15 - i, y, cols[y]); }
+  { id: 11, name: "Forest Bitch Dance", draw: (p) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      if (x <= 1 || x >= 14) p(x, y, '#b86430');
+      else if (y <= 1 || y >= 14) p(x, y, (x === 2 && y === 0) || (x === 13 && y >= 14) ? '#b86430' : '#18d968');
+      else p(x, y, '#146bff');
     }
-  }},
-  { id: 6, name: "Cyber Cat Face", draw: (p) => {
-    for (let y = 2; y <= 6; y++) for (let x = 2; x <= 13; x++) p(x, y, '#2563eb');
-    p(1, 1, '#2563eb'); p(2, 1, '#2563eb'); p(13, 1, '#2563eb'); p(14, 1, '#2563eb');
-    p(7, 3, '#050408'); p(8, 3, '#050408'); p(7, 4, '#050408'); p(8, 4, '#050408');
-    p(4, 6, '#050408'); p(5, 6, '#050408'); p(10, 6, '#050408'); p(11, 6, '#050408');
-    for (let y = 8; y <= 13; y++) for (let x = 2; x <= 13; x++) p(x, y, '#22c55e');
-    p(7, 7, '#22c55e'); p(8, 7, '#22c55e');
-    for (let x = 5; x <= 10; x++) p(x, 12, '#a855f7');
-  }},
-  { id: 7, name: "Matrix Rain", draw: (p) => {
-    const drops = [[5,3,2],[8,3,2],[12,6,1],[1,8,1],[10,8,1],[12,8,1],[6,10,2],[10,10,3],[2,12,2],[4,11,2],[8,12,3],[6,13,3]];
-    for (const [x, y, len] of drops) for (let i = 0; i < len; i++) p(x, y + i, '#22c55e');
-  }},
-  { id: 8, name: "Funky Afro", draw: (p) => {
-    for (let y = 1; y <= 6; y++) for (let x = 2; x <= 13; x++) {
-      if ((y === 1 && (x < 4 || x > 11)) || (y === 6 && (x < 3 || x > 12))) continue;
-      p(x, y, '#7c3aed');
-    }
-    for (let y = 7; y <= 14; y++) for (let x = 4; x <= 11; x++) p(x, y, '#86efac');
-    for (let y = 11; y <= 14; y++) { p(3, y, '#86efac'); p(12, y, '#86efac'); }
-    p(5, 8, '#ef4444'); p(10, 8, '#ef4444');
-    for (let x = 5; x <= 10; x++) p(x, 12, '#050408');
-  }},
-  { id: 9, name: "Rainbow Wave", draw: (p) => {
-    const h = [12,11,9,6,3,6,4,5,5,7,4,5,5,4];
-    const c = ['#ef4444','#d946ef','#6366f1','#2563eb','#2563eb','#06b6d4','#06b6d4','#14b8a6','#22c55e','#84cc16','#f59e0b','#ef4444','#2563eb','#2563eb'];
-    for (let x = 0; x < h.length; x++) {
-      const top = Math.floor(8 - h[x] / 2);
-      for (let y = top; y < top + h[x]; y++) p(x + 1, y, c[x]);
-    }
-  }},
-  { id: 10, name: "Robot Face", draw: (p) => {
-    const eye = (x0) => {
-      for (let y = 3; y <= 7; y++) for (let x = x0; x < x0 + 4; x++) p(x, y, '#2563eb');
-      for (let y = 4; y <= 5; y++) for (let x = x0 + 1; x < x0 + 3; x++) p(x, y, '#38bdf8');
-      p(x0 + 1, 6, '#050408');
-    };
-    eye(2); eye(9);
-    for (let x = 2; x <= 13; x++) { p(x, 9, '#86efac'); p(x, 13, '#86efac'); }
-  }},
-  { id: 11, name: "Blue EQ + Peaks", draw: (p) => {
-    const bars = [10,5,11,9,7,6,6,6,5,5,4,3,2,3,2];
-    const peaks = [12,13,13,12,8,7,7,7,6,5,5,4,4,3,2];
-    for (let x = 0; x < bars.length; x++) {
-      for (let y = 15; y >= 16 - bars[x]; y--) p(x + 1, y, '#2563eb');
-      p(x + 1, 15 - peaks[x], '#ef4444');
-    }
+    p(2, 0, '#18d968'); p(13, 0, '#18d968'); p(13, 1, '#18d968');
+    p(2, 2, '#18d968'); p(3, 2, '#18d968'); p(11, 2, '#18d968'); p(12, 2, '#18d968');
+    p(3, 13, '#18d968'); p(4, 13, '#18d968'); p(11, 13, '#18d968'); p(12, 13, '#18d968');
+    for (const [x, y] of [[6,4],[7,4],[5,5],[6,5],[7,6]]) p(x, y, '#050408');
+    for (const [x, y] of [[6,6],[6,7],[7,7],[6,8],[7,8]]) p(x, y, '#9b1aff');
+    for (const [x, y] of [[5,6],[8,5],[9,5],[8,7],[10,8],[9,9],[6,11],[6,12],[6,13]]) p(x, y, '#d9d930');
   }}
 ];
 
