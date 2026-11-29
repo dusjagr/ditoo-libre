@@ -1,6 +1,7 @@
 """Unified HTTP bridge (:5004) sharing the single RFCOMM Channel 1 DitooConnection."""
 from __future__ import annotations
 
+import collections
 import http.server
 import json
 import mimetypes
@@ -11,6 +12,7 @@ from typing import Callable, Optional
 import urllib.parse
 
 from ..config import ALBUM_DIR, JINGLES_DIR, SPRITES_DIR, WEB_DIR
+from .inputs import AvrcpWatcher
 from ..visuals import (
     frame_c64_starfield,
     frame_cancel,
@@ -128,7 +130,32 @@ class DitooHub:
         self.last_preset: Optional[str] = None
         self._stream_stop = threading.Event()
         self._stream_thread: Optional[threading.Thread] = None
+        self._events_lock = threading.Lock()
+        self._button_events: collections.deque[str] = collections.deque(maxlen=64)
+        self._avrcp_stop = threading.Event()
+        self._avrcp: Optional[AvrcpWatcher] = None
         self.httpd: Optional[http.server.ThreadingHTTPServer] = None
+
+    def push_button_event(self, ev: str) -> None:
+        print(f"🕹️  [Ditoo Button] {ev}", flush=True)
+        with self._events_lock:
+            self._button_events.append(ev)
+
+    def drain_button_events(self) -> list[str]:
+        with self._events_lock:
+            out = list(self._button_events)
+            self._button_events.clear()
+            return out
+
+    def _start_avrcp(self) -> None:
+        if self._avrcp is not None:
+            return
+        mac = getattr(self.conn, "mac", "") or ""
+        if not mac:
+            return
+        self._avrcp_stop.clear()
+        self._avrcp = AvrcpWatcher(mac, self.push_button_event, self._avrcp_stop)
+        self._avrcp.start()
 
     def _ensure_stream_thread(self) -> None:
         if self._stream_thread is not None and self._stream_thread.is_alive():
@@ -214,7 +241,7 @@ class DitooHub:
         class HubHandler(http.server.BaseHTTPRequestHandler):
             def log_message(self, fmt, *args):
                 msg = fmt % args
-                if any(p in msg for p in ("/api/live", "/api/modes_preview", "/api/preview", "/api/ping")):
+                if any(p in msg for p in ("/api/live", "/api/modes_preview", "/api/preview", "/api/ping", "/api/events")):
                     return
                 print(f"[Hub] {msg}", flush=True)
 
@@ -288,7 +315,7 @@ class DitooHub:
                     })
                     return
                 if path == "/api/events":
-                    self._send_json(200, {"ok": True, "events": []})
+                    self._send_json(200, {"ok": True, "events": hub.drain_button_events()})
                     return
                 if path == "/api/live":
                     self._send_json(200, {
@@ -488,6 +515,7 @@ class DitooHub:
         class _Server(http.server.ThreadingHTTPServer):
             allow_reuse_address = True
 
+        self._start_avrcp()
         self.httpd = _Server((self.host, self.port), self._make_handler())
         print(f"🎨 Ditoo Hub running at http://{self.host}:{self.port}/ (Studio: /studio)", flush=True)
         th = threading.Thread(target=self.httpd.serve_forever, daemon=True)
@@ -498,6 +526,7 @@ class DitooHub:
         class _Server(http.server.ThreadingHTTPServer):
             allow_reuse_address = True
 
+        self._start_avrcp()
         self.httpd = _Server((self.host, self.port), self._make_handler())
         print(f"🎨 Ditoo Studio & Guide Hub running at http://{self.host}:{self.port}/ (Studio: /studio)", flush=True)
         try:
@@ -509,6 +538,7 @@ class DitooHub:
 
     def stop(self) -> None:
         self._stream_stop.set()
+        self._avrcp_stop.set()
         if self.httpd is not None:
             try:
                 self.httpd.shutdown()

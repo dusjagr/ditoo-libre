@@ -1,10 +1,10 @@
 # ditoo-libre
 
 **Free your Divoom Ditoo from the proprietary phone app.**  
-Control your Ditoo's 16×16 LED matrix, music visualizers, clock, alarms, mood lamp, pixel art studio, and a playable 1984 C64 Bruce Lee game — **100% locally over Bluetooth on Android or Linux**, with no account and no cloud.
+Control your Ditoo's 16×16 LED matrix, original audio-reactive music visualizers, streamed animations, clock, alarms, mood lamp, pixel art studio, and a playable 1984 C64 Bruce Lee game — **100% locally over Bluetooth on Android or Linux**, with no account and no cloud.
 
 <p align="center">
-  <img src="docs/images/web_hub.jpg" alt="ditoo-libre Web Hub" width="760">
+  <img src="docs/images/web_hub_viz.png" alt="ditoo-libre Live Hub with Original Audio-Reactive Visuals" width="780">
 </p>
 
 <p align="center">
@@ -18,40 +18,47 @@ Control your Ditoo's 16×16 LED matrix, music visualizers, clock, alarms, mood l
 
 ## What Can You Do With It?
 
-- **📡 Live Visuals & Standalone Loops:** Stream 12 built-in 16×16 animations (`Dingir`, `Cosmic Plasma`, `Petri Life`, `Fire Pit`, `HAL 9000`, `Bruce Lee C64`, `C64 Starfield`, and more) — or upload them so they keep looping on the Ditoo even after Bluetooth disconnects.
-- **🎵 12 Audio-Reactive Music Visualizers:** Switch between all 12 built-in Ditoo visualizers with matching 16×16 pixel preview cards (`Grey EQ`, `Duck Face`, `Center Rainbow EQ`, `Funky Afro`, `Matrix Rain`, `Froggy`, `Side Rainbow EQ`, `Robot Face`, `Falling Blocks`, `Pixel Dancer`, `Diamonds`, `Forest Bitch Dance`).
-- **🎛️ Clock, Mood Lamp, Scoreboard & 10-Slot Alarms:** Sync your Ditoo's clock, pick clock styles & colors, control the RGB mood lamp, play all 15 built-in ambient ROM sounds, and read/edit all 10 hardware alarms.
+- **🎵 Original Audio-Reactive Visuals (12 built-in ROM modes):** Switch between all 12 internal audio-reactive Ditoo visualizers with matching 16×16 pixel preview cards (`Grey EQ`, `Duck Face`, `Center Rainbow EQ`, `Funky Afro`, `Matrix Rain`, `Froggy`, `Side Rainbow EQ`, `Robot Face`, `Falling Blocks`, `Pixel Dancer`, `Diamonds`, `Forest Bitch Dance`).
+- **📡 Streamed Visuals (12) & Standalone Loops:** Stream our own 12 procedural 16×16 animations (`Dingir`, `Storm Dingir`, `Petri Life`, `Fire Pit`, `Plankton`, `Enki Tablet`, `Inanna Star`, `Cosmic Plasma`, `Copper Plasma`, `HAL 9000`, `Bruce Lee C64`, `C64 Starfield`) live over Bluetooth — or upload them onto the Ditoo so they keep looping even after Bluetooth disconnects.
+- **🕹️ Physical Ditoo Button Control:** Use your Ditoo's **`◀` / `▶`** buttons (or keyboard arrows) to cycle visuals, and pull the **`Lever`** to flip between **Streamed Visuals** and **Original Audio-Reactive Visuals**.
+- **🎛️ Clock, Mood Lamp, Scoreboard & 10-Slot Alarms:** Sync the Ditoo's hardware clock, pick clock styles & colors, control the RGB mood lamp, play all 15 built-in ambient ROM sounds, and read/edit all 10 hardware alarms.
 - **🎨 16×16 Pixel & Animation Studio:** Paint pixel art live onto your Ditoo with your finger or mouse, build multi-frame animations, and upload them directly to the Ditoo.
 - **🥋 Playable 1984 C64 Bruce Lee Game:** Fight Black Ninja & Green Yamo on the 16×16 LED matrix using your **Ditoo's physical buttons** (`◀`/`▶`, `+`/`−`, `Lever`, `☼`) or phone touchscreen, complete with 1984 C64 SID music & SFX.
 
 ---
 
-## Interface Tour
+## Android App (Easiest — 1-Tap Install)
 
-| Controls, 12 Music Visualizers & 10-Slot Alarms (`/controls`) | 16×16 Pixel & Animation Studio (`/studio`) |
-| :---: | :---: |
-| <img src="docs/images/web_controls.png" alt="ditoo-libre Controls, Music Visualizers and Alarms" width="440"> | <img src="docs/images/web_studio.png" alt="ditoo-libre 16x16 Pixel and Animation Studio" width="440"> |
+No computer or terminal needed — the Android app runs the exact same dark graphical interface directly on your phone over Bluetooth.
 
 <p align="center">
-  <strong>Playable 16×16 C64 Bruce Lee (<code>/bruce</code>)</strong><br>
-  <img src="docs/images/web_bruce.png" alt="ditoo-libre Playable 16x16 C64 Bruce Lee Game" width="520">
+  <img src="docs/images/mobile_hub_viz.png" alt="ditoo-libre Android Live Hub" width="260">&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/images/mobile_bruce.png" alt="ditoo-libre Android C64 Bruce Lee Game" width="260">
 </p>
 
----
-
-## Option 1: Use on Android (Easiest — 1-Tap Install)
-
-No computer or terminal needed — the Android app gives you the full graphical interface directly on your phone over Bluetooth.
-
+### 3-Step Phone Setup
 1. **Download & Install:** Open this link on your Android phone to download **`ditoo-libre.apk`** directly (no unzipping, no GitHub login):  
    👉 **[Download ditoo-libre.apk (latest)](https://github.com/dusjagr/ditoo-libre/releases/download/latest/ditoo-libre.apk)**  
-   *(If Android asks to allow "Install unknown apps", turn it on. If Google Play Protect says it doesn't recognize the developer, tap **More details → Install anyway** — don't tap OK.)*
+   *(Allow "Install unknown apps" when asked. If Google Play Protect says it doesn't recognize the developer, tap **More details → Install anyway** — don't tap OK.)*
 2. **Pair your Ditoo:** In Android **Settings → Bluetooth**, pair **`Ditoo-audio`** (ignore `Ditoo-light`, which is only a BLE beacon).
 3. **Open `ditoo-libre`:** Allow Bluetooth permission when asked, pick **`Ditoo-audio`** at the top, and tap **Connect**.
 
 ---
 
-## Option 2: Use on Linux (Browser App or Terminal)
+## Desktop / Browser Interface Tour
+
+| Streamed Visuals (`/`) | 16×16 Pixel & Animation Studio (`/studio`) |
+| :---: | :---: |
+| <img src="docs/images/web_hub_streamed.png" alt="ditoo-libre Streamed Visuals" width="440"> | <img src="docs/images/web_studio.png" alt="ditoo-libre 16x16 Pixel Studio" width="440"> |
+
+<p align="center">
+  <strong>Controls, Clock, Mood Lamp, Ambient Sounds &amp; 10-Slot Alarms (<code>/controls</code>)</strong><br>
+  <img src="docs/images/web_controls.png" alt="ditoo-libre Controls and 10-Slot Alarms" width="680">
+</p>
+
+---
+
+## Use on Linux (Browser App or Terminal)
 
 ### 1. Pair `Ditoo-audio`
 Pair **`Ditoo-audio`** in your Linux Bluetooth settings (ignore `Ditoo-light`).
@@ -62,16 +69,16 @@ git clone https://github.com/dusjagr/ditoo-libre.git
 cd ditoo-libre
 ./bin/ditoo-libre studio
 ```
-Open **`http://127.0.0.1:5004/`** in your browser to use:
-- **`/`** — Live Hub & Visual Presets
-- **`/controls`** — Clock, Mood Lamp, 12 Music Visualizers, Ambient Sounds & 10-Slot Alarms
+Open **`http://127.0.0.1:5004/`** in your browser:
+- **`/`** — Live Hub (`Streamed Visuals` + `Original Audio-Reactive Visuals`, controlled with `◀`/`▶` & `Lever`)
+- **`/controls`** — Clock, Mood Lamp, Scoreboard, Weather, 15 Ambient ROM Sounds & 10-Slot Alarms
 - **`/bruce`** — Playable C64 Bruce Lee Game
 - **`/studio`** — 16×16 Pixel & Animation Studio
 
 *(Press `Ctrl+C` in the terminal to stop the local server.)*
 
 ### 3. Quick Terminal Examples
-Prefer the terminal? Run `./bin/ditoo-libre` for the interactive menu, or try any command directly:
+Prefer the terminal? Run `./bin/ditoo-libre` for the interactive menu, or call any command directly:
 
 ```bash
 ./bin/ditoo-libre bruce                         # Play C64 Bruce Lee with Ditoo's physical buttons
