@@ -209,9 +209,11 @@ function spawnEnemy(wave) {
   return {
     type: isYamo ? 'yamo' : 'ninja',
     x: fromRight ? 14.2 : 0.8,
+    vx: 0,
     hp: isYamo ? 2 : 1,
     speed: (isYamo ? 0.07 : 0.11) + Math.min(0.08, wave * 0.012),
     hitFlash: 0,
+    koTimer: 0,
     dir: fromRight ? -1 : 1,
   };
 }
@@ -357,12 +359,29 @@ function stepGame() {
     updateHud();
   }
 
-  // Enemy AI
+  // Enemy AI + authentic C64 knockback slide & KO tumble
   const en = st.enemy;
   if (en.hitFlash > 0) en.hitFlash--;
-  const dx = st.bx - en.x;
-  en.dir = dx >= 0 ? 1 : -1;
-  en.x += en.dir * en.speed;
+
+  if (en.koTimer > 0) {
+    en.x += en.vx;
+    en.vx *= 0.82;
+    en.koTimer--;
+    if (en.koTimer <= 0 || en.x < -3 || en.x > 19) {
+      st.enemy = spawnEnemy(st.wave);
+    }
+    return;
+  }
+
+  if (Math.abs(en.vx) > 0.08) {
+    en.x = Math.max(0.5, Math.min(14.5, en.x + en.vx));
+    en.vx *= 0.78;
+  } else {
+    en.vx = 0;
+    const dx = st.bx - en.x;
+    en.dir = dx >= 0 ? 1 : -1;
+    en.x += en.dir * en.speed;
+  }
 
   // Player attack check
   const reach = st.atkType === 'kick' ? 3.2 : 2.5;
@@ -370,17 +389,17 @@ function stepGame() {
     if (en.hitFlash === 0) {
       en.hp--;
       en.hitFlash = 5;
-      en.x = Math.max(0.5, Math.min(14.5, en.x + st.dir * 2.4));
+      en.vx = st.dir * (st.atkType === 'kick' ? 1.55 : 1.15);
       sfx(180, 70, 0.12, 'sawtooth', 0.16);
       if (en.hp <= 0) {
         st.score += (en.type === 'yamo' ? 250 : 150);
         st.wave++;
-        st.enemy = spawnEnemy(st.wave);
+        en.koTimer = 11;
         document.getElementById('msgEl').textContent = `💥 KO! Wave ${st.wave}!`;
         updateHud();
       }
     }
-  } else if (Math.abs(st.bx - en.x) < 1.5 && st.by < 2.2 && st.invuln === 0 && !st.duck) {
+  } else if (Math.abs(st.bx - en.x) < 1.5 && st.by < 2.2 && st.invuln === 0 && !st.duck && Math.abs(en.vx) < 0.2) {
     // Enemy hits Bruce
     st.hp--;
     st.invuln = 18;
@@ -465,11 +484,17 @@ function renderPixels() {
   put(lx, ly, glow);
   put(lx, ly + 1, [255, 110, 20]);
 
-  // Enemy (authentic 1984 C64 Ninja or Green Yamo)
+  // Enemy (authentic 1984 C64 Ninja or Green Yamo, tumbles/slides back on KO)
   const en = st.enemy;
   const eBank = en.type === 'yamo' ? SP_DATA.yamo : SP_DATA.ninja;
   const eFrame = eBank[Math.floor(st.tick / 4) % eBank.length];
-  blitSprite(px, eFrame, en.x, 12, en.dir < 0, en.hitFlash > 0);
+  if (en.koTimer > 0) {
+    if (en.koTimer % 2 === 1) {
+      blitSprite(px, eFrame, en.x, 12, en.dir < 0, en.hitFlash > 0, true);
+    }
+  } else {
+    blitSprite(px, eFrame, en.x, 12, en.dir < 0, en.hitFlash > 0, false);
+  }
 
   // Bruce Lee (authentic 1984 C64 sprites)
   if (st.invuln === 0 || (st.tick % 2 === 0)) {
