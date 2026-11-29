@@ -103,12 +103,13 @@
       <button class="preset-btn active" id="pal_cheminee" onclick="setPalette('cheminee')">🏰 RandeLab Cheminée</button>
       <button class="preset-btn" id="pal_campfire" onclick="setPalette('campfire')">🏕️ Pazzo Füür</button>
       <button class="preset-btn" id="pal_rainbow" onclick="setPalette('rainbow')">🌈 Crazy Rainbow</button>
+      <button class="preset-btn" id="pal_bitwaeschi" onclick="setPalette('bitwaeschi')">🥣 Bitwäschi Feuerschale</button>
     </div>
 
     <div class="sliders">
       <div class="slider-box">
-        <label><span>🔥 Fire Intensity</span><span id="intVal">75%</span></label>
-        <input type="range" id="intSlider" min="25" max="100" value="75" oninput="intVal.textContent=this.value+'%'">
+        <label><span>🔥 Fire Intensity</span><span id="intVal">55%</span></label>
+        <input type="range" id="intSlider" min="25" max="100" value="55" oninput="intVal.textContent=this.value+'%'">
       </div>
       <div class="slider-box">
         <label><span>💨 Breeze / Wind</span><span id="windVal">Auto</span></label>
@@ -173,7 +174,7 @@ if (IS_STATIC) {
   if (chk) { chk.checked = false; chk.closest('label').style.display = 'none'; }
 }
 
-// 3 Distinct Fire Modes: RandeLab Cheminée, Pazzo Füür, Crazy Rainbow
+// 4 Distinct Fire Modes: RandeLab Cheminée, Pazzo Füür, Crazy Rainbow, Bitwäschi Feuerschale
 const PALETTES = {
   cheminee: [
     [8, 1, 2], [44, 2, 2], [96, 5, 2], [156, 12, 3],
@@ -189,6 +190,11 @@ const PALETTES = {
     [6, 4, 14], [58, 0, 115], [135, 0, 210], [230, 0, 160],
     [255, 25, 65], [255, 105, 0], [255, 215, 0], [80, 255, 70],
     [0, 240, 190], [0, 190, 255], [160, 225, 255], [255, 255, 255]
+  ],
+  bitwaeschi: [
+    [8, 12, 26], [52, 3, 4], [112, 6, 3], [178, 16, 3],
+    [228, 38, 4], [255, 82, 8], [255, 134, 18], [255, 184, 40],
+    [255, 226, 98], [255, 248, 172], [255, 255, 228], [255, 255, 255]
   ]
 };
 const PAL_KEYS = Object.keys(PALETTES);
@@ -220,27 +226,33 @@ function setPalette(name) {
   woodFuel = 0.0;
   blowBoost = 0.0;
   sparks = [];
+  smoke = [];
   for (const k of PAL_KEYS) {
     document.getElementById('pal_' + k)?.classList.toggle('active', k === name);
   }
   if (name === 'campfire') {
-    document.getElementById('intSlider').value = 88;
-    document.getElementById('intVal').textContent = '88%';
+    document.getElementById('intSlider').value = 85;
+    document.getElementById('intVal').textContent = '85%';
     document.getElementById('statusEl').textContent = '🏕️ Pazzo Füür — fresh fire started';
   } else if (name === 'rainbow') {
-    document.getElementById('intSlider').value = 95;
-    document.getElementById('intVal').textContent = '95%';
+    document.getElementById('intSlider').value = 64;
+    document.getElementById('intVal').textContent = '64%';
     document.getElementById('statusEl').textContent = '🌈 Crazy Rainbow — fresh fire started';
+  } else if (name === 'bitwaeschi') {
+    document.getElementById('intSlider').value = 25;
+    document.getElementById('intVal').textContent = '25%';
+    document.getElementById('statusEl').textContent = '🥣 Bitwäschi Feuerschale — smoldering courtyard bowl';
   } else {
-    document.getElementById('intSlider').value = 74;
-    document.getElementById('intVal').textContent = '74%';
+    document.getElementById('intSlider').value = 55;
+    document.getElementById('intVal').textContent = '55%';
     document.getElementById('statusEl').textContent = '🏰 RandeLab Cheminée — fresh fire started';
   }
 }
 
-// 2D Cellular Fire Physics State + Flying Sparks + Stackable Wood Fuel + Oxygen Blow
+// 2D Cellular Fire Physics State + Flying Sparks + Bitwäschi Smoke + Stackable Wood Fuel + Oxygen Blow
 const heat = new Float32Array(256);
 let sparks = [];
+let smoke = [];
 let woodFuel = 0.0; // stacks up to 4.0 as you toss more logs, decays slowly over ~30-90s
 let blowBoost = 0.0; // temporary oxygen flare + wind gust from blowing / pressing ☼ Sun
 let blowDir = 1;
@@ -361,6 +373,32 @@ function stepFire() {
   }
   sparks = nextSparks;
 
+  // 3b. Rising woodsmoke plume (exclusively for Bitwäschi Feuerschale)
+  if (activePal === 'bitwaeschi') {
+    const smolderFactor = Math.max(0.35, 1.15 - baseInt * 0.6) + (woodFuel > 0.1 ? 0.3 : 0);
+    if (Math.random() < Math.min(0.88, 0.55 * smolderFactor)) {
+      smoke.push({
+        x: 5.5 + Math.random() * 5.0,
+        y: 8.5 + Math.random() * 1.5,
+        vx: wind * 0.28 + (Math.random() - 0.5) * 0.24,
+        vy: -(0.20 + Math.random() * 0.18),
+        life: 0.78 + Math.random() * 0.30
+      });
+    }
+    const nextSmoke = [];
+    for (const sm of smoke) {
+      sm.x += sm.vx + wind * 0.22 + Math.sin(tick * 0.2 + sm.y) * 0.12;
+      sm.y += sm.vy;
+      sm.life -= 0.036;
+      if (sm.life > 0.08 && sm.y >= 0 && sm.x >= 0 && sm.x < 16) {
+        nextSmoke.push(sm);
+      }
+    }
+    smoke = nextSmoke;
+  } else if (smoke.length) {
+    smoke = [];
+  }
+
   if (woodFuel > 0.05 && tick % 12 === 0) {
     const stage = woodFuel >= 3.0 ? '🔥🔥🔥 RAGING INFERNO!' : (woodFuel >= 1.6 ? '🔥🔥 Big Bonfire!' : '🪵 Burning logs');
     document.getElementById('statusEl').textContent = `${stage} (Fuel: ${woodFuel.toFixed(1)} / 4.0)`;
@@ -388,6 +426,134 @@ function renderFirePixels() {
         }
       }
     }
+  } else if (activePal === 'bitwaeschi') {
+    // Outdoor Zurich Bitwäscherei courtyard: night sky, graffiti wall, metal firestairs, hanging Feuerschale
+    const glow = Math.min(1.0, (heat[14 * 16 + 7] + heat[13 * 16 + 8]) * 0.65);
+
+    // 1. Night sky + courtyard ground + side walls
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        if (y === 15) {
+          // Courtyard asphalt with warm glow directly beneath the hanging bowl
+          const underBowl = Math.max(0, 1 - Math.abs(x - 7.5) / 4.2) * glow;
+          px[y * 16 + x] = [
+            Math.round(16 + underBowl * 54),
+            Math.round(16 + underBowl * 18),
+            20
+          ];
+        } else if (x <= 3) {
+          // Left concrete courtyard wall all the way up with a subtle vertical dark-grey gradient
+          const grad = Math.round((y / 14) * 34); // 24 at top -> 58 near bottom
+          const tex = ((x + y) % 2 === 0) ? 4 : 0;
+          const v = 24 + grad + tex;
+          px[y * 16 + x] = [v, v + 1, v + 5];
+        } else if (x >= 13 && y >= 6) {
+          // Right industrial building facade behind firestairs
+          px[y * 16 + x] = [16, 18, 26];
+        } else {
+          // Outdoor twilight/night sky
+          px[y * 16 + x] = [8, 12, 26];
+        }
+      }
+    }
+
+    // 2. Colorful graffiti tags on the left courtyard wall
+    const graffiti = [
+      [0,7,[0,205,220]], [1,7,[0,205,220]], [1,8,[0,175,195]], [2,8,[0,205,220]],
+      [0,10,[230,30,150]], [1,9,[230,30,150]], [2,10,[230,30,150]], [1,11,[195,20,125]],
+      [2,12,[135,235,35]], [3,12,[135,235,35]], [3,11,[245,215,25]], [0,13,[245,215,25]], [1,13,[135,235,35]]
+    ];
+    for (const [gx, gy, gc] of graffiti) px[gy * 16 + gx] = gc;
+
+    // 4. Tall even 2px-wide white industrial chimney with dark-red ribbons & blinking red aviation light on top (x=14..15)
+    const beaconOn = Math.sin(tick * 0.22) > -0.15;
+    px[1 * 16 + 14] = beaconOn ? [255, 22, 22] : [90, 10, 12];
+    px[1 * 16 + 15] = beaconOn ? [220, 16, 18] : [68, 8, 10];
+    if (beaconOn) {
+      px[0 * 16 + 14] = [75, 10, 18];
+      px[0 * 16 + 15] = [55, 8, 16];
+    }
+    for (let y = 2; y <= 14; y++) {
+      const isRibbon = (y === 3 || y === 6 || y === 9);
+      const colL = isRibbon ? [152, 18, 22] : [182, 185, 194];
+      const colR = isRibbon ? [108, 12, 16] : [132, 136, 146];
+      px[y * 16 + 14] = colL;
+      px[y * 16 + 15] = colR;
+    }
+
+    // 4b. Metal fire-escape stairs (firestairs) on the right courtyard wall (x=12..13)
+    const steel = [74, 84, 102];
+    const steelWarm = [
+      Math.min(255, 86 + Math.round(44 * glow)),
+      Math.min(255, 84 + Math.round(20 * glow)),
+      96
+    ];
+    const fireStairs = [
+      [12,6,steelWarm],[13,6,steel],
+      [12,5,steelWarm],
+      [13,7,steel],[12,8,steelWarm],[12,9,steelWarm],
+      [12,10,steelWarm],[13,10,steel],
+      [13,11,steel],[12,12,steelWarm],[13,13,steel],[12,14,steelWarm]
+    ];
+    for (const [fx, fy, fc] of fireStairs) px[fy * 16 + fx] = fc;
+
+    // 5. Hanging iron chains descending from top to the Feuerschale rim (x=4 & x=11, y=0..9)
+    for (let y = 0; y <= 9; y++) {
+      const link = (y % 2 === 0) ? [66, 70, 82] : [36, 40, 50];
+      px[y * 16 + 4] = link;
+      px[y * 16 + 11] = link;
+    }
+
+    // 5b. Rising courtyard woodsmoke puffs (drifts above the bowl into the night sky)
+    for (const sm of smoke) {
+      const sx = Math.round(sm.x), sy = Math.round(sm.y);
+      if (sx >= 1 && sx <= 13 && sy >= 0 && sy <= 9) {
+        const a = Math.min(0.72, sm.life * 0.75);
+        const bg = px[sy * 16 + sx];
+        const sR = 96, sG = 104, sB = 118;
+        px[sy * 16 + sx] = [
+          Math.round(bg[0] * (1 - a) + sR * a),
+          Math.round(bg[1] * (1 - a) + sG * a),
+          Math.round(bg[2] * (1 - a) + sB * a)
+        ];
+      }
+    }
+
+    // 6. Fire burning inside the hanging bowl (shifted up to y=10; spills overboard to the sides at high fuel!)
+    const spill = Math.min(1.0, (woodFuel + blowBoost * 0.9) / 2.0);
+    const fireMinX = spill > 0.35 ? (spill > 0.75 ? 2 : 3) : 4;
+    const fireMaxX = spill > 0.35 ? (spill > 0.75 ? 13 : 12) : 11;
+    for (let y = 0; y <= 10; y++) {
+      const hy = Math.min(15, y + 5);
+      for (let x = fireMinX; x <= fireMaxX; x++) {
+        let edgeMask = 1.0;
+        if (x <= 3 || x >= 12) {
+          // Overboard side-flames only appear when fuel/blow is cranked up
+          const distOut = x <= 3 ? (4 - x) : (x - 11);
+          edgeMask = Math.max(0, spill * (distOut === 1 ? 0.92 : 0.68));
+        } else if (x === 4 || x === 11) {
+          edgeMask = 0.58 + spill * 0.42;
+        } else if (x === 5 || x === 10) {
+          edgeMask = 0.86 + spill * 0.14;
+        }
+        const h = heat[hy * 16 + x] * edgeMask;
+        if (h >= 0.14) {
+          const idx = Math.min(maxIdx, Math.max(1, Math.floor(h * maxIdx)));
+          px[y * 16 + x] = pal[idx].slice();
+        }
+      }
+    }
+
+    // 7. Hanging metal Feuerschale bowl (y=10..13, hovering 2px above courtyard pavement)
+    const rimGlow = [Math.min(255, 88 + Math.round(55 * glow)), 48, 42];
+    const ironHi = [62, 56, 62], ironMid = [42, 44, 52], ironDark = [28, 30, 38];
+    const bowl = [
+      [4,10,rimGlow],[11,10,rimGlow],
+      [4,11,ironHi],[5,11,rimGlow],[6,11,ironHi],[7,11,ironHi],[8,11,ironHi],[9,11,ironHi],[10,11,rimGlow],[11,11,ironMid],
+      [5,12,ironMid],[6,12,ironHi],[7,12,ironHi],[8,12,ironMid],[9,12,ironMid],[10,12,ironDark],
+      [6,13,ironDark],[7,13,ironMid],[8,13,ironDark],[9,13,ironDark]
+    ];
+    for (const [bx, by, bc] of bowl) px[by * 16 + bx] = bc;
   } else {
     for (let i = 0; i < 256; i++) {
       const idx = Math.min(maxIdx, Math.max(0, Math.floor(heat[i] * maxIdx)));
@@ -443,13 +609,16 @@ function renderFirePixels() {
     ]) px[y * 16 + x] = c;
   }
 
-  // Overlay glowing sparks (respecting cheminée walls)
+  // Overlay glowing sparks (respecting cheminée walls & Bitwäschi bowl height/spill)
+  const bwSpill = activePal === 'bitwaeschi' && (woodFuel + blowBoost) > 0.9;
   for (const sp of sparks) {
-    const ix = Math.round(sp.x), iy = Math.round(sp.y);
-    const minX = activePal === 'cheminee' ? 2 : 0;
-    const maxX = activePal === 'cheminee' ? 13 : 15;
+    const ix = Math.round(sp.x);
+    const iy = activePal === 'bitwaeschi' ? Math.round(sp.y) - 4 : Math.round(sp.y);
+    const minX = activePal === 'cheminee' ? 2 : (activePal === 'bitwaeschi' ? (bwSpill ? 2 : 4) : 0);
+    const maxX = activePal === 'cheminee' ? 13 : (activePal === 'bitwaeschi' ? (bwSpill ? 13 : 11) : 15);
     const minY = activePal === 'cheminee' ? 2 : 0;
-    if (ix >= minX && ix <= maxX && iy >= minY && iy < 16) {
+    const maxY = activePal === 'bitwaeschi' ? 10 : 15;
+    if (ix >= minX && ix <= maxX && iy >= minY && iy <= maxY) {
       if (activePal === 'rainbow') {
         px[iy * 16 + ix] = hslToRgb((tick * 0.03 + ix * 0.09) % 1, 1.0, 0.72);
       } else {
@@ -680,54 +849,152 @@ function playBlowWhoosh() {
   }
 }
 
-function playLogThudAndCrackle() {
-  if (!actx || !soundOn) return;
-  const now = actx.currentTime;
+// Modal hardwood knock: hard transient + deep inharmonic wood-bar modes + heavy hearth thud
+function triggerWoodKnock(t, gainAmt, baseFreq, hardness, ratios) {
+  if (!actx || !whiteBuf) return;
 
-  // 1. Heavy wooden impact thud
-  const osc = actx.createOscillator();
-  const g = actx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(145, now);
-  osc.frequency.exponentialRampToValueAtTime(36, now + 0.22);
-  g.gain.setValueAtTime(0.95, now);
-  g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-  osc.connect(g).connect(masterGain);
-  osc.start(now);
-  osc.stop(now + 0.27);
+  // 1. Hard surface impact click (very sharp 2-5ms contact transient)
+  const click = actx.createBufferSource();
+  click.buffer = whiteBuf;
+  const clickBp = actx.createBiquadFilter();
+  clickBp.type = 'bandpass';
+  clickBp.frequency.value = (850 + Math.random() * 1100) * hardness;
+  clickBp.Q.value = 1.2 + Math.random() * 1.4;
+  const clickEnv = actx.createGain();
+  clickEnv.gain.setValueAtTime(0.001, t);
+  clickEnv.gain.linearRampToValueAtTime(gainAmt * 1.15 * hardness, t + 0.001);
+  clickEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.009 + Math.random() * 0.007);
+  click.connect(clickBp).connect(clickEnv).connect(masterGain);
+  click.start(t, Math.random() * 2.5, 0.03);
 
-  // 2. Secondary log settle bounce (+95ms)
-  const osc2 = actx.createOscillator();
-  const g2 = actx.createGain();
-  osc2.type = 'sine';
-  osc2.frequency.setValueAtTime(108, now + 0.095);
-  osc2.frequency.exponentialRampToValueAtTime(42, now + 0.23);
-  g2.gain.setValueAtTime(0.0001, now);
-  g2.gain.setValueAtTime(0.55, now + 0.095);
-  g2.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-  osc2.connect(g2).connect(masterGain);
-  osc2.start(now + 0.09);
-  osc2.stop(now + 0.26);
+  // 2. Exciter for resonant hardwood modes
+  const strike = actx.createBufferSource();
+  strike.buffer = whiteBuf;
+  const strikeOff = Math.random() * Math.max(0.1, whiteBuf.duration - 0.18);
+  const strikeEnv = actx.createGain();
+  strikeEnv.gain.setValueAtTime(0.001, t);
+  strikeEnv.gain.linearRampToValueAtTime(gainAmt * 1.75, t + 0.0015);
+  strikeEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.016);
+  strike.connect(strikeEnv);
 
-  // 3. Woody clunk / ember crunch noise burst
-  if (whiteBuf) {
-    const src = actx.createBufferSource();
-    src.buffer = whiteBuf;
+  // 3. Four deeper, log-unique inharmonic wood modes
+  const modes = [
+    { f: baseFreq,              q: 9.5 + hardness * 3,  g: 1.25, dec: 0.125 }, // deep hardwood body
+    { f: baseFreq * ratios[0],  q: 14.0 + hardness * 4, g: 1.05, dec: 0.088 }, // hollow log cavity
+    { f: baseFreq * ratios[1],  q: 18.0 + hardness * 5, g: 0.72, dec: 0.052 }, // hard dry wood clack
+    { f: baseFreq * ratios[2],  q: 13.0 + hardness * 3, g: 0.42, dec: 0.028 }  // crisp bark snap
+  ];
+  for (const m of modes) {
     const bp = actx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(420, now);
-    bp.frequency.exponentialRampToValueAtTime(150, now + 0.16);
-    bp.Q.value = 1.4;
-    const ng = actx.createGain();
-    ng.gain.setValueAtTime(0.95, now);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    src.connect(bp).connect(ng).connect(masterGain);
-    src.start(now, Math.random() * 2.0, 0.20);
+    bp.frequency.value = Math.min(4800, m.f * (0.95 + Math.random() * 0.10));
+    bp.Q.value = m.q;
+    const mg = actx.createGain();
+    mg.gain.setValueAtTime(m.g * 5.6, t);
+    mg.gain.exponentialRampToValueAtTime(0.001, t + m.dec);
+    strikeEnv.connect(bp).connect(mg).connect(masterGain);
+  }
+  strike.start(t, strikeOff, 0.16);
+
+  // 4. Heavy deep hearth/log mass thud (low-passed impact + short damped wood body weight)
+  const thump = actx.createBufferSource();
+  thump.buffer = whiteBuf;
+  const lp = actx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(Math.max(85, baseFreq * 1.25), t);
+  lp.Q.value = 2.4;
+  const tg = actx.createGain();
+  tg.gain.setValueAtTime(0.001, t);
+  tg.gain.linearRampToValueAtTime(gainAmt * 1.85, t + 0.004);
+  tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+  thump.connect(lp).connect(tg).connect(masterGain);
+  thump.start(t, Math.random() * 2.5, 0.16);
+
+  const weight = actx.createOscillator();
+  const wg = actx.createGain();
+  weight.type = 'triangle';
+  weight.frequency.setValueAtTime(baseFreq * 0.85, t);
+  weight.frequency.exponentialRampToValueAtTime(Math.max(38, baseFreq * 0.44), t + 0.075);
+  wg.gain.setValueAtTime(gainAmt * 0.65, t);
+  wg.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+  weight.connect(wg).connect(masterGain);
+  weight.start(t);
+  weight.stop(t + 0.09);
+}
+
+function playLogThudAndCrackle() {
+  if (!actx || !soundOn || !whiteBuf) return;
+  const now = actx.currentTime;
+
+  // Unique physical log parameters every toss: deep heavy oak (~82 Hz) to dense beech (~145 Hz)
+  const baseFreq = 82 + Math.random() * 64;
+  const hardness = 0.8 + Math.random() * 0.65;
+  const ratios = [
+    1.85 + Math.random() * 0.65,
+    3.5 + Math.random() * 1.3,
+    6.4 + Math.random() * 2.2
+  ];
+  const style = Math.floor(Math.random() * 3); // 0=heavy drop, 1=hard double-clack, 2=tumble rattle
+
+  // 1. Primary hardwood impact
+  triggerWoodKnock(now, style === 0 ? 1.15 : 1.0, baseFreq, hardness, ratios);
+
+  // 2. Diverse physical bounce / roll patterns
+  if (style === 0) {
+    // Big heavy log lands flat and settles once into the coals
+    const b1 = 0.13 + Math.random() * 0.06;
+    triggerWoodKnock(now + b1, 0.48, baseFreq * 0.92, hardness * 0.8, ratios);
+  } else if (style === 1) {
+    // Hard wood-on-wood double clack (hitting another log in the pile)
+    const b1 = 0.065 + Math.random() * 0.045;
+    triggerWoodKnock(now + b1, 0.78, baseFreq * (1.12 + Math.random() * 0.25), hardness * 1.15, ratios);
+    const b2 = b1 + 0.095 + Math.random() * 0.055;
+    triggerWoodKnock(now + b2, 0.36, baseFreq * 1.05, hardness * 0.85, ratios);
+  } else {
+    // Split log tumbles & rattles 3 times across logs
+    const b1 = 0.085 + Math.random() * 0.04;
+    const b2 = b1 + 0.065 + Math.random() * 0.045;
+    const b3 = b2 + 0.055 + Math.random() * 0.04;
+    triggerWoodKnock(now + b1, 0.68, baseFreq * 1.18, hardness * 1.1, ratios);
+    triggerWoodKnock(now + b2, 0.45, baseFreq * 1.32, hardness, ratios);
+    triggerWoodKnock(now + b3, 0.26, baseFreq * 1.04, hardness * 0.85, ratios);
   }
 
-  // 4. Shower of loud coal crackles
-  for (let i = 0; i < 8; i++) {
-    setTimeout(() => triggerCrackle(i < 5 || i % 2 === 0), 25 + i * (28 + Math.random() * 45));
+  // 3. Shifting coals / ash crunch & bark scrape
+  const crunch = actx.createBufferSource();
+  crunch.buffer = whiteBuf;
+  const cbp = actx.createBiquadFilter();
+  cbp.type = 'bandpass';
+  cbp.frequency.setValueAtTime(850 + Math.random() * 500, now + 0.02);
+  cbp.frequency.exponentialRampToValueAtTime(380 + Math.random() * 200, now + 0.28);
+  cbp.Q.value = 1.0;
+  const cg = actx.createGain();
+  cg.gain.setValueAtTime(0.0001, now);
+  cg.gain.linearRampToValueAtTime(0.42, now + 0.04);
+  cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
+  crunch.connect(cbp).connect(cg).connect(masterGain);
+  crunch.start(now + 0.015, Math.random() * 2.0, 0.32);
+
+  // 4. Brief warm ignition air puff as fresh bark hits coals
+  const puff = actx.createBufferSource();
+  puff.buffer = whiteBuf;
+  const pbp = actx.createBiquadFilter();
+  pbp.type = 'bandpass';
+  pbp.frequency.setValueAtTime(175, now + 0.06);
+  pbp.frequency.exponentialRampToValueAtTime(390 + Math.random() * 90, now + 0.22);
+  pbp.frequency.exponentialRampToValueAtTime(160, now + 0.48);
+  pbp.Q.value = 0.9;
+  const pg = actx.createGain();
+  pg.gain.setValueAtTime(0.0001, now + 0.05);
+  pg.gain.linearRampToValueAtTime(0.26, now + 0.16);
+  pg.gain.exponentialRampToValueAtTime(0.0001, now + 0.50);
+  puff.connect(pbp).connect(pg).connect(masterGain);
+  puff.start(now + 0.05, Math.random() * 2.0, 0.52);
+
+  // 5. Shower of dry-bark sparks & coal snaps
+  const snaps = 6 + Math.floor(Math.random() * 5);
+  for (let i = 0; i < snaps; i++) {
+    setTimeout(() => triggerCrackle(i < 4 || i % 2 === 0), 30 + i * (26 + Math.random() * 55));
   }
 }
 
