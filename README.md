@@ -1,7 +1,7 @@
 # ditoo-libre
 
 **Free your Divoom Ditoo from the proprietary phone app.**  
-Control your Ditoo's 16×16 LED matrix, original audio-reactive music visualizers, streamed animations, clock, alarms, mood lamp, pixel art studio, and a playable 1984 C64 Bruce Lee game — **100% locally over Bluetooth on Android or Linux**, with no account and no cloud.
+Control your Ditoo's 16×16 LED matrix, original audio-reactive music visualizers, streamed animations, clock, alarms, mood lamp, and a playable 1984 C64 Bruce Lee game — **100% locally over Bluetooth on Android or Linux**, with no account and no cloud.
 
 <p align="center">
   <img src="docs/images/web_hub_viz.png" alt="ditoo-libre Live Hub with Original Audio-Reactive Visuals" width="780">
@@ -22,7 +22,6 @@ Control your Ditoo's 16×16 LED matrix, original audio-reactive music visualizer
 - **📡 Streamed Visuals (12) & Standalone Loops:** Stream our own 12 procedural 16×16 animations (`Dingir`, `Storm Dingir`, `Petri Life`, `Fire Pit`, `Plankton`, `Enki Tablet`, `Inanna Star`, `Cosmic Plasma`, `Copper Plasma`, `HAL 9000`, `Bruce Lee C64`, `C64 Starfield`) live over Bluetooth — or upload them onto the Ditoo so they keep looping even after Bluetooth disconnects.
 - **🕹️ Physical Ditoo Button Control:** Use your Ditoo's **`◀` / `▶`** buttons (or keyboard arrows) to cycle visuals, and pull the **`Lever`** to flip between **Streamed Visuals** and **Original Audio-Reactive Visuals**.
 - **🎛️ Clock, Mood Lamp, Scoreboard & 10-Slot Alarms:** Sync the Ditoo's hardware clock, pick clock styles & colors, control the RGB mood lamp, play all 15 built-in ambient ROM sounds, and read/edit all 10 hardware alarms.
-- **🎨 16×16 Pixel & Animation Studio:** Paint pixel art live onto your Ditoo with your finger or mouse, build multi-frame animations, and upload them directly to the Ditoo.
 - **🥋 Playable 1984 C64 Bruce Lee Game:** Fight Black Ninja & Green Yamo on the 16×16 LED matrix using your **Ditoo's physical buttons** (`◀`/`▶`, `+`/`−`, `Lever`, `☼`) or phone touchscreen, complete with 1984 C64 SID music & SFX.
 
 ---
@@ -47,14 +46,9 @@ No computer or terminal needed — the Android app runs the exact same dark grap
 
 ## Desktop / Browser Interface Tour
 
-| Streamed Visuals (`/`) | 16×16 Pixel & Animation Studio (`/studio`) |
+| Streamed Visuals (`/`) | Controls, Clock, Mood Lamp & 10-Slot Alarms (`/controls`) |
 | :---: | :---: |
-| <img src="docs/images/web_hub_streamed.png" alt="ditoo-libre Streamed Visuals" width="440"> | <img src="docs/images/web_studio.png" alt="ditoo-libre 16x16 Pixel Studio" width="440"> |
-
-<p align="center">
-  <strong>Controls, Clock, Mood Lamp, Ambient Sounds &amp; 10-Slot Alarms (<code>/controls</code>)</strong><br>
-  <img src="docs/images/web_controls.png" alt="ditoo-libre Controls and 10-Slot Alarms" width="680">
-</p>
+| <img src="docs/images/web_hub.jpg" alt="ditoo-libre Streamed Visuals" width="440"> | <img src="docs/images/web_controls.png" alt="ditoo-libre Controls and 10-Slot Alarms" width="440"> |
 
 ---
 
@@ -73,7 +67,6 @@ Open **`http://127.0.0.1:5004/`** in your browser:
 - **`/`** — Live Hub (`Streamed Visuals` + `Original Audio-Reactive Visuals`, controlled with `◀`/`▶` & `Lever`)
 - **`/controls`** — Clock, Mood Lamp, Scoreboard, Weather, 15 Ambient ROM Sounds & 10-Slot Alarms
 - **`/bruce`** — Playable C64 Bruce Lee Game
-- **`/studio`** — 16×16 Pixel & Animation Studio
 
 *(Press `Ctrl+C` in the terminal to stop the local server.)*
 
