@@ -88,6 +88,7 @@ Prefer the terminal? Run `./bin/ditoo-libre` for the interactive menu, or call a
 
 - **[docs/TECHNICAL.md](docs/TECHNICAL.md)** — Linux OS dependencies (Debian/Ubuntu, Arch, Fedora), `bluetoothctl` & AVRCP permissions, `config.json`, full CLI reference, Python library API, building the Android APK from source, and troubleshooting.
 - **[docs/PROTOCOL.md](docs/PROTOCOL.md)** — Divoom Ditoo RFCOMM Channel 1 binary framing (`0x01..0x02`), command opcodes, and empirical hardware findings.
+- **[docs/ROADMAP.md](docs/ROADMAP.md)** — Planned security hardening, signed Android Release APKs (1-tap in-place updates), and future ideas.
 
 ---
 
