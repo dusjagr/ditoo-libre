@@ -99,6 +99,14 @@
   <div class="panel">
     <canvas id="fireCanvas" width="16" height="16"></canvas>
 
+    <div class="toolbar" style="margin-bottom:10px;">
+      <button class="btn fire-btn" onclick="stokeFire()">🪵 Toss a Log</button>
+      <button class="btn" onclick="blowFire()">💨 Blow (☼ Sun)</button>
+      <button class="btn" id="soundBtn" onclick="toggleFireSound()">🔇 Fire Sound: OFF</button>
+      <label class="chk"><input type="checkbox" id="streamToggle" checked> 📡 Stream to Ditoo</label>
+    </div>
+    <div id="statusEl" class="status" style="margin-top:0; margin-bottom:14px;">Tap "Fire Sound" for Farnell fire synth · Press ☼ Sun on Ditoo to blow into the fire!</div>
+
     <div class="presets">
       <button class="preset-btn active" id="pal_cheminee" onclick="setPalette('cheminee')">🏰 RandeLab Cheminée</button>
       <button class="preset-btn" id="pal_campfire" onclick="setPalette('campfire')">🏕️ Pazzo Füür</button>
@@ -154,14 +162,6 @@
         <input type="range" id="crackleQSlider" min="10" max="140" value="55" oninput="crackleQVal.textContent=(this.value/10).toFixed(1)">
       </div>
     </div>
-
-    <div class="toolbar">
-      <button class="btn fire-btn" onclick="stokeFire()">🪵 Toss a Log</button>
-      <button class="btn" onclick="blowFire()">💨 Blow (☼ Sun)</button>
-      <button class="btn" id="soundBtn" onclick="toggleFireSound()">🔇 Fire Sound: OFF</button>
-      <label class="chk"><input type="checkbox" id="streamToggle" checked> 📡 Stream to Ditoo</label>
-    </div>
-    <div id="statusEl" class="status">Tap "Fire Sound" for Farnell fire synth · Press ☼ Sun on Ditoo to blow into the fire!</div>
   </div>
 </div>
 
