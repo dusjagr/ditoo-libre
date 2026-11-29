@@ -64,12 +64,20 @@
   }
   input[type="color"] { background: none; border: 1px solid var(--border); border-radius: 6px; width: 38px; height: 30px; padding: 2px; cursor: pointer; }
   input[type="range"] { accent-color: var(--cyan); }
-  .chip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
-  .chip {
+  .viz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+  .viz-card {
     background: #18152e; border: 1px solid var(--border); color: var(--text);
-    border-radius: 8px; padding: 7px 4px; text-align: center; cursor: pointer; font-size: 0.82rem;
+    border-radius: 11px; padding: 8px 6px; text-align: center; cursor: pointer;
+    transition: transform .12s, border-color .12s;
   }
-  .chip:hover { border-color: var(--cyan); color: #fff; }
+  .viz-card:hover { transform: translateY(-2px); border-color: var(--cyan); color: #fff; }
+  .viz-card.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  .viz-card canvas {
+    width: 64px; height: 64px; border-radius: 6px; background: #050408;
+    display: block; margin: 0 auto 6px auto; image-rendering: pixelated;
+  }
+  .viz-card .vname { font-size: 0.78rem; font-weight: 600; line-height: 1.2; }
+  .viz-card .vid { font-size: 0.7rem; color: var(--muted); }
   .alarms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-bottom: 14px; }
   .alarm-slot {
     background: #18152e; border: 1px solid var(--border); border-radius: 10px;
@@ -215,16 +223,10 @@
       </div>
     </section>
 
-    <!-- INTERNAL VJ EFFECTS -->
-    <section class="panel">
-      <h2>✨ Internal VJ Effects (0x45 03)</h2>
-      <div id="vjGrid" class="chip-grid"></div>
-    </section>
-
     <!-- INTERNAL MUSIC VISUALIZERS -->
-    <section class="panel">
-      <h2>🎵 Music Visualizers (0x45 04)</h2>
-      <div id="vizGrid" class="chip-grid"></div>
+    <section class="panel wide">
+      <h2>🎵 Music Visualizers (0x45 04 — Audio-Reactive)</h2>
+      <div id="vizGrid" class="viz-grid"></div>
     </section>
 
     <!-- SLEEP / AMBIENT ROM SOUNDS -->
@@ -353,22 +355,126 @@ function sendScore() {
   sendCmd({ action: 'scoreboard', red: Number(scoreRed.value), blue: Number(scoreBlue.value) });
 }
 
-// Populate VJ (0..15) & Viz (0..11) grids
-const vjGrid = document.getElementById('vjGrid');
-for (let i = 0; i < 16; i++) {
-  const b = document.createElement('button');
-  b.className = 'chip';
-  b.textContent = `VJ #${i}`;
-  b.onclick = () => sendCmd({ action: 'vj', effect_id: i });
-  vjGrid.appendChild(b);
-}
+// Empirically catalogued Ditoo Music Visualizers (0x45 04) with 16x16 pixel preview icons
+const VIZ_LIST = [
+  { id: 0, name: "Classic EQ", draw: (p) => {
+    const h = [4,7,10,12,9,6,11,13,8,5,9,11,7,4,6,3];
+    for (let x = 0; x < 16; x++) for (let y = 15; y >= 16 - h[x]; y--) {
+      p(x, y, y < 5 ? '#ff2e55' : (y < 9 ? '#facc15' : '#22c55e'));
+    }
+  }},
+  { id: 1, name: "Color Vortex", draw: (p) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      if (d < 2.2) p(x, y, '#a855f7');
+      else if (d < 3.6) p(x, y, (x + y) % 2 ? '#facc15' : '#1d4ed8');
+      else if (d < 6.0) p(x, y, '#2563eb');
+      else if (d < 7.6) p(x, y, '#22c55e');
+      else p(x, y, '#c26b2d');
+    }
+  }},
+  { id: 2, name: "Neon Diamonds", draw: (p) => {
+    const dia = (cx, cy, r, c) => {
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++)
+        if (Math.abs(x) + Math.abs(y) <= r) p(cx + x, cy + y, c);
+    };
+    dia(3, 4, 1, '#22c55e'); dia(8, 4, 2, '#4ade80'); dia(13, 4, 1, '#f59e0b');
+    dia(7, 11, 3, '#f59e0b'); dia(12, 11, 2, '#2563eb');
+  }},
+  { id: 3, name: "Pixel Dancer", draw: (p) => {
+    for (let x = 1; x < 15; x++) { p(x, 14, '#86efac'); if (x % 3) p(x, 15, '#4ade80'); }
+    for (let y = 2; y <= 4; y++) for (let x = 7; x <= 9; x++) p(x, y, '#86efac');
+    p(7, 3, '#e0f2fe'); p(8, 3, '#e0f2fe'); p(8, 5, '#86efac');
+    for (let y = 6; y <= 9; y++) for (let x = 7; x <= 9; x++) p(x, y, '#ef4444');
+    p(5, 6, '#86efac'); p(6, 7, '#86efac'); p(10, 7, '#ef4444'); p(11, 8, '#86efac'); p(12, 9, '#86efac');
+    p(6, 10, '#2563eb'); p(7, 10, '#2563eb'); p(8, 10, '#2563eb'); p(9, 10, '#2563eb');
+    p(6, 11, '#86efac'); p(8, 11, '#2563eb'); p(9, 11, '#2563eb'); p(5, 12, '#2563eb'); p(8, 12, '#86efac');
+  }},
+  { id: 4, name: "Falling Blocks", draw: (p) => {
+    const blk = (x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) p(x, y, c); };
+    blk(6, 1, 2, 1, '#ef4444'); blk(2, 5, 2, 2, '#22c55e'); blk(10, 3, 2, 2, '#2563eb');
+    blk(7, 9, 2, 2, '#2563eb'); blk(11, 9, 3, 3, '#d946ef'); blk(1, 12, 2, 2, '#facc15');
+    blk(4, 11, 2, 2, '#22c55e'); blk(6, 13, 3, 3, '#22c55e'); blk(9, 12, 2, 3, '#facc15');
+  }},
+  { id: 5, name: "Side Rainbow EQ", draw: (p) => {
+    const cols = ['#ef4444','#d946ef','#a855f7','#6366f1','#2563eb','#0284c7','#06b6d4','#14b8a6','#22c55e','#22c55e','#84cc16','#f59e0b','#f97316','#ef4444','#dc2626'];
+    const lens = [1,4,3,2,1,1,1,1,3,2,1,2,2,2,1];
+    for (let y = 0; y < 15; y++) {
+      for (let i = 0; i < lens[y]; i++) { p(i, y, cols[y]); p(15 - i, y, cols[y]); }
+    }
+  }},
+  { id: 6, name: "Cyber Cat Face", draw: (p) => {
+    for (let y = 2; y <= 6; y++) for (let x = 2; x <= 13; x++) p(x, y, '#2563eb');
+    p(1, 1, '#2563eb'); p(2, 1, '#2563eb'); p(13, 1, '#2563eb'); p(14, 1, '#2563eb');
+    p(7, 3, '#050408'); p(8, 3, '#050408'); p(7, 4, '#050408'); p(8, 4, '#050408');
+    p(4, 6, '#050408'); p(5, 6, '#050408'); p(10, 6, '#050408'); p(11, 6, '#050408');
+    for (let y = 8; y <= 13; y++) for (let x = 2; x <= 13; x++) p(x, y, '#22c55e');
+    p(7, 7, '#22c55e'); p(8, 7, '#22c55e');
+    for (let x = 5; x <= 10; x++) p(x, 12, '#a855f7');
+  }},
+  { id: 7, name: "Matrix Rain", draw: (p) => {
+    const drops = [[5,3,2],[8,3,2],[12,6,1],[1,8,1],[10,8,1],[12,8,1],[6,10,2],[10,10,3],[2,12,2],[4,11,2],[8,12,3],[6,13,3]];
+    for (const [x, y, len] of drops) for (let i = 0; i < len; i++) p(x, y + i, '#22c55e');
+  }},
+  { id: 8, name: "Funky Afro", draw: (p) => {
+    for (let y = 1; y <= 6; y++) for (let x = 2; x <= 13; x++) {
+      if ((y === 1 && (x < 4 || x > 11)) || (y === 6 && (x < 3 || x > 12))) continue;
+      p(x, y, '#7c3aed');
+    }
+    for (let y = 7; y <= 14; y++) for (let x = 4; x <= 11; x++) p(x, y, '#86efac');
+    for (let y = 11; y <= 14; y++) { p(3, y, '#86efac'); p(12, y, '#86efac'); }
+    p(5, 8, '#ef4444'); p(10, 8, '#ef4444');
+    for (let x = 5; x <= 10; x++) p(x, 12, '#050408');
+  }},
+  { id: 9, name: "Rainbow Wave", draw: (p) => {
+    const h = [12,11,9,6,3,6,4,5,5,7,4,5,5,4];
+    const c = ['#ef4444','#d946ef','#6366f1','#2563eb','#2563eb','#06b6d4','#06b6d4','#14b8a6','#22c55e','#84cc16','#f59e0b','#ef4444','#2563eb','#2563eb'];
+    for (let x = 0; x < h.length; x++) {
+      const top = Math.floor(8 - h[x] / 2);
+      for (let y = top; y < top + h[x]; y++) p(x + 1, y, c[x]);
+    }
+  }},
+  { id: 10, name: "Robot Face", draw: (p) => {
+    const eye = (x0) => {
+      for (let y = 3; y <= 7; y++) for (let x = x0; x < x0 + 4; x++) p(x, y, '#2563eb');
+      for (let y = 4; y <= 5; y++) for (let x = x0 + 1; x < x0 + 3; x++) p(x, y, '#38bdf8');
+      p(x0 + 1, 6, '#050408');
+    };
+    eye(2); eye(9);
+    for (let x = 2; x <= 13; x++) { p(x, 9, '#86efac'); p(x, 13, '#86efac'); }
+  }},
+  { id: 11, name: "Blue EQ + Peaks", draw: (p) => {
+    const bars = [10,5,11,9,7,6,6,6,5,5,4,3,2,3,2];
+    const peaks = [12,13,13,12,8,7,7,7,6,5,5,4,4,3,2];
+    for (let x = 0; x < bars.length; x++) {
+      for (let y = 15; y >= 16 - bars[x]; y--) p(x + 1, y, '#2563eb');
+      p(x + 1, 15 - peaks[x], '#ef4444');
+    }
+  }}
+];
+
 const vizGrid = document.getElementById('vizGrid');
-for (let i = 0; i < 12; i++) {
-  const b = document.createElement('button');
-  b.className = 'chip';
-  b.textContent = `Viz #${i}`;
-  b.onclick = () => sendCmd({ action: 'viz', viz_id: i });
-  vizGrid.appendChild(b);
+for (const v of VIZ_LIST) {
+  const card = document.createElement('div');
+  card.className = 'viz-card';
+  card.id = 'viz_' + v.id;
+  card.innerHTML = `<canvas width="16" height="16"></canvas><div class="vname">${v.name}</div><div class="vid">#${v.id}</div>`;
+  const cv = card.querySelector('canvas');
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#050408';
+  cx.fillRect(0, 0, 16, 16);
+  v.draw((x, y, col) => {
+    if (x >= 0 && x < 16 && y >= 0 && y < 16) {
+      cx.fillStyle = col;
+      cx.fillRect(x, y, 1, 1);
+    }
+  });
+  card.onclick = () => {
+    document.querySelectorAll('.viz-card').forEach(c => c.classList.remove('active'));
+    card.classList.add('active');
+    sendCmd({ action: 'viz', viz_id: v.id });
+  };
+  vizGrid.appendChild(card);
 }
 
 // Populate ROM tones & alarm slots

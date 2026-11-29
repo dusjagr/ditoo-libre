@@ -32,7 +32,7 @@ Implemented in `ditoo_libre/core/protocol.py` (`build_packet`, `parse_packets`).
 | `0x44 ...` | `encode_16x16_frame` | Push a single live 16×16 RGB frame (palette-indexed, LSB-packed) |
 | `0x45 0x00 ...` | `cmd_clock` | Switch to native Clock view (`clock_type, show_time, show_weather, show_temp, show_calendar, r, g, b`) |
 | `0x45 0x01 ...` | `cmd_lamp` | Switch to native RGB Mood Lamp (`r, g, b, brightness, lamp_type, power, 0, 0, 0`) |
-| `0x45 0x03 <id>` | `cmd_vj_effect` | Switch to built-in VJ visual effect |
+| `0x45 0x03 <id>` | `cmd_vj_effect` | Timebox-Evo VJ Effects (ignored on Ditoo firmware) |
 | `0x45 0x04 <id>` | `cmd_visualizer` | Switch to audio-reactive Music Visualizer |
 | `0x45 0x06 0x00 ...` | `cmd_scoreboard` | Display Red vs Blue Scoreboard (`red:u16_le`, `blue:u16_le`, `0..999`) |
 | `0x49 <total:u16> <idx:u8> ...` | `build_anim_chunks` | Upload multi-frame standalone looping animation in 200-byte chunks |
@@ -52,4 +52,5 @@ Physical button presses on the Ditoo arrive in two ways on Linux:
 - **Ditoo-Specific Empirical Findings (SGMK / Hackteria Lab):**
   - Classic Bluetooth `Ditoo-audio` exposes RFCOMM **Channel 1** (`Serial Port 1`) for the binary protocol; `Ditoo-light` is a separate BLE beacon and Channel 3 is HFP audio.
   - `0x42` returns `04 42 55` followed by ten 10-byte alarm slot records; all 15 built-in ROM tones (`1..15`) were empirically auditioned and catalogued in `ditoo_libre/modes/explorer.py`.
+  - `0x45 0x03` (Timebox-Evo VJ Effects) is ignored on Ditoo firmware, whereas `0x45 0x04 <id>` (Audio-Reactive Music Visualizers) maps empirically to: `1` Color Vortex, `2` Neon Diamonds, `3` Pixel Dancer, `4` Falling Blocks, `5` Side Rainbow EQ, `6` Cyber Cat Face, `7` Matrix Rain, `8` Funky Afro, `9` Rainbow Wave, `10` Robot Face, `11` Blue EQ + Peaks.
   - Physical button presses are split across Linux AVRCP (`/dev/input/event*` for `◀`, `▶`, `Lever`) and unsolicited RFCOMM Ch.1 frames (`+`, `−`, `☼`).
