@@ -37,28 +37,32 @@ def detect_paired_ditoo_mac() -> str:
     """Return MAC of the first paired Bluetooth device named 'Ditoo*' via bluetoothctl."""
     if not shutil.which("bluetoothctl"):
         return ""
-    try:
-        out = subprocess.run(
-            ["bluetoothctl", "devices", "Paired"],
-            capture_output=True,
-            text=True,
-            timeout=2.0,
-        ).stdout
-        # Prefer Ditoo-audio over Ditoo-light BLE beacon
-        fallback = ""
-        for line in out.splitlines():
-            m = re.match(r"^Device\s+([0-9A-Fa-f:]{17})\s+(.+)$", line.strip())
-            if not m:
+    for args in (
+        ["bluetoothctl", "devices", "Paired"],
+        ["bluetoothctl", "paired-devices"],
+        ["bluetoothctl", "devices"],
+    ):
+        try:
+            res = subprocess.run(args, capture_output=True, text=True, timeout=2.0)
+            if res.returncode != 0 or not res.stdout.strip():
                 continue
-            mac, name = m.group(1), m.group(2)
-            low = name.lower()
-            if "ditoo-audio" in low:
-                return mac
-            if "ditoo" in low and not fallback:
-                fallback = mac
-        return fallback
-    except Exception:
-        return ""
+            # Prefer Ditoo-audio over Ditoo-light BLE beacon
+            fallback = ""
+            for line in res.stdout.splitlines():
+                m = re.match(r"^Device\s+([0-9A-Fa-f:]{17})\s+(.+)$", line.strip())
+                if not m:
+                    continue
+                mac, name = m.group(1), m.group(2)
+                low = name.lower()
+                if "ditoo-audio" in low:
+                    return mac
+                if "ditoo" in low and not fallback:
+                    fallback = mac
+            if fallback:
+                return fallback
+        except Exception:
+            continue
+    return ""
 
 
 def load_config(config_path: Optional[str] = None) -> Dict[str, Any]:
@@ -89,6 +93,6 @@ def load_config(config_path: Optional[str] = None) -> Dict[str, Any]:
         cfg["web_port"] = int(os.environ["DITOO_WEB_PORT"])
 
     if not cfg["mac"]:
-        cfg["mac"] = detect_paired_ditoo_mac() or "11:75:58:24:6E:39"
+        cfg["mac"] = detect_paired_ditoo_mac()
 
     return cfg

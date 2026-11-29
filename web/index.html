@@ -3,1456 +3,234 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>𒀭 Divoom Ditoo × Local AI Technomancy Guide — SGMK</title>
+<title>ditoo-libre — Live Hub &amp; 16×16 Visuals</title>
 <style>
   :root {
-    --bg: #090812;
-    --panel: #121022;
-    --panel2: #191630;
-    --border: #2e2854;
+    --bg: #080710;
+    --panel: #131124;
+    --border: #2c2652;
     --gold: #f5b82e;
     --cyan: #00f0dc;
     --crimson: #ff2e55;
     --green: #38ff7a;
     --text: #eae6f7;
-    --muted: #9b93b8;
-    --code-bg: #0c0a18;
+    --muted: #988fb8;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0;
-    background: radial-gradient(circle at 20% 0%, #1d1438 0%, var(--bg) 55%);
+    margin: 0; padding: 24px;
+    background: radial-gradient(circle at top, #171330 0%, var(--bg) 65%);
     color: var(--text);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    line-height: 1.6;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
   }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1, h2, h3 { letter-spacing: 0.02em; margin-top: 0; }
-  h1 {
-    font-size: 2.3rem;
-    background: linear-gradient(90deg, var(--gold), #ffe599, var(--cyan));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    margin-bottom: 8px;
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 16px; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
   }
-  h2 {
-    font-size: 1.45rem;
-    color: var(--gold);
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 8px;
-    margin: 42px 0 18px;
+  h1 { margin: 0; font-size: 1.45rem; color: var(--cyan); }
+  .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .btn {
+    background: #1b1736; color: var(--text); border: 1px solid var(--border);
+    padding: 9px 14px; border-radius: 9px; cursor: pointer; font-size: 0.9rem;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
   }
-  h3 { font-size: 1.08rem; color: var(--cyan); margin-bottom: 10px; }
-  p { color: #d8d3eb; }
-  a { color: var(--cyan); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  code {
-    background: var(--code-bg);
-    color: #ffd97d;
-    padding: 2px 6px;
-    border-radius: 5px;
-    font-family: 'JetBrains Mono', 'Fira Code', monospace;
-    font-size: 0.88em;
-    border: 1px solid #262144;
+  .btn:hover { border-color: var(--cyan); color: #fff; }
+  .btn.primary { background: linear-gradient(135deg, #00c4b4, #008b8b); border-color: var(--cyan); color: #051618; font-weight: 700; }
+  .pill {
+    padding: 6px 12px; border-radius: 999px; font-size: 0.82rem;
+    background: #1a1630; border: 1px solid var(--border); color: var(--muted);
   }
-  pre {
-    background: var(--code-bg);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 14px 16px;
-    overflow-x: auto;
-    color: #9bf6ff;
-    font-family: 'JetBrains Mono', 'Fira Code', monospace;
-    font-size: 0.85rem;
-    line-height: 1.5;
+  .pill.ok { border-color: var(--green); color: var(--green); }
+  .pill.err { border-color: var(--crimson); color: var(--crimson); }
+  .grid-main { display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
+  @media (max-width: 820px) { .grid-main { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px;
   }
-  .hero {
-    display: grid;
-    grid-template-columns: 1.35fr 1fr;
-    gap: 28px;
-    align-items: center;
-    background: linear-gradient(145deg, #15122a, #0e0c1c);
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    padding: 28px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  .panel h2 { margin: 0 0 12px 0; font-size: 1rem; color: var(--gold); }
+  canvas.matrix {
+    display: block; width: 100%; max-width: 272px; aspect-ratio: 1;
+    margin: 0 auto; border-radius: 10px; background: #050408;
+    border: 2px solid var(--border); image-rendering: pixelated;
   }
-  @media (max-width: 820px) { .hero { grid-template-columns: 1fr; } }
-  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
-  .badge {
-    font-size: 0.78rem;
-    padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: #1a1633;
-    color: var(--gold);
-    font-weight: 600;
+  .live-meta { text-align: center; margin-top: 10px; font-size: 0.85rem; color: var(--muted); }
+  .presets {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px;
   }
-  .badge.cyan { color: var(--cyan); }
-  .badge.red { color: #ff6b8b; }
-  .ditoo-shell {
-    background: linear-gradient(160deg, #27233f, #141224);
-    border: 2px solid #3c3566;
-    border-radius: 22px;
-    padding: 18px;
-    text-align: center;
-    box-shadow: inset 0 2px 10px rgba(255,255,255,0.06), 0 12px 32px rgba(0,0,0,0.6);
+  .preset-card {
+    background: #18152e; border: 1px solid var(--border); border-radius: 11px;
+    padding: 10px; text-align: center; cursor: pointer; transition: transform .12s, border-color .12s;
   }
-  .ditoo-bezel {
-    background: #05050a;
-    border: 4px solid #2b2745;
-    border-radius: 14px;
-    padding: 10px;
-    display: inline-block;
-    box-shadow: 0 0 28px rgba(245, 184, 46, 0.16);
+  .preset-card:hover { transform: translateY(-2px); border-color: var(--cyan); }
+  .preset-card.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  .preset-card canvas {
+    width: 96px; height: 96px; border-radius: 6px; background: #050408;
+    display: block; margin: 0 auto 8px auto; image-rendering: pixelated;
   }
-  #ditooCanvas {
-    width: 224px;
-    height: 224px;
-    image-rendering: pixelated;
-    display: block;
-    border-radius: 6px;
+  .preset-card .name { font-size: 0.82rem; font-weight: 600; color: var(--text); }
+  footer {
+    margin-top: 24px; text-align: center; color: var(--muted); font-size: 0.82rem;
   }
-  .sim-controls {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
-    margin-top: 12px;
-  }
-  .sim-btn {
-    background: #1f1b38;
-    color: var(--text);
-    border: 1px solid #3c3566;
-    border-radius: 8px;
-    padding: 5px 9px;
-    font-size: 0.76rem;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-  .sim-btn:hover, .sim-btn.active {
-    background: var(--gold);
-    color: #090812;
-    border-color: var(--gold);
-    font-weight: 700;
-  }
-  .sim-btn.rec.active { background: var(--crimson); color: #fff; border-color: var(--crimson); }
-  .sim-btn.think.active { background: var(--cyan); color: #090812; border-color: var(--cyan); }
-  .sim-btn.snd.active { background: var(--green); color: #090812; border-color: var(--green); }
-  .sound-bar {
-    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px;
-    margin-top: 10px; padding-top: 10px; border-top: 1px solid #2e2854;
-  }
-  #nowPlaying {
-    width: 100%; font-size: 0.72rem; color: var(--cyan); min-height: 1.1em;
-    font-family: 'JetBrains Mono', monospace; margin-top: 2px;
-  }
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
-  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-  .card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 18px 20px;
-  }
-  .card.highlight { border-color: rgba(245, 184, 46, 0.45); background: linear-gradient(160deg, #18142f, #121022); }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 12px 0 18px;
-    background: var(--panel);
-    border-radius: 12px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-  }
-  th, td {
-    padding: 11px 14px;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
-    font-size: 0.92rem;
-  }
-  th { background: #1c1836; color: var(--gold); font-weight: 600; }
-  tr:last-child td { border-bottom: none; }
-  .svg-box {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 20px;
-    overflow-x: auto;
-    text-align: center;
-  }
-  .packet-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 14px 0;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.85rem;
-  }
-  .pkt-seg {
-    padding: 10px 14px;
-    border-radius: 8px;
-    border: 1px solid;
-    text-align: center;
-    flex: 1;
-    min-width: 110px;
-  }
-  .pkt-seg small { display: block; font-size: 0.72rem; opacity: 0.8; margin-top: 3px; }
-  .seg-sof { background: rgba(255,46,85,0.16); border-color: #ff2e55; color: #ff8fa3; }
-  .seg-len { background: rgba(245,184,46,0.16); border-color: #f5b82e; color: #ffe08a; }
-  .seg-pay { background: rgba(0,240,220,0.14); border-color: #00f0dc; color: #8ffcf2; flex: 2.2; }
-  .seg-crc { background: rgba(168,85,247,0.18); border-color: #a855f7; color: #d8b4fe; }
-  .footer {
-    margin-top: 56px;
-    padding-top: 28px;
-    border-top: 1px solid var(--border);
-    text-align: center;
-    color: var(--muted);
-    font-size: 0.9rem;
-  }
-  .footer img { image-rendering: pixelated; margin-bottom: 10px; }
-
-  /* === LOW-RES PIXEL-3D DIVOOM DITOO HARDWARE PANEL === */
-  .px3d-panel {
-    margin: 28px 0 12px;
-    background: linear-gradient(155deg, #141126, #0b0916);
-    border: 2px solid var(--border);
-    border-radius: 18px;
-    padding: 24px 22px;
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 28px;
-    align-items: center;
-    box-shadow: 0 18px 50px rgba(0,0,0,0.55);
-  }
-  @media (max-width: 820px) { .px3d-panel { grid-template-columns: 1fr; justify-items: center; } }
-  .px3d-stage {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 4px 10px 8px;
-  }
-  /* 96x112 low-res pixel-3D canvas scaled 3.25x = 312x364 */
-  .px3d-rig {
-    position: relative;
-    width: 312px;
-    height: 364px;
-    user-select: none;
-    image-rendering: pixelated;
-  }
-  #ditooChassisCanvas {
-    position: absolute;
-    inset: 0;
-    width: 312px;
-    height: 364px;
-    image-rendering: pixelated;
-    display: block;
-    pointer-events: none;
-  }
-  /* Live 16x16 LED matrix seated inside the pixel-3D recessed CRT bezel */
-  #ditoo3dCanvas {
-    position: absolute;
-    left: 48px;
-    top: 72px;
-    width: 164px;
-    height: 164px;
-    image-rendering: pixelated;
-    display: block;
-    border-radius: 4px;
-  }
-  .px3d-scanmask {
-    position: absolute;
-    left: 48px;
-    top: 72px;
-    width: 164px;
-    height: 164px;
-    pointer-events: none;
-    background-image:
-      linear-gradient(to right, rgba(0,0,0,0.34) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(0,0,0,0.34) 1px, transparent 1px);
-    background-size: 10.25px 10.25px;
-  }
-  /* Sloped 6-key backlit mechanical keyboard deck (real Ditoo inverted-T layout) */
-  .px3d-keys-overlay {
-    position: absolute;
-    left: 34px;
-    top: 264px;
-    width: 158px;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 7px 6px;
-    transform: perspective(260px) rotateX(22deg) skewX(-3deg);
-  }
-  .px3d-key {
-    height: 33px;
-    background: #ece8de;
-    color: #181822;
-    border: 2px solid #16161f;
-    border-radius: 4px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.92rem;
-    font-weight: 800;
-    cursor: pointer;
-    box-shadow:
-      0 5px 0 #9d988c,
-      0 7px 0 #14141d,
-      0 7px 10px rgba(0, 240, 220, 0.52),
-      inset 0 2px 0 rgba(255,255,255,0.9);
-    transform: translateY(0);
-    transition: transform 0.05s, box-shadow 0.05s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-  }
-  .px3d-key:hover {
-    filter: brightness(1.07);
-    box-shadow:
-      0 5px 0 #9d988c,
-      0 7px 0 #14141d,
-      0 7px 14px rgba(245, 184, 46, 0.85),
-      inset 0 2px 0 #fff;
-  }
-  .px3d-key:active, .px3d-key.pressed {
-    transform: translateY(4px);
-    box-shadow: 0 1px 0 #9d988c, 0 2px 0 #14141d, 0 2px 8px rgba(0,240,220,0.8);
-  }
-  .px3d-key.k-sun  { background: #fff0b8; color: #3d2800; box-shadow: 0 5px 0 #b89844, 0 7px 0 #14141d, 0 7px 11px rgba(245,184,46,0.65), inset 0 2px 0 #fff; }
-  .px3d-key.k-prev { background: #ffe0e7; color: #400a18; }
-  .px3d-key.k-next { background: #dcffea; color: #08331a; }
-  /* Real Ditoo right-side horizontal-bar chrome pull lever hitbox */
-  .px3d-lever-hit {
-    position: absolute;
-    left: 198px;
-    top: 258px;
-    width: 68px;
-    height: 82px;
-    cursor: pointer;
-    background: transparent;
-    border: none;
-    padding: 0;
-  }
-  .px3d-hud {
-    display: flex; flex-direction: column; gap: 12px;
-  }
-  .px3d-log {
-    background: #080711;
-    border: 2px solid #2c2650;
-    border-radius: 10px;
-    padding: 12px 14px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.78rem;
-    color: #9bf6ff;
-    min-height: 124px;
-    max-height: 148px;
-    overflow-y: auto;
-    line-height: 1.55;
-  }
-  .px3d-log .ev-rec { color: #ff6b8b; font-weight: 700; }
-  .px3d-log .ev-ok  { color: #38ff7a; font-weight: 700; }
-  .px3d-log .ev-sun { color: #f5b82e; font-weight: 700; }
+  footer a { color: var(--cyan); text-decoration: none; }
 </style>
 </head>
 <body>
 <div class="wrap">
-
-  <!-- HERO + INTERACTIVE 16x16 DITOO SIMULATOR -->
-  <section class="hero">
+  <header>
     <div>
-      <div style="font-size:0.85rem; color:var(--gold); font-weight:700; letter-spacing:0.12em;">SGMK × LOCAL AI TECHNOMANCY</div>
-      <h1>𒀭 Divoom Ditoo Wireless AI Walkie-Talkie</h1>
-      <p>
-        Turn a Bluetooth <strong>Divoom Ditoo</strong> (<code>11:75:58:24:6E:39</code>) into a 100% local, cloud-free Linux wireless controller for <strong>VS Code / Antigravity</strong> voice dictation, a live <strong>16×16 Sumerian / Bio-Lab / C64 Bruce Lee / HAL 9000</strong> display, and a multilingual <strong>Piper ONNX + Slavoj Žižek</strong> neural-TTS oracle.
-      </p>
-      <div class="badges">
-        <span class="badge">Zero Cloud</span>
-        <span class="badge cyan">Wayland /dev/uinput HID</span>
-        <span class="badge">RFCOMM Ch 1 + AVRCP</span>
-        <span class="badge red">14 Live 16×16 Visuals</span>
-        <span class="badge cyan">Global Skill: ditoo-technomancy</span>
-      </div>
-      <pre style="margin:0;"># Unified CLI in ditoo-technomancy/:
-./bin/ditoo tts     # Hardened Neural-TTS Server (:5003)
-./bin/ditoo voice   # Walkie-Talkie + Live Hub (:5004)
-./bin/ditoo doctor  # System &amp; Bluetooth Diagnostics</pre>
-      <div style="margin-top:14px;">
-        <a href="/studio" style="display:inline-block; background:var(--gold); color:#090812; padding:8px 14px; border-radius:8px; font-weight:700; font-size:0.86rem;">🎨 Open 16×16 Pixel &amp; Animation Studio (/studio)</a>
-      </div>
+      <h1>ditoo-libre · Web Hub</h1>
+      <div class="sub">Open-source Linux RFCOMM Ch.1 interface for the Divoom Ditoo</div>
     </div>
-
-    <div class="ditoo-shell">
-      <div class="ditoo-bezel">
-        <canvas id="ditooCanvas" width="16" height="16"></canvas>
-      </div>
-      <div style="font-size:0.78rem; color:var(--muted); margin-top:8px;">Interactive 16×16 Live Preview — All 13 Modes &amp; Real Audio</div>
-      <div class="sim-controls">
-        <button class="sim-btn active" onclick="setSim('boot', this)">🎭 Boot</button>
-        <button class="sim-btn" onclick="setSim('dingir', this)">𒀭 DINGIR</button>
-        <button class="sim-btn" onclick="setSim('storm', this)">⛈️ Storm</button>
-        <button class="sim-btn" onclick="setSim('enki', this)">🏺 Enki</button>
-        <button class="sim-btn" onclick="setSim('inanna', this)">☀️ Inanna</button>
-        <button class="sim-btn" onclick="setSim('petri', this)">🧬 Petri</button>
-        <button class="sim-btn" onclick="setSim('plankton', this)">🔬 Plankton</button>
-        <button class="sim-btn" onclick="setSim('fire', this)">🔥 Fire</button>
-        <button class="sim-btn" onclick="setSim('plasma', this)">🌈 Plasma</button>
-        <button class="sim-btn" onclick="setSim('brown', this)">🪵 Brown</button>
-        <button class="sim-btn" onclick="setSim('hal_idle', this)">👁️ HAL Idle</button>
-        <button class="sim-btn rec" onclick="setSim('hal', this)">🔴 HAL REC</button>
-        <button class="sim-btn" onclick="setSim('bruce', this)">🥋 Bruce Lee</button>
-        <button class="sim-btn think" onclick="toggleThink(this)">✨ Thinking FX</button>
-      </div>
-      <div class="sound-bar">
-        <button id="sndToggleBtn" class="sim-btn snd active" onclick="toggleSound(this)">🔊 Sound ON</button>
-        <button class="sim-btn" onclick="playCurrentSound(true)">🎲 Play Sound</button>
-        <button class="sim-btn" onclick="stopAllAudio()">⏹ Stop</button>
-        <div id="nowPlaying">♪ Click any mode or 🎲 Play Sound to hear its real clip</div>
-      </div>
+    <div class="actions">
+      <span id="connPill" class="pill">Checking hub…</span>
+      <a class="btn" href="/controls">🎛️ Controls &amp; Alarms</a>
+      <a class="btn primary" href="/studio">🎨 Open 16×16 Pixel Studio</a>
     </div>
-  </section>
+  </header>
 
-  <!-- INTERACTIVE LOW-RES PIXEL-3D DITOO HARDWARE CONSOLE -->
-  <section class="px3d-panel">
-    <div class="px3d-stage">
-      <div class="px3d-rig">
-        <canvas id="ditooChassisCanvas" width="96" height="112"></canvas>
-        <canvas id="ditoo3dCanvas" width="16" height="16"></canvas>
-        <div class="px3d-scanmask"></div>
-        <!-- Real Divoom Ditoo 6-key inverted-T layout: [m] [+] [☀] / [◀] [−] [▶] -->
-        <div class="px3d-keys-overlay">
-          <button class="px3d-key" onclick="hwPress('menu', this)" title="m : Toggle Thinking FX / Menu">m</button>
-          <button class="px3d-key" onclick="hwPress('vol_up', this)" title="+ : PageUp (Scroll Up)">+</button>
-          <button class="px3d-key k-sun" onclick="hwPress('sun', this)" title="☼ : Cycle 11 Idle Visuals">☼</button>
-          <button class="px3d-key k-prev" onclick="hwPress('prev', this)" title="◀ : Abort Mic & Wipe">◀</button>
-          <button class="px3d-key" onclick="hwPress('vol_down', this)" title="− : PageDown (Scroll Down)">−</button>
-          <button class="px3d-key k-next" onclick="hwPress('next', this)" title="▶ : Send / Enter">▶</button>
-        </div>
-        <!-- Real Divoom Ditoo right-side horizontal-bar chrome pull lever -->
-        <button id="px3dLever" class="px3d-lever-hit" onclick="hwPullLever()" title="PULL LEVER: Pull 1 = Start Mic (HAL REC), Pull 2 = Stop & Submit!"></button>
+  <div class="grid-main">
+    <section class="panel">
+      <h2>Live Hardware Mirror</h2>
+      <canvas id="liveCanvas" class="matrix" width="16" height="16"></canvas>
+      <div id="liveMeta" class="live-meta">Waiting for frames…</div>
+      <div style="text-align:center; margin-top:12px; display:flex; gap:8px; justify-content:center;">
+        <button class="btn" onclick="resumeAuto()">↩️ Resume</button>
+        <button class="btn" onclick="stopAuto()">⏹ Stop</button>
       </div>
-      <div class="sim-controls" style="margin-top:8px;">
-        <button class="sim-btn active" onclick="setShellTheme('black', this)">🖤 Black</button>
-        <button class="sim-btn" onclick="setShellTheme('cream', this)">🤍 White/Cream</button>
-        <button class="sim-btn" onclick="setShellTheme('mint', this)">💚 Mint</button>
-        <button class="sim-btn" onclick="setShellTheme('pink', this)">💗 Pink</button>
-      </div>
-    </div>
+    </section>
 
-    <div class="px3d-hud">
-      <div>
-        <div style="font-size:0.8rem; color:var(--cyan); font-weight:700; letter-spacing:0.1em;">PIXEL-3D HARDWARE SIMULATOR</div>
-        <h2 style="margin:4px 0 8px; border:none; padding:0;">🕹️ Try the Real Ditoo Navigation</h2>
-        <p style="margin:0; font-size:0.9rem;">
-          Click the <strong>6 mechanical keys</strong> and pull the <strong>red arcade lever</strong> just like on your physical Ditoo! Every press triggers the exact LED flash, visual cycle, Thinking FX, and real workspace audio:
-        </p>
-      </div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:0.8rem;">
-        <span class="badge red" id="hwStateBadge">STATE: IDLE · 𒀭 DINGIR</span>
-        <span class="badge cyan" id="hwThemeBadge">THEME: sumerian</span>
-      </div>
-      <div id="px3dLog" class="px3d-log">
-        <div>&gt; Ditoo Pixel-3D Console ready (RFCOMM Ch 1 + AVRCP + /dev/uinput)</div>
-        <div>&gt; Tap <span class="ev-sun">☀</span> to cycle all 11 visuals · Pull <span class="ev-rec">LEVER</span> to record &amp; submit!</div>
-      </div>
-      <div style="font-size:0.78rem; color:var(--muted);">
-        Keyboard shortcuts: <code>Space</code> = Pull Lever · <code>S</code> = Sun (Next Visual) · <code>M</code> = Thinking FX · <code>Esc</code> = Abort (◀) · <code>Enter</code> = Send (▶)
-      </div>
-    </div>
-  </section>
-
-  <!-- ARCHITECTURE DIAGRAM (SVG) -->
-  <h2>1. System Architecture — 100% Local Closed Loop</h2>
-  <div class="svg-box">
-    <svg viewBox="0 0 980 310" width="100%" style="max-width:960px; height:auto;">
-      <defs>
-        <marker id="arrCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#00f0dc"/>
-        </marker>
-        <marker id="arrGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#f5b82e"/>
-        </marker>
-        <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#ff4d73"/>
-        </marker>
-      </defs>
-
-      <!-- Ditoo Box -->
-      <rect x="16" y="45" width="195" height="220" rx="16" fill="#1c1836" stroke="#f5b82e" stroke-width="2.2"/>
-      <text x="113" y="76" text-anchor="middle" fill="#f5b82e" font-size="15" font-weight="700">Divoom Ditoo</text>
-      <text x="113" y="96" text-anchor="middle" fill="#9b93b8" font-size="11">11:75:58:24:6E:39</text>
-      <rect x="44" y="112" width="138" height="62" rx="8" fill="#090812" stroke="#3c3566"/>
-      <text x="113" y="138" text-anchor="middle" fill="#00f0dc" font-size="12" font-weight="700">16×16 RGB LEDs</text>
-      <text x="113" y="158" text-anchor="middle" fill="#ffe08a" font-size="11">𒀭 / HAL / Petri / Bruce</text>
-      <text x="113" y="202" text-anchor="middle" fill="#eae6f7" font-size="12">🕹️ Lever · &lt; · &gt; · + · - · ☀️</text>
-      <text x="113" y="226" text-anchor="middle" fill="#ff8fa3" font-size="12">🔊 Bluetooth A2DP Speaker</text>
-      <text x="113" y="248" text-anchor="middle" fill="#9b93b8" font-size="11">💾 FAT32 MicroSD (20 min)</text>
-
-      <!-- Middle Controller Box -->
-      <rect x="330" y="22" width="265" height="128" rx="14" fill="#16132b" stroke="#00f0dc" stroke-width="2"/>
-      <text x="462" y="48" text-anchor="middle" fill="#00f0dc" font-size="14" font-weight="700">ditoo_technomancy Core</text>
-      <text x="462" y="68" text-anchor="middle" fill="#9b93b8" font-size="11">/usr/bin/python3 · ./bin/ditoo voice</text>
-      <text x="462" y="92" text-anchor="middle" fill="#eae6f7" font-size="11.5">• AvrcpWatcher + RFCOMM Ch 1</text>
-      <text x="462" y="111" text-anchor="middle" fill="#eae6f7" font-size="11.5">• Shared :5004 DitooHub (Guide &amp; Studio)</text>
-      <text x="462" y="130" text-anchor="middle" fill="#ffe08a" font-size="11.5">• Modular 16×16 Visuals + Boot</text>
-
-      <!-- TTS Server Box -->
-      <rect x="330" y="176" width="265" height="114" rx="14" fill="#16132b" stroke="#ff4d73" stroke-width="2"/>
-      <text x="462" y="202" text-anchor="middle" fill="#ff6b8b" font-size="14" font-weight="700">tts_server.py (Port 5003)</text>
-      <text x="462" y="222" text-anchor="middle" fill="#9b93b8" font-size="11">ThreadingHTTPServer (127.0.0.1:5003)</text>
-      <text x="462" y="244" text-anchor="middle" fill="#eae6f7" font-size="11.5">• Piper ONNX (DE, FI, ID, SL Žižek)</text>
-      <text x="462" y="263" text-anchor="middle" fill="#eae6f7" font-size="11.5">• /blessing?theme=… + 42% Radio Ducking</text>
-      <text x="462" y="281" text-anchor="middle" fill="#ffe08a" font-size="11.5">• /state &amp; /thinking?enabled=0|1</text>
-
-      <!-- Right Side: Wayland / VS Code -->
-      <rect x="715" y="30" width="248" height="115" rx="14" fill="#1c1836" stroke="#38ff7a" stroke-width="2"/>
-      <text x="839" y="56" text-anchor="middle" fill="#38ff7a" font-size="14" font-weight="700">VS Code / Antigravity</text>
-      <text x="839" y="76" text-anchor="middle" fill="#9b93b8" font-size="11">Wayland Native + PipeWire 1.0.7</text>
-      <text x="839" y="100" text-anchor="middle" fill="#eae6f7" font-size="11.5">⌨️ /dev/uinput Virtual USB HID</text>
-      <text x="839" y="120" text-anchor="middle" fill="#eae6f7" font-size="11.5">🎙️ Laptop Mic → /usr/bin/pw-record</text>
-
-      <!-- Right Side: Global Skill -->
-      <rect x="715" y="178" width="248" height="106" rx="14" fill="#16132b" stroke="#f5b82e" stroke-width="1.8"/>
-      <text x="839" y="204" text-anchor="middle" fill="#f5b82e" font-size="13.5" font-weight="700">Global Skill &amp; CLI</text>
-      <text x="839" y="224" text-anchor="middle" fill="#9b93b8" font-size="11">~/.gemini/config/skills/ditoo-technomancy</text>
-      <text x="839" y="248" text-anchor="middle" fill="#eae6f7" font-size="11.5">ditoo_ctl.sh voice | arcade | tts</text>
-      <text x="839" y="268" text-anchor="middle" fill="#eae6f7" font-size="11.5">bt | sd | status | stop | stop-all</text>
-
-      <!-- Arrows -->
-      <path d="M 211 88 L 326 68" stroke="#00f0dc" stroke-width="2" fill="none" marker-end="url(#arrCyan)"/>
-      <text x="268" y="68" text-anchor="middle" fill="#00f0dc" font-size="10.5">AVRCP + RFCOMM</text>
-
-      <path d="M 326 112 L 214 132" stroke="#f5b82e" stroke-width="2" fill="none" marker-end="url(#arrGold)"/>
-      <text x="268" y="138" text-anchor="middle" fill="#f5b82e" font-size="10.5">0x44 Pixels</text>
-
-      <path d="M 326 232 L 214 232" stroke="#ff4d73" stroke-width="2" fill="none" marker-end="url(#arrRed)"/>
-      <text x="268" y="223" text-anchor="middle" fill="#ff8fa3" font-size="10.5">A2DP Audio</text>
-
-      <path d="M 595 85 L 711 85" stroke="#00f0dc" stroke-width="2" fill="none" marker-end="url(#arrCyan)"/>
-      <text x="653" y="75" text-anchor="middle" fill="#38ff7a" font-size="10.5">Keystrokes</text>
-
-      <path d="M 462 150 L 462 173" stroke="#f5b82e" stroke-width="1.8" fill="none" marker-end="url(#arrGold)" marker-start="url(#arrGold)"/>
-      <text x="530" y="166" text-anchor="middle" fill="#ffe08a" font-size="10">/blessing &amp; /state</text>
-
-      <path d="M 715 115 L 598 205" stroke="#ff4d73" stroke-width="1.8" stroke-dasharray="5,4" fill="none" marker-end="url(#arrRed)"/>
-      <text x="676" y="168" text-anchor="middle" fill="#ff8fa3" font-size="10">TTS Replies</text>
-    </svg>
+    <section class="panel">
+      <h2>Built-in 16×16 Visual Presets (Click to Stream Live)</h2>
+      <div id="presetGrid" class="presets"></div>
+    </section>
   </div>
 
-  <!-- PHYSICAL CONTROLS GRAPHIC -->
-  <h2>2. Ditoo Physical Button Map (Walkie-Talkie Mode)</h2>
-  <div class="svg-box" style="margin-bottom:18px;">
-    <svg viewBox="0 0 920 210" width="100%" style="max-width:900px; height:auto;">
-      <!-- 6 physical keys + lever schematic -->
-      <rect x="20" y="24" width="115" height="72" rx="12" fill="#231d42" stroke="#00f0dc" stroke-width="2"/>
-      <text x="77" y="55" text-anchor="middle" fill="#00f0dc" font-size="22" font-weight="700">+</text>
-      <text x="77" y="80" text-anchor="middle" fill="#eae6f7" font-size="11">PageUp (Scroll ↑)</text>
-
-      <rect x="150" y="24" width="115" height="72" rx="12" fill="#231d42" stroke="#f5b82e" stroke-width="2"/>
-      <text x="207" y="55" text-anchor="middle" fill="#f5b82e" font-size="22" font-weight="700">☀️</text>
-      <text x="207" y="80" text-anchor="middle" fill="#eae6f7" font-size="11">Cycle 11 Visuals</text>
-
-      <rect x="280" y="24" width="125" height="72" rx="12" fill="#231d42" stroke="#ff4d73" stroke-width="2"/>
-      <text x="342" y="55" text-anchor="middle" fill="#ff6b8b" font-size="22" font-weight="700">◀</text>
-      <text x="342" y="80" text-anchor="middle" fill="#eae6f7" font-size="11">Abort Mic &amp; Wipe</text>
-
-      <rect x="20" y="114" width="115" height="72" rx="12" fill="#231d42" stroke="#00f0dc" stroke-width="2"/>
-      <text x="77" y="145" text-anchor="middle" fill="#00f0dc" font-size="22" font-weight="700">−</text>
-      <text x="77" y="170" text-anchor="middle" fill="#eae6f7" font-size="11">PageDown (Scroll ↓)</text>
-
-      <rect x="150" y="114" width="115" height="72" rx="12" fill="#18152b" stroke="#453d6e" stroke-width="1.5"/>
-      <text x="207" y="145" text-anchor="middle" fill="#9b93b8" font-size="18" font-weight="700">m</text>
-      <text x="207" y="170" text-anchor="middle" fill="#9b93b8" font-size="11">Ditoo Local Menu</text>
-
-      <rect x="280" y="114" width="125" height="72" rx="12" fill="#231d42" stroke="#38ff7a" stroke-width="2"/>
-      <text x="342" y="145" text-anchor="middle" fill="#38ff7a" font-size="22" font-weight="700">▶</text>
-      <text x="342" y="170" text-anchor="middle" fill="#eae6f7" font-size="11">Send / Enter</text>
-
-      <!-- Big Lever Box -->
-      <rect x="445" y="24" width="455" height="162" rx="16" fill="#26142e" stroke="#ff2e55" stroke-width="2.5"/>
-      <circle cx="505" cy="105" r="28" fill="#ff2e55" opacity="0.25" stroke="#ff2e55" stroke-width="2"/>
-      <circle cx="505" cy="105" r="14" fill="#ff2e55"/>
-      <text x="505" y="156" text-anchor="middle" fill="#ff8fa3" font-size="12" font-weight="700">LEVER</text>
-
-      <text x="560" y="60" fill="#ff6b8b" font-size="14" font-weight="700">Pull 1 → START MIC RECORDING</text>
-      <text x="560" y="80" fill="#eae6f7" font-size="12">Silences jingles · sends 3× Tab → Space · shows 🔴 HAL 9000 REC</text>
-
-      <text x="560" y="122" fill="#38ff7a" font-size="14" font-weight="700">Pull 2 → STOP &amp; SUBMIT</text>
-      <text x="560" y="142" fill="#eae6f7" font-size="12">Sends Enter · flashes ✓ · triggers 0 ms themed /blessing + Pixel FX</text>
-      <text x="560" y="166" fill="#9b93b8" font-size="11">Tip: Click once inside the Antigravity chat input box before Pull 1.</text>
-    </svg>
-  </div>
-
-  <!-- START / STOP / VOICE COMMANDS -->
-  <h2>3. How to Start, Control &amp; Stop (Any Workspace)</h2>
-  <div class="grid2">
-    <div class="card highlight">
-      <h3>🎙️ Voice / Chat Commands (Global Skill)</h3>
-      <p>The global skill <code>ditoo-technomancy</code> is installed in <code>~/.gemini/config/skills/</code>, so in <strong>any</strong> project just say:</p>
-      <ul>
-        <li><em>"Start the Ditoo walkie-talkie"</em></li>
-        <li><em>"Switch Ditoo to arcade / Žižek mode"</em></li>
-        <li><em>"Denk-Sounds aus"</em> / <em>"Denk-Sounds an"</em></li>
-        <li><em>"Switch Ditoo to SD card"</em> / <em>"Bluetooth"</em></li>
-        <li><em>"Stop the Ditoo"</em></li>
-      </ul>
-    </div>
-    <div class="card">
-      <h3>💻 Unified Terminal CLI (<code>./bin/ditoo</code>)</h3>
-      <pre>./bin/ditoo tts       # Hardened TTS Server (:5003)
-./bin/ditoo voice     # Walkie-Talkie + :5004 Hub
-./bin/ditoo arcade    # Plasma/Bruce/Žižek Arcade
-./bin/ditoo studio    # Standalone Web Hub (:5004)
-./bin/ditoo bt | sd   # Switch Bluetooth vs MicroSD
-./bin/ditoo doctor    # Verify udev, PipeWire, BT</pre>
-    </div>
-  </div>
-
-  <!-- VISUAL-SYNCED THINKING SOUNDTRACKS & 14 VISUALS -->
-  <h2>4. Visual-Synced Thinking Soundtracks &amp; 14 Visuals</h2>
-  <p>Tapping the <strong>Sun (☀️)</strong> button cycles 11 idle visuals — and automatically picks the matching 0 ms thinking soundtrack (with <strong>42% radio-style auto-ducking</strong> while Thorsten speaks, plus twin orbiting border comets &amp; CRT pixel glitches on top of the active visual):</p>
-  <table>
-    <thead>
-      <tr><th>Active Visuals (Sun Button)</th><th>Thinking Theme</th><th>Soundtrack</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><strong>𒀭 Sumerian DINGIR</strong> (startup), Thunderstorm DINGIR, Enki Clay Tablet, Star of Inanna</td><td><code>?theme=sumerian</code></td><td>Sumerian god chants (<code>enki</code>, <code>inanna</code>, <code>anu</code>, <code>marduk</code>, <code>odin</code>) + balanced 8-bit jingles</td></tr>
-      <tr><td><strong>Technomancy Plasma</strong>, <strong>Copper &amp; Brown Plasma</strong></td><td><code>?theme=zizek</code></td><td>4 pre-rendered 0 ms <strong>Slavoj Žižek</strong> thinking clips (Slovenian Piper + sniffs)</td></tr>
-      <tr><td><strong>Bioluminescent Petri Dish</strong>, <strong>Microscope Plankton</strong>, <strong>DOOM Fire Pit</strong></td><td><code>?theme=cyberperu</code></td><td>Cyber-Peru &amp; ambient synth jingles (<code>10_peru</code>, <code>11_peru</code>, <code>12_cyberperu</code>, <code>8</code>, <code>9</code>)</td></tr>
-      <tr><td><strong>HAL 9000 Idle</strong>, <strong>1984 C64 Bruce Lee (Kick)</strong></td><td><code>?theme=arcade</code></td><td>Fast retro 8-bit chiptunes (<code>music_jingle_1..7</code>)</td></tr>
-    </tbody>
-  </table>
-  <p>Toggle thinking audio anytime without stopping visual FX: <code>curl "http://127.0.0.1:5003/thinking?enabled=0"</code> (or <code>1</code>).</p>
-
-  <!-- TECHNICAL PROTOCOL -->
-  <h2>5. Technical Deep-Dive: Divoom RFCOMM Protocol &amp; Ubuntu 22.04 Setup</h2>
-  <div class="card" style="margin-bottom:18px;">
-    <h3>Divoom Binary Packet Structure (Bluetooth Classic RFCOMM Channel 1)</h3>
-    <div class="packet-bar">
-      <div class="pkt-seg seg-sof"><strong>0x01</strong><small>SOF (1 B)</small></div>
-      <div class="pkt-seg seg-len"><strong>LL LL</strong><small>Len LE = N+2 (2 B)</small></div>
-      <div class="pkt-seg seg-pay"><strong>CMD + DATA (N bytes)</strong><small>0x44 Pixels · 0x74 Bright · 0x05 Mode</small></div>
-      <div class="pkt-seg seg-crc"><strong>CC CC</strong><small>sum(Len+Pay) LE (2 B)</small></div>
-      <div class="pkt-seg seg-sof"><strong>0x02</strong><small>EOF (1 B)</small></div>
-    </div>
-    <p style="margin-bottom:0; font-size:0.9rem; color:var(--muted);">
-      <strong>16×16 Frame (<code>0x44</code>):</strong> Prefix <code>44 00 0A 0A 04</code> + <code>0xAA</code> header + RGB palette + 256 indices packed LSB-first at <code>ceil(log2(colors))</code> bpp. Always run with system <code>/usr/bin/python3</code> (has <code>AF_BLUETOOTH</code>; Conda Python does not).
-    </p>
-  </div>
-
-  <div class="grid2">
-    <div class="card">
-      <h3>Verified Ubuntu 22.04 Recovery Commands</h3>
-      <pre># 1. udev rules (no sudo for AVRCP &amp; /dev/uinput)
-echo 'KERNEL=="event*", ATTRS{name}=="*Ditoo*", MODE="0664"' | sudo tee /etc/udev/rules.d/99-ditoo-avrcp.rules
-echo 'KERNEL=="uinput", MODE="0666"' | sudo tee /etc/udev/rules.d/70-ditoo-uinput.rules
-sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger
-
-# 2. PipeWire 1.0.7 + WirePlumber + BT A2DP/AVRCP
-sudo apt install -y pipewire pipewire-bin pipewire-pulse wireplumber libspa-0.2-bluetooth
-systemctl --user --now disable pipewire-media-session
-systemctl --user --now enable wireplumber
-systemctl --user restart pipewire pipewire-pulse wireplumber
-
-# 3. Clean os.execv /usr/bin/pw-record wrapper (NEVER Popen!)
-printf '#!/usr/bin/python3\nimport os, sys\nos.execv("/usr/bin/pw-cat", ["pw-record"] + [a for a in sys.argv[1:] if a != "--raw"])\n' | sudo tee /usr/bin/pw-record &gt;/dev/null
-sudo chmod +x /usr/bin/pw-record</pre>
-    </div>
-    <div class="card">
-      <h3>Hardware Notes &amp; Standalone SD Album</h3>
-      <ul>
-        <li><strong>20-Min MicroSD Album:</strong> 4× 5-minute stereo MP3s (<code>01_polyphonic_babel.mp3</code> … <code>04_ancient_machine_chorus.mp3</code>) on FAT32 TF card.</li>
-        <li><strong>Battery Check:</strong> Short-press the side Power button on the Ditoo (not exposed over Linux BT).</li>
-        <li><strong>ESP32 Mod Idea:</strong> FCC teardown <code>A8I-DITOO</code> shows multiplexed LED drivers — best SGMK mod is a hybrid <strong>ESP32-C3 SuperMini</strong> tapping just the 6 mechanical switches + lever, or swapping in a 16×16 WS2812B panel for 60 FPS WLED/FastLED.</li>
-        <li><strong>References:</strong>
-          <a href="https://github.com/RomRider/node-divoom-timebox-evo" target="_blank">node-divoom-timebox-evo</a> ·
-          <a href="https://github.com/andreas-mausch/divoom-ditoo-pro-controller" target="_blank">divoom-ditoo-pro-controller</a> ·
-          <a href="https://github.com/ih8d8/divoom-ditoo-controller" target="_blank">ih8d8/divoom-ditoo-controller</a> ·
-          <a href="https://github.com/rhasspy/piper" target="_blank">rhasspy/piper</a>
-        </li>
-      </ul>
-    </div>
-  </div>
-
-  <!-- CANONICAL BRUCE LEE FOOTER -->
-  <footer class="footer">
-    <a href="https://dusseiller.ch/" target="_blank">
-      <img id="footerBruce" src="../assets/sprites/c64_bruce_showdown.gif" alt="Bruce Lee Showdown" width="204" height="75">
-    </a>
-    <div><em>Bruce Lee rules · SGMK Local AI Technomancy — Open source: hack, remix, share.</em></div>
+  <footer>
+    <code>./bin/ditoo-libre studio</code> · <a href="/studio">Pixel &amp; Animation Studio</a> · SGMK / Hackteria Lab
   </footer>
-
 </div>
 
 <script>
-// Interactive 16x16 Ditoo Live Canvas Simulator + Real Audio Engine
-const canvas = document.getElementById('ditooCanvas');
-const ctx = canvas.getContext('2d');
-let mode = 'boot';
-let thinkingFx = false;
-let soundEnabled = true;
-let t0 = performance.now() / 1000;
-let bootStart = t0;
-let activeAudio = null;
-let audioCtx = null;
-
-// Real workspace audio clips mapped to each visual theme!
-const MODE_SOUNDS = {
-  boot:     ['__BOOT_CHIME__'],
-  dingir:   ['enki_de.wav', 'anu_en.wav', 'marduk_id.wav', 'midra_blessing.wav'],
-  storm:    ['odin_de.wav', 'perun_fi.wav', 'think_weird_1.wav', 'think_weird_4.wav'],
-  enki:     ['enki_de.wav', 'thoth_de.wav', 'think_weird_6.wav'],
-  inanna:   ['inanna_fi.wav', 'amaterasu_fi.wav', 'athena_en.wav'],
-  petri:    ['music_jingle_12_cyberperu.wav', 'think_weird_3.wav', 'music_jingle_8.wav'],
-  plankton: ['music_jingle_10_peru.wav', 'think_weird_5.wav', 'music_jingle_9.wav'],
-  fire:     ['music_jingle_11_peru.wav', 'quetzalcoatl_de.wav', 'think_weird_7.wav'],
-  plasma:   ['zizek_think_1.wav', 'zizek_think_2.wav', 'think_weird_2.wav'],
-  brown:    ['zizek_think_3.wav', 'zizek_think_4.wav', 'think_weird_8.wav'],
-  hal_idle: ['__HAL_HUM__', 'think_weird_2.wav', 'think_weird_8.wav'],
-  hal:      ['__HAL_REC__', 'think_weird_4.wav'],
-  bruce:    ['music_jingle_1.wav', 'music_jingle_2.wav', 'music_jingle_3.wav', 'music_jingle_4.wav', 'music_jingle_5.wav', 'music_jingle_6.wav', 'music_jingle_7.wav'],
+const PRESET_LABELS = {
+  dingir: "Dingir",
+  storm_dingir: "Storm Dingir",
+  petri: "Petri Life",
+  fire: "Fire Pit",
+  plankton: "Plankton",
+  enki: "Enki Tablet",
+  inanna: "Inanna Star",
+  plasma_cosmic: "Cosmic Plasma",
+  plasma_copper: "Copper Plasma",
+  hal9000: "HAL 9000",
+  bruce: "Bruce Lee C64",
+  starfield: "C64 Starfield"
 };
-const THINK_SOUNDS = [
-  'zizek_think_1.wav', 'zizek_think_2.wav', 'zizek_think_3.wav', 'zizek_think_4.wav',
-  'think_weird_1.wav', 'think_weird_2.wav', 'think_weird_3.wav', 'think_weird_4.wav',
-  'think_weird_5.wav', 'think_weird_6.wav', 'think_weird_7.wav', 'think_weird_8.wav',
-  'music_jingle_10_peru.wav', 'music_jingle_12_cyberperu.wav'
-];
 
-function setNowPlaying(msg) {
-  const el = document.getElementById('nowPlaying');
-  if (el) el.textContent = msg;
-}
+let latestFrames = {};
 
-function getAudioCtx() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  return audioCtx;
-}
-
-function playBootChime() {
-  const ac = getAudioCtx();
-  const notes = [261.6, 329.6, 392.0, 523.3, 659.3, 784.0];
-  let now = ac.currentTime + 0.02;
-  notes.forEach((freq, idx) => {
-    const dur = idx < notes.length - 1 ? 0.095 : 0.35;
-    const osc = ac.createOscillator();
-    const sub = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = 'square';
-    osc.frequency.value = freq;
-    sub.type = 'sine';
-    sub.frequency.value = freq * 0.5;
-    gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(gain); sub.connect(gain); gain.connect(ac.destination);
-    osc.start(now); sub.start(now);
-    osc.stop(now + dur); sub.stop(now + dur);
-    now += dur * 0.92;
-  });
-  setNowPlaying('♪ 8-bit C64 / ATtiny Boot Chime (Web Audio)');
-}
-
-function playHalTone(isRec) {
-  const ac = getAudioCtx();
-  const now = ac.currentTime;
-  const osc = ac.createOscillator();
-  const gain = ac.createGain();
-  osc.type = isRec ? 'sawtooth' : 'sine';
-  osc.frequency.setValueAtTime(isRec ? 520 : 110, now);
-  if (isRec) {
-    osc.frequency.setValueAtTime(780, now + 0.08);
-    gain.gain.setValueAtTime(0.12, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    osc.connect(gain); gain.connect(ac.destination);
-    osc.start(now); osc.stop(now + 0.25);
-    setNowPlaying('♪ 🔴 HAL 9000 REC Beep');
-  } else {
-    gain.gain.setValueAtTime(0.09, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
-    osc.connect(gain); gain.connect(ac.destination);
-    osc.start(now); osc.stop(now + 0.86);
-    setNowPlaying('♪ 👁️ HAL 9000 Deep Hum');
-  }
-}
-
-function stopAllAudio() {
-  if (activeAudio) {
-    activeAudio.pause();
-    activeAudio.currentTime = 0;
-    activeAudio = null;
-  }
-  setNowPlaying('⏹ Sound stopped');
-}
-
-const AUDIO_BASE = (location.protocol === 'file:') ? '../assets/audio/jingles/' : '/audio/jingles/';
-const fb = document.getElementById('footerBruce');
-if (fb && location.protocol !== 'file:') fb.src = '/sprites/c64_bruce_showdown.gif';
-
-function playClip(name) {
-  stopAllAudio();
-  if (name === '__BOOT_CHIME__') { playBootChime(); return; }
-  if (name === '__HAL_HUM__') { playHalTone(false); return; }
-  if (name === '__HAL_REC__') { playHalTone(true); return; }
-  const a = new Audio(AUDIO_BASE + name);
-  a.volume = 0.85;
-  activeAudio = a;
-  setNowPlaying('♪ Playing: ' + name);
-  a.onended = () => { if (activeAudio === a) setNowPlaying('✓ Finished: ' + name); };
-  a.onerror = () => { setNowPlaying('⚠️ Could not load ' + name + ' (run ./bin/ditoo studio or voice)'); };
-  a.play().catch(() => { setNowPlaying('⚠️ Click 🎲 Play Sound to allow browser audio'); });
-}
-
-function playCurrentSound(force) {
-  if (!soundEnabled && !force) return;
-  const pool = thinkingFx ? THINK_SOUNDS : (MODE_SOUNDS[mode] || ['enki_de.wav']);
-  const pick = pool[Math.floor(Math.random() * pool.length)];
-  playClip(pick);
-}
-
-function toggleSound(btn) {
-  soundEnabled = !soundEnabled;
-  btn.classList.toggle('active', soundEnabled);
-  btn.textContent = soundEnabled ? '🔊 Sound ON' : '🔇 Sound OFF';
-  if (!soundEnabled) stopAllAudio();
-  else playCurrentSound(true);
-}
-
-const PERIM = [];
-for (let x = 0; x < 16; x++) PERIM.push([x, 0]);
-for (let y = 1; y < 16; y++) PERIM.push([15, y]);
-for (let x = 14; x >= 0; x--) PERIM.push([x, 15]);
-for (let y = 14; y >= 1; y--) PERIM.push([0, y]);
-
-const PLASMA_PAL = [
-  [10,0,30],[35,0,80],[90,0,160],[180,0,220],
-  [255,20,140],[255,90,20],[255,210,0],[80,255,160],
-  [0,220,255],[0,100,255],[20,30,150],[0,255,255]
-];
-const BROWN_PAL = [
-  [18,8,4],[45,20,8],[82,36,14],[125,58,20],
-  [172,88,28],[215,126,42],[245,172,72],[255,215,128],
-  [200,115,38],[140,65,22],[78,32,12],[34,14,6]
-];
-const FIRE_PAL = [
-  [4,2,2],[24,6,2],[56,14,2],[96,24,4],[145,40,6],
-  [195,65,8],[235,105,12],[255,155,22],[255,205,55],[255,245,150],[255,255,230]
-];
-let fireBuf = new Float32Array(256);
-let lifeGrid = Array.from({length:16}, () => Array.from({length:16}, () => Math.random() < 0.34));
-let lifeAge = Array.from({length:16}, () => Array(16).fill(0));
-let rainY = Array.from({length:16}, () => Math.random() * 16);
-let flashDecay = 0.0;
-const MICROBES = [
-  [0,255,220],[255,60,200],[255,210,40],[60,255,110],[80,170,255],[255,110,40]
-].map(c => [1+Math.random()*13, 1+Math.random()*13, (Math.random()-0.5)*0.7, (Math.random()-0.5)*0.7, c]);
-let termLines = [];
-let lastTermStep = -1;
-
-function setSim(m, btn) {
-  mode = m;
-  if (m === 'boot') { bootStart = performance.now() / 1000; termLines = []; lastTermStep = -1; }
-  document.querySelectorAll('.sim-controls .sim-btn:not(.think)').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
-  if (soundEnabled) playCurrentSound(false);
-}
-function toggleThink(btn) {
-  thinkingFx = !thinkingFx;
-  btn.classList.toggle('active', thinkingFx);
-  if (thinkingFx && soundEnabled) playCurrentSound(false);
-  else if (!thinkingFx) stopAllAudio();
-}
-
-function plasmaPixel(x, y, t, pal) {
-  const p = pal || PLASMA_PAL;
-  const v = Math.sin(x*0.42 + t*1.4) + Math.sin(y*0.42 - t*1.1)
-          + Math.sin((x+y)*0.28 + t*0.9) + Math.sin(Math.hypot(x-7.5, y-7.5)*0.55 - t*1.7);
-  const idx = ((Math.floor(((v + 4)/8) * p.length) % p.length) + p.length) % p.length;
-  return p[idx];
-}
-
-function renderPlasma(t, pal) {
-  const px = [];
-  for (let y = 0; y < 16; y++)
-    for (let x = 0; x < 16; x++) px.push(plasmaPixel(x, y, t, pal));
-  return px;
-}
-
-function renderDingir(t) {
-  const px = [];
-  for (let y = 0; y < 16; y++)
-    for (let x = 0; x < 16; x++) {
-      const [r,g,b] = plasmaPixel(x, y, t * 0.65, PLASMA_PAL);
-      px.push([r*0.22, g*0.22, b*0.24]);
-    }
-  const put = (x,y,c) => { if (x>=0&&x<16&&y>=0&&y<16) px[y*16+x] = c; };
-  const gl = 0.8 + 0.2 * Math.sin(t * 2.6);
-  const sh = [240*gl, 165*gl, 25*gl], hd = [255, 225*gl, 75*gl];
-  for (let i = 1; i < 15; i++) { put(7, i, sh); put(i, 7, sh); }
-  for (const [x,y] of [[6,1],[7,1],[8,1],[7,2],[1,6],[1,7],[1,8],[2,7]]) put(x,y,hd);
-  for (let d = -5; d <= 5; d++) { put(7+d, 7+d, sh); put(7+d, 7-d, sh); }
-  for (const [x,y] of [[2,2],[2,3],[3,2],[2,12],[2,11],[3,12]]) put(x,y,hd);
-  put(7, 7, [255, 250, 190]);
-  return px;
-}
-
-function renderStorm(t) {
-  if (Math.random() < 0.08) flashDecay = 1.0;
-  else flashDecay = Math.max(0.0, flashDecay - 0.22);
-  const fl = flashDecay;
-  const px = Array.from({length:256}, () => [6+70*fl, 10+85*fl, 26+110*fl]);
-  for (let x = 0; x < 16; x++) {
-    rainY[x] = (rainY[x] + 0.9 + (x % 3) * 0.25) % 16;
-    const ry = Math.floor(rainY[x]);
-    px[ry*16 + x] = [40, 100, 185];
-    px[((ry+15)%16)*16 + x] = [16, 40, 85];
-  }
-  const ding = renderDingir(t);
-  const vis = 0.22 + 0.78 * fl;
-  for (let i = 0; i < 256; i++) {
-    if (ding[i][0] > 150) {
-      px[i] = [
-        Math.min(255, px[i][0] + ding[i][0]*vis + 80*fl),
-        Math.min(255, px[i][1] + ding[i][1]*vis + 80*fl),
-        Math.min(255, px[i][2] + ding[i][2]*vis + 120*fl),
-      ];
-    }
-  }
-  return px;
-}
-
-function renderEnki(t) {
-  const px = Array.from({length:256}, () => [52, 26, 12]);
-  const put = (x,y,c) => { if (x>=0&&x<16&&y>=0&&y<16) px[y*16+x] = c; };
-  for (let i = 0; i < 16; i++) { put(i,0,[92,48,22]); put(i,15,[92,48,22]); put(0,i,[92,48,22]); put(15,i,[92,48,22]); }
-  const p = 0.75 + 0.25 * Math.sin(t * 2.8);
-  const g = [255*p, 185*p, 45];
-  [[2,2],[3,2],[4,2],[3,3],[3,4],[3,5],[3,6],
-   [6,4],[7,3],[7,5],[8,2],[8,6],[9,4],
-   [11,2],[11,3],[12,3],[13,3],[11,5],[11,6],[12,6],[13,6]].forEach(([x,y]) => put(x,y,g));
-  for (let x = 2; x < 14; x++) put(x, 8, [22,10,4]);
-  for (let x = 1; x < 15; x++) {
-    put(x, 10 + Math.round(Math.sin(x*0.65 - t*3.5)), [0,225,255]);
-    put(x, 13 + Math.round(Math.cos(x*0.65 - t*3.0)), [20,140,210]);
-  }
-  return px;
-}
-
-function renderPlankton(t) {
-  const px = Array.from({length:256}, () => [2, 5, 12]);
-  for (const m of MICROBES) {
-    m[0] = (m[0] + m[2] + 0.12*Math.sin(t*2.0 + m[1]) + 16) % 16;
-    m[1] = (m[1] + m[3] + 0.12*Math.cos(t*1.7 + m[0]) + 16) % 16;
-    const [mx, my, , , [cr,cg,cb]] = m;
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-      const dx = Math.min(Math.abs(x-mx), 16-Math.abs(x-mx));
-      const dy = Math.min(Math.abs(y-my), 16-Math.abs(y-my));
-      const d = Math.hypot(dx, dy);
-      if (d < 2.2) {
-        const f = Math.pow(Math.max(0, 1 - d/2.2), 1.6);
-        const cur = px[y*16+x];
-        px[y*16+x] = [Math.min(255,cur[0]+cr*f), Math.min(255,cur[1]+cg*f), Math.min(255,cur[2]+cb*f)];
-      }
-    }
-  }
-  return px;
-}
-
-function renderHal(t, isRec) {
-  const px = [];
-  const voice = isRec
-    ? Math.min(1.15, 0.55 + 0.45 * Math.abs(Math.sin(t*15)*Math.cos(t*6.7) + 0.35*Math.sin(t*23)))
-    : (0.72 + 0.22 * Math.sin(t * 2.1));
-  const recOn = (Math.floor(t * 4) % 2) === 0;
-  for (let y = 0; y < 16; y++) {
-    for (let x = 0; x < 16; x++) {
-      const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy);
-      let c;
-      if (r > 7.5) c = [6,6,10];
-      else if (r > 6.1) { const v = 75 + 115 * Math.max(0, (-dx-dy)/10); c = [v,v,Math.min(255,v+12)]; }
-      else if (r > 5.3) c = [12,4,4];
-      else if (r < 1.25) c = [255, Math.min(255,220*voice), Math.min(255,110*voice)];
-      else if (r < 2.3) c = [255, Math.min(170,95*voice), 0];
-      else c = [Math.min(255, Math.max(28, (1 - (r/5.3)*0.82)*255*voice)), 0, 0];
-      px.push(c);
-    }
-  }
-  if (isRec) {
-    const dot = recOn ? [255,10,10] : [60,0,0];
-    for (const [x,y] of [[0,0],[1,0],[0,1],[15,0],[14,0],[15,1],[0,15],[15,15]]) px[y*16+x] = dot;
-  }
-  return px;
-}
-
-function renderBruce(t) {
-  // 1984 C64 Bruce Lee kicking silhouette on bright C64 sky-blue + temple floor
-  const px = Array.from({length:256}, (_, i) => {
-    const y = Math.floor(i / 16);
-    if (y >= 13) return y === 13 ? [210,170,90] : [145,95,45];
-    return [96, 152, 238];
-  });
-  const kick = (Math.floor(t * 3.5) % 2) === 0;
-  const pose = kick ? [
-    "......###.......",
-    ".....#SSS#......",
-    "......SSS.......",
-    "....##SSS##.....",
-    "...#SSSSS##.....",
-    "......###..###..",
-    ".....#####.###..",
-    "....#######.....",
-    "...###...###....",
-    "..###.....###...",
-    "..##.......##...",
-  ] : [
-    "......###.......",
-    ".....#SSS#......",
-    "......SSS.......",
-    ".....#####......",
-    "....#SSSSS#.....",
-    "...#..###..#....",
-    "......###.......",
-    ".....#####......",
-    ".....##.##......",
-    "....##...##.....",
-    "....##...##.....",
-  ];
-  pose.forEach((row, ry) => {
-    [...row].forEach((ch, x) => {
-      const y = ry + 2;
-      if (ch === '#') px[y*16 + x] = [18, 18, 26];
-      else if (ch === 'S') px[y*16 + x] = [245, 200, 140];
-    });
-  });
-  return px;
-}
-
-function renderPetri() {
-  const nxt = Array.from({length:16}, () => Array(16).fill(false));
-  let alive = 0;
-  for (let y=0; y<16; y++) for (let x=0; x<16; x++) {
-    let n = 0;
-    for (let dy=-1; dy<=1; dy++) for (let dx=-1; dx<=1; dx++)
-      if ((dx||dy) && lifeGrid[(y+dy+16)%16][(x+dx+16)%16]) n++;
-    const a = lifeGrid[y][x] ? (n===2||n===3) : (n===3);
-    nxt[y][x] = a;
-    if (a) { alive++; lifeAge[y][x] = Math.min(12, lifeAge[y][x]+1); }
-    else lifeAge[y][x] = Math.max(0, lifeAge[y][x]-2);
-  }
-  if (alive < 6) lifeGrid = Array.from({length:16}, () => Array.from({length:16}, () => Math.random() < 0.34));
-  else lifeGrid = nxt;
-  const px = [];
-  for (let y=0; y<16; y++) for (let x=0; x<16; x++) {
-    if (lifeGrid[y][x]) px.push(lifeAge[y][x]<=2 ? [180,255,255] : lifeAge[y][x]<=5 ? [0,230,180] : [255,175,25]);
-    else px.push(lifeAge[y][x]>0 ? [0,45,55] : [2,6,14]);
-  }
-  return px;
-}
-
-function renderFire() {
-  for (let x=0; x<16; x++) fireBuf[15*16+x] = 0.65 + Math.random()*0.35;
-  for (let y=0; y<15; y++) for (let x=0; x<16; x++) {
-    const v = fireBuf[(y+1)*16+x]*0.55 + fireBuf[(y+1)*16+((x+15)%16)]*0.225 + fireBuf[(y+1)*16+((x+1)%16)]*0.225 - (0.04+Math.random()*0.1);
-    fireBuf[y*16+x] = Math.max(0, v);
-  }
-  return Array.from(fireBuf, v => FIRE_PAL[Math.min(FIRE_PAL.length-1, Math.floor(v*(FIRE_PAL.length-1)))]);
-}
-
-function renderInanna(t) {
-  const px = [], rot = t*0.7, p = 0.75 + 0.25*Math.sin(t*4);
-  for (let y=0; y<16; y++) for (let x=0; x<16; x++) {
-    const dx=x-7.5, dy=y-7.5, r=Math.hypot(dx,dy), a=Math.atan2(dy,dx)+rot, sr=4.2+2.6*Math.cos(8*a);
-    if (r < 1.8) px.push([255,245,160]);
-    else if (r <= sr) px.push(r < 3.6 ? [255,175*p,20] : [235*p,25,65]);
-    else if (Math.abs(r-7.1) < 0.55) px.push([120,85,20]);
-    else px.push([16,4,24]);
-  }
-  return px;
-}
-
-function renderBoot(now) {
-  const dt = now - bootStart;
-  if (dt < 1.5) {
-    const step = Math.floor(dt / 0.11);
-    if (step !== lastTermStep && step % 2 === 0) {
-      const m = Array(16).fill(false); m[1] = true;
-      for (let x=3; x<14; ) { const w=2+Math.floor(Math.random()*3); for (let d=0;d<w&&x+d<15;d++) m[x+d]=true; x+=w+1; }
-      termLines.push(m); if (termLines.length > 6) termLines.shift();
-    }
-    lastTermStep = step;
-    const px = Array.from({length:256}, () => [0,10,2]);
-    termLines.forEach((m, li) => m.forEach((on, x) => { if (on) px[(1+li*2)*16+x] = x===1 ? [200,255,200] : [0,225,65]; }));
-    if (step % 2 === 0) { const cy = Math.min(14, 1+termLines.length*2); px[cy*16+1]=[180,255,180]; px[cy*16+2]=[180,255,180]; }
-    return px;
-  } else if (dt < 2.9) {
-    const openW = Math.min(8, Math.floor((dt - 1.5) / 0.15));
-    const px = renderDingir(now - t0);
-    const L = 7 - openW, R = 8 + openW;
-    for (let y=0; y<16; y++) for (let x=0; x<16; x++) {
-      if (x <= L || x >= R) {
-        if (x === L || x === R) px[y*16+x] = [255,205,45];
-        else px[y*16+x] = [((x + Math.floor(y/5))%2===0)?165:95, 8, 22];
-      }
-    }
-    return px;
-  }
-  return renderDingir(now - t0);
-}
-
-function applyThinking(px, t) {
-  const out = px.map(c => c.slice());
-  if (Math.random() < 0.6) {
-    const row = 1 + Math.floor(Math.random()*14), sh = Math.random()<0.5 ? -1 : 1;
-    const orig = out.slice(row*16, (row+1)*16);
-    for (let x=0; x<16; x++) out[row*16+x] = orig[(x-sh+16)%16];
-  }
-  for (let i=0; i<6; i++) out[Math.floor(Math.random()*256)] = [[0,255,240],[255,230,80],[255,50,220],[255,255,255]][i%4];
-  const n = PERIM.length, h = Math.floor(t*28) % n;
-  [[0,[255,255,255]],[-1,[0,255,230]],[-2,[0,120,180]]].forEach(([o,c]) => { const [x,y]=PERIM[(h+o+n)%n]; out[y*16+x]=c; });
-  const h2 = (h + Math.floor(n/2)) % n;
-  [[0,[255,240,120]],[-1,[255,110,220]],[-2,[120,20,140]]].forEach(([o,c]) => { const [x,y]=PERIM[(h2+o+n)%n]; out[y*16+x]=c; });
-  return out;
-}
-
-// === PIXEL-3D DITOO HARDWARE CHASSIS RENDERER (96x112 LOW-RES 3/4 VIEW) ===
-const chassisCanvas = document.getElementById('ditooChassisCanvas');
-const cctx = chassisCanvas ? chassisCanvas.getContext('2d') : null;
-const SHELL_THEMES = {
-  black: { main: '#2c2d38', hi: '#484a5c', top: '#3c3e4e', side: '#1b1c24', dark: '#111218', chin: '#353746', out: '#07070c', chrome: '#d6dce8', chromeDk: '#7a8294' },
-  cream: { main: '#e6dfd0', hi: '#faf6eb', top: '#f0eadb', side: '#b8b09c', dark: '#8c8472', chin: '#ede7d8', out: '#2a261e', chrome: '#e8e2d0', chromeDk: '#9a927e' },
-  mint:  { main: '#4ea898', hi: '#7ed1c2', top: '#65bfb0', side: '#2f7569', dark: '#1e5249', chin: '#5bb8a8', out: '#0e2924', chrome: '#e4eef0', chromeDk: '#7c9499' },
-  pink:  { main: '#e284a6', hi: '#f7b2cb', top: '#ee9cb9', side: '#b05375', dark: '#7d304d', chin: '#eb93b3', out: '#2e0d1a', chrome: '#fce8f0', chromeDk: '#b38195' },
-};
-let shellThemeName = 'black';
-let leverPulled = false;
-
-function drawPixel3dChassis() {
-  if (!cctx) return;
-  const pal = SHELL_THEMES[shellThemeName] || SHELL_THEMES.black;
-  cctx.clearRect(0, 0, 96, 112);
-
-  const px = (x, y, w, h, col) => { cctx.fillStyle = col; cctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-  // Rounded pixel rectangle helper (chopped corners for chubby retro CRT look!)
-  const rbox = (x, y, w, h, r, col) => {
-    px(x + r, y, w - 2*r, h, col);
-    px(x, y + r, w, h - 2*r, col);
-    for (let i = 1; i < r; i++) {
-      px(x + (r - i), y + i, w - 2*(r - i), h - 2*i, col);
-    }
-  };
-
-  // 1. Soft floor shadow under the Ditoo
-  rbox(10, 104, 78, 6, 2, 'rgba(0,0,0,0.45)');
-
-  // 2. Little round rubber feet
-  px(15, 102, 10, 4, pal.out);
-  px(59, 102, 10, 4, pal.out);
-  px(74, 98, 8, 4, pal.out);
-
-  // 3. 3D RIGHT SIDE WALL (curved CRT depth receding up-right)
-  for (let i = 0; i < 16; i++) {
-    const sx = 68 + i;
-    const sy = 16 - Math.floor(i * 0.45);
-    const sh = 74 - Math.floor(i * 0.2);
-    const col = i < 11 ? pal.side : pal.dark;
-    px(sx, sy, 2, sh, col);
-  }
-  // Curved back-top corner & side edge outline
-  rbox(72, 9, 15, 72, 4, pal.side);
-  px(85, 13, 2, 64, pal.dark);
-  // Side detail: tiny power LED + microSD slot + USB-C port on right wall
-  px(77, 48, 3, 2, '#38ff7a');
-  px(77, 54, 4, 2, pal.out);
-  px(77, 60, 4, 2, pal.out);
-
-  // 4. TOP SPEAKER DOME (sloped 3/4 roof receding back-right)
-  for (let i = 0; i < 12; i++) {
-    const tx = 11 + Math.floor(i * 0.9);
-    const ty = 17 - i;
-    const tw = 64;
-    px(tx, ty, tw, 2, i > 8 ? pal.hi : pal.top);
-  }
-  // Top speaker grille pixel holes (Ditoo's iconic top-firing speaker!)
-  for (let gy = 0; gy < 3; gy++) {
-    for (let gx = 0; gx < 11; gx++) {
-      px(23 + gx * 4 + gy, 9 + gy * 2, 2, 1, pal.out);
-    }
-  }
-
-  // 5. MAIN CHUBBY ROUNDED CRT FRONT FACE (upper body)
-  rbox(7, 16, 68, 64, 7, pal.out);
-  rbox(9, 18, 64, 60, 6, pal.main);
-  // Top & left glossy highlight bevel
-  px(15, 18, 52, 2, pal.hi);
-  px(9, 24, 2, 48, pal.hi);
-  // Bottom-right shadow bevel
-  px(71, 24, 2, 48, pal.side);
-
-  // 6. DEEPLY RECESSED ROUNDED CRT SCREEN BEZEL
-  rbox(12, 20, 58, 55, 5, '#191a24');
-  rbox(14, 22, 54, 51, 4, '#07070c');
-  // Inner bezel highlight (bottom/right lip)
-  px(17, 72, 48, 1, '#303242');
-  px(67, 25, 1, 45, '#303242');
-
-  // 7. PROTRUDING 45°-SLOPED FRONT KEYBOARD CHIN (flares outward!)
-  // Right 3D side of the protruding chin
-  for (let i = 0; i < 14; i++) {
-    px(70 + i, 78 - Math.floor(i * 0.45), 2, 25 - Math.floor(i * 0.35), i < 9 ? pal.side : pal.dark);
-  }
-  // Front sloped keyboard deck
-  rbox(4, 75, 72, 28, 5, pal.out);
-  rbox(6, 77, 68, 24, 4, pal.chin);
-  // Front lip thickness (gives chunky 3D base feel)
-  px(10, 77, 60, 2, pal.hi);
-  px(8, 97, 64, 4, pal.side);
-  // Subtle recessed dark well behind the 6 backlit keys
-  rbox(9, 80, 52, 17, 2, '#12131c');
-  // Glowing cyan RGB backlight bleed under the mechanical switches!
-  px(11, 82, 48, 13, 'rgba(0, 240, 220, 0.25)');
-
-  // 8. REAL DIVOOM DITOO RIGHT-SIDE METALLIC/CHROME PULL LEVER
-  // Recessed lever slot on the right of the keyboard deck
-  rbox(63, 81, 8, 15, 2, '#101118');
-  // Lever arm + horizontal cylindrical handle (moves down when pulled!)
-  const ly = leverPulled ? 91 : 83;
-  // Chrome arm coming out of slot
-  px(65, ly, 4, 5, pal.chromeDk);
-  px(66, ly, 2, 4, pal.chrome);
-  // Iconic horizontal cylindrical pull bar (extends right!)
-  rbox(62, ly - 2, 16, 6, 2, pal.out);
-  px(63, ly - 1, 14, 4, pal.chrome);
-  px(64, ly - 1, 12, 1, '#ffffff');
-  px(64, ly + 2, 12, 1, pal.chromeDk);
-  // Tiny red recording LED glow beside lever when recording!
-  if (hwRecording) {
-    px(64, 79, 4, 2, '#ff2e55');
-  }
-}
-
-function setShellTheme(name, btn) {
-  shellThemeName = name || 'black';
-  drawPixel3dChassis();
-  btn.parentElement.querySelectorAll('.sim-btn').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  playMechClick(760);
-}
-
-// === PIXEL-3D DITOO HARDWARE NAVIGATION & OVERLAYS ===
-const canvas3d = document.getElementById('ditoo3dCanvas');
-const ctx3d = canvas3d ? canvas3d.getContext('2d') : null;
-
-const IDLE_CYCLE = [
-  { id: 'dingir',   label: '𒀭 Sumerian DINGIR',   theme: 'sumerian' },
-  { id: 'storm',    label: '⛈️ Thunderstorm DINGIR', theme: 'sumerian' },
-  { id: 'petri',    label: '🧬 Bioluminescent Petri', theme: 'cyberperu' },
-  { id: 'fire',     label: '🔥 DOOM / C64 Fire Pit', theme: 'cyberperu' },
-  { id: 'plankton', label: '🔬 Microscope Plankton', theme: 'cyberperu' },
-  { id: 'enki',     label: '🏺 Enki Clay Tablet',    theme: 'sumerian' },
-  { id: 'inanna',   label: '☀️ Star of Inanna',      theme: 'sumerian' },
-  { id: 'plasma',   label: '🌈 Cosmic Plasma',       theme: 'zizek' },
-  { id: 'brown',    label: '🪵 Copper & Brown Plasma', theme: 'zizek' },
-  { id: 'hal_idle', label: '👁️ HAL 9000 Idle',       theme: 'arcade' },
-  { id: 'bruce',    label: '🥋 1984 C64 Bruce Lee',  theme: 'arcade' },
-];
-let idleIdx = 0;
-let hwRecording = false;
-let flashOverlay = null; // { type: 'ok'|'cancel'|'up'|'down', until: number }
-
-function playMechClick(pitch) {
-  if (!soundEnabled) return;
-  try {
-    const ac = getAudioCtx();
-    const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(pitch || 920, now);
-    osc.frequency.exponentialRampToValueAtTime(140, now + 0.032);
-    gain.gain.setValueAtTime(0.18, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
-    osc.connect(gain); gain.connect(ac.destination);
-    osc.start(now); osc.stop(now + 0.04);
-  } catch (e) {}
-}
-
-function logHw(html) {
-  const el = document.getElementById('px3dLog');
-  if (!el) return;
-  const line = document.createElement('div');
-  line.innerHTML = '&gt; ' + html;
-  el.appendChild(line);
-  el.scrollTop = el.scrollHeight;
-}
-
-function updateHwBadges() {
-  const st = document.getElementById('hwStateBadge');
-  const th = document.getElementById('hwThemeBadge');
-  const cur = IDLE_CYCLE[idleIdx];
-  if (st) {
-    if (hwRecording) st.textContent = 'STATE: 🔴 RECORDING (HAL 9000)';
-    else if (thinkingFx) st.textContent = 'STATE: ✨ THINKING · ' + cur.label;
-    else st.textContent = 'STATE: IDLE · ' + cur.label;
-  }
-  if (th) th.textContent = 'THEME: ?theme=' + cur.theme;
-}
-
-function syncHeroBtn(modeId) {
-  document.querySelectorAll('.sim-controls .sim-btn:not(.think)').forEach(b => {
-    const oc = b.getAttribute('onclick') || '';
-    if (oc.includes("setSim('" + modeId + "'")) b.classList.add('active');
-    else if (oc.includes('setSim(')) b.classList.remove('active');
-  });
-}
-
-function hwPress(action) {
-  playMechClick(action === 'sun' ? 1180 : 880);
-  const now = performance.now() / 1000;
-  if (action === 'sun') {
-    hwRecording = false;
-    document.getElementById('px3dLever')?.classList.remove('recording');
-    idleIdx = (idleIdx + 1) % IDLE_CYCLE.length;
-    const item = IDLE_CYCLE[idleIdx];
-    mode = item.id;
-    syncHeroBtn(mode);
-    updateHwBadges();
-    logHw(`<span class="ev-sun">☀ SUN</span> → Visual #${idleIdx + 1}/11: <strong>${item.label}</strong> (<code>?theme=${item.theme}</code>)`);
-    if (soundEnabled) playCurrentSound(false);
-  } else if (action === 'vol_up') {
-    flashOverlay = { type: 'up', until: now + 0.35 };
-    logHw('<strong>+ (Vol Up)</strong> → <code>KEY_PAGEUP</code> (Scroll chat ↑)');
-  } else if (action === 'vol_down') {
-    flashOverlay = { type: 'down', until: now + 0.35 };
-    logHw('<strong>− (Vol Down)</strong> → <code>KEY_PAGEDOWN</code> (Scroll chat ↓)');
-  } else if (action === 'menu') {
-    thinkingFx = !thinkingFx;
-    document.querySelector('.sim-btn.think')?.classList.toggle('active', thinkingFx);
-    updateHwBadges();
-    logHw(`<strong>m (Menu)</strong> → Thinking FX ${thinkingFx ? '<span class="ev-ok">ON ✨</span>' : 'OFF'}`);
-    if (thinkingFx && soundEnabled) playCurrentSound(false);
-    else if (!thinkingFx) stopAllAudio();
-  } else if (action === 'prev') {
-    hwRecording = false;
-    thinkingFx = false;
-    document.getElementById('px3dLever')?.classList.remove('recording');
-    document.querySelector('.sim-btn.think')?.classList.remove('active');
-    mode = IDLE_CYCLE[idleIdx].id;
-    syncHeroBtn(mode);
-    flashOverlay = { type: 'cancel', until: now + 0.55 };
-    stopAllAudio();
-    updateHwBadges();
-    logHw('<span class="ev-rec">◀ ABORT</span> → <code>pkill pw-cat</code> + <code>Ctrl+A</code> + <code>Backspace</code> (Mic aborted &amp; wiped)');
-  } else if (action === 'next') {
-    hwRecording = false;
-    document.getElementById('px3dLever')?.classList.remove('recording');
-    flashOverlay = { type: 'ok', until: now + 0.55 };
-    mode = IDLE_CYCLE[idleIdx].id;
-    syncHeroBtn(mode);
-    updateHwBadges();
-    logHw('<span class="ev-ok">▶ SEND</span> → <code>KEY_ENTER</code> (Sent ✓)');
-  }
-}
-
-function hwPullLever() {
-  leverPulled = true;
-  drawPixel3dChassis();
-  setTimeout(() => { leverPulled = false; drawPixel3dChassis(); }, 200);
-  playMechClick(540);
-  const now = performance.now() / 1000;
-  if (!hwRecording) {
-    hwRecording = true;
-    thinkingFx = false;
-    document.querySelector('.sim-btn.think')?.classList.remove('active');
-    mode = 'hal';
-    syncHeroBtn('hal');
-    updateHwBadges();
-    drawPixel3dChassis();
-    logHw('<span class="ev-rec">🕹️ LEVER (Pull 1)</span> → <code>3× Tab → Space</code> · Mic LIVE · 🔴 HAL 9000 REC');
-    if (soundEnabled) playClip('__HAL_REC__');
-  } else {
-    hwRecording = false;
-    flashOverlay = { type: 'ok', until: now + 0.65 };
-    mode = IDLE_CYCLE[idleIdx].id;
-    thinkingFx = true;
-    document.querySelector('.sim-btn.think')?.classList.add('active');
-    syncHeroBtn(mode);
-    updateHwBadges();
-    drawPixel3dChassis();
-    const cur = IDLE_CYCLE[idleIdx];
-    logHw(`<span class="ev-ok">🕹️ LEVER (Pull 2)</span> → <code>KEY_ENTER</code> ✓ · 0ms <code>/blessing?theme=${cur.theme}</code> + Thinking FX`);
-    if (soundEnabled) playCurrentSound(false);
-  }
-}
-drawPixel3dChassis();
-
-function renderFlashOverlay(type) {
-  if (type === 'ok') {
-    const px = Array.from({length:256}, () => [0,14,8]);
-    [[3,8],[4,9],[5,10],[6,11],[7,10],[8,9],[9,8],[10,7],[11,6],[12,5],
-     [3,9],[4,10],[5,11],[6,12],[7,11],[8,10],[9,9],[10,8],[11,7],[12,6]].forEach(([x,y]) => { px[y*16+x] = [0,255,120]; });
-    return px;
-  }
-  if (type === 'cancel') {
-    const px = Array.from({length:256}, () => [20,6,0]);
-    for (let i = 3; i < 13; i++) {
-      px[i*16 + i] = [255,120,0];
-      if (i + 1 < 16) px[i*16 + i + 1] = [255,120,0];
-      px[i*16 + (15 - i)] = [255,120,0];
-    }
-    return px;
-  }
-  const up = (type === 'up');
-  const px = Array.from({length:256}, () => [4,8,22]);
-  const c = up ? [0,220,255] : [255,190,0];
-  for (let y = 4; y < 12; y++) {
-    const w = up ? (y - 3) : (12 - y);
-    for (let x = Math.max(2, 8 - w); x < Math.min(14, 8 + w); x++) px[y*16+x] = c;
-  }
-  return px;
-}
-
-window.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-  if (e.code === 'Space') { e.preventDefault(); hwPullLever(); }
-  else if (e.key === 's' || e.key === 'S') hwPress('sun');
-  else if (e.key === 'm' || e.key === 'M') hwPress('menu');
-  else if (e.key === 'Escape') hwPress('prev');
-  else if (e.key === 'Enter') hwPress('next');
-});
-
-setInterval(() => {
-  const now = performance.now() / 1000;
-  const t = (now - t0) * (thinkingFx ? 1.7 : 1.0);
-  let px;
-  if (flashOverlay && now < flashOverlay.until) {
-    px = renderFlashOverlay(flashOverlay.type);
-  } else {
-    flashOverlay = null;
-    if (mode === 'boot') px = renderBoot(now);
-    else if (mode === 'storm') px = renderStorm(t);
-    else if (mode === 'enki') px = renderEnki(t);
-    else if (mode === 'inanna') px = renderInanna(t);
-    else if (mode === 'petri') px = renderPetri();
-    else if (mode === 'plankton') px = renderPlankton(t);
-    else if (mode === 'fire') px = renderFire();
-    else if (mode === 'plasma') px = renderPlasma(t, PLASMA_PAL);
-    else if (mode === 'brown') px = renderPlasma(t, BROWN_PAL);
-    else if (mode === 'hal_idle') px = renderHal(now - t0, false);
-    else if (mode === 'hal') px = renderHal(now - t0, true);
-    else if (mode === 'bruce') px = renderBruce(t);
-    else px = renderDingir(t);
-
-    if (thinkingFx && mode !== 'boot' && mode !== 'hal') px = applyThinking(px, now - t0);
-  }
-
+function draw16(canvas, pixels) {
+  if (!pixels || pixels.length !== 256) return;
+  const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(16, 16);
   for (let i = 0; i < 256; i++) {
-    img.data[i*4]   = px[i][0];
-    img.data[i*4+1] = px[i][1];
-    img.data[i*4+2] = px[i][2];
-    img.data[i*4+3] = 255;
+    const p = pixels[i];
+    img.data[i * 4 + 0] = p[0] | 0;
+    img.data[i * 4 + 1] = p[1] | 0;
+    img.data[i * 4 + 2] = p[2] | 0;
+    img.data[i * 4 + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  if (ctx3d) ctx3d.putImageData(img, 0, 0);
-}, 105);
+}
+
+const grid = document.getElementById('presetGrid');
+for (const [kind, label] of Object.entries(PRESET_LABELS)) {
+  const card = document.createElement('div');
+  card.className = 'preset-card';
+  card.id = 'card_' + kind;
+  card.innerHTML = `<canvas width="16" height="16" id="cv_${kind}"></canvas><div class="name">${label}</div>`;
+  card.onclick = () => sendPreset(kind, label);
+  grid.appendChild(card);
+}
+
+function setActiveCard(kind) {
+  for (const k of Object.keys(PRESET_LABELS)) {
+    document.getElementById('card_' + k)?.classList.toggle('active', k === kind);
+  }
+}
+
+async function sendPreset(kind, label) {
+  setActiveCard(kind);
+  if (latestFrames[kind]) {
+    draw16(document.getElementById('liveCanvas'), latestFrames[kind]);
+  }
+  document.getElementById('liveMeta').textContent = `Streaming ${label}…`;
+  try {
+    const r = await fetch('/api/play', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind })
+    });
+    const j = await r.json();
+    if (!j.ok) {
+      document.getElementById('liveMeta').textContent = `Error: ${j.error || 'failed'}`;
+    }
+  } catch (e) {
+    document.getElementById('liveMeta').textContent = 'Hub offline';
+  }
+}
+
+async function resumeAuto() {
+  await fetch('/api/resume', { method: 'POST', body: '{}' }).catch(() => {});
+}
+
+async function stopAuto() {
+  setActiveCard('');
+  await fetch('/api/stop', { method: 'POST', body: '{}' }).catch(() => {});
+  document.getElementById('liveMeta').textContent = 'Stopped';
+}
+
+let polling = false;
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    const [liveRes, prevRes] = await Promise.all([
+      fetch('/api/live'),
+      fetch('/api/modes_preview')
+    ]);
+    const live = await liveRes.json();
+    const prev = await prevRes.json();
+    const pill = document.getElementById('connPill');
+    pill.textContent = live.connected ? 'Ditoo Connected (RFCOMM Ch.1)' : 'Hub Ready (connects on send)';
+    pill.className = 'pill ' + (live.connected ? 'ok' : '');
+    if (live.pixels) {
+      draw16(document.getElementById('liveCanvas'), live.pixels);
+      document.getElementById('liveMeta').textContent = `${live.state || 'LIVE'}${live.label ? ' · ' + live.label : ''}`;
+    }
+    if (live.state === 'PLAYING' && live.label) {
+      setActiveCard(live.label);
+    }
+    if (prev.frames) {
+      latestFrames = prev.frames;
+      for (const [kind, px] of Object.entries(prev.frames)) {
+        const cv = document.getElementById('cv_' + kind);
+        if (cv) draw16(cv, px);
+      }
+    }
+  } catch (e) {
+    const pill = document.getElementById('connPill');
+    pill.textContent = 'Hub Offline';
+    pill.className = 'pill err';
+  } finally {
+    polling = false;
+  }
+}
+
+poll();
+setInterval(poll, 150);
 </script>
 </body>
 </html>

@@ -84,7 +84,9 @@ def cmd_doctor(cfg) -> int:
     avrcp = find_ditoo_avrcp_devices(cfg["mac"])
     print(f"ℹ️  {'AVRCP Input Devices':<24} {avrcp if avrcp else '(not attached — optional, needed for ◀/▶/Lever)'}")
 
-    if shutil.which("bluetoothctl"):
+    if not cfg["mac"]:
+        check("Bluetooth Device", False, "No paired Ditoo found — pair 'Ditoo-audio' via bluetoothctl or set DITOO_MAC / --mac")
+    elif shutil.which("bluetoothctl"):
         res = subprocess.run(["bluetoothctl", "info", cfg["mac"]], capture_output=True, text=True, timeout=3)
         conn_line = [ln.strip() for ln in res.stdout.splitlines() if "Connected:" in ln or "Name:" in ln]
         bt_detail = " | ".join(conn_line) if conn_line else f"{cfg['mac']} not paired/visible"
@@ -112,7 +114,7 @@ def main(argv=None) -> int:
     p_alarm.add_argument("time", nargs="?", default=None, help="HH:MM (24h), 'off', or omit for interactive menu")
     p_alarm.add_argument("--slot", type=int, default=0, choices=range(0, 10), metavar="0-9")
     p_alarm.add_argument("--once", action="store_true")
-    p_alarm.add_argument("--mode", type=int, default=2, help="2=Built-in Sound, 0=Visual Only, 1=FM, 3=MicroSD")
+    p_alarm.add_argument("--mode", type=int, default=2, help="2=Built-in Sound, 0=Visual Only, 3=MicroSD")
     p_alarm.add_argument("--tone", type=int, default=1, help="Built-in ROM tone 1..15")
     p_alarm.add_argument("--vol", type=int, default=80, help="Alarm volume 0..100")
 
@@ -124,7 +126,7 @@ def main(argv=None) -> int:
     )
 
     p_mode = sub.add_parser("mode", help="Switch Ditoo audio source over RFCOMM")
-    p_mode.add_argument("target", choices=["bt", "sd", "sd5", "aux", "fm"])
+    p_mode.add_argument("target", choices=["bt", "sd", "sd5"])
 
     sub.add_parser("doctor", help="Verify Python AF_BLUETOOTH, Pillow, audio player & Bluetooth")
 

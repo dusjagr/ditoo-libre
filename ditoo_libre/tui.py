@@ -99,34 +99,38 @@ def run_launcher_menu(cfg: Dict[str, Any], callbacks: Dict[str, Any]) -> int:
         print()
         if k == "q":
             return 0
-        if k in ("1", "enter"):
-            callbacks["explore"]()
-            return 0
-        if k == "2":
-            callbacks["bruce"]()
-            return 0
-        if k == "3":
-            callbacks["studio"]()
-            return 0
-        if k == "4":
-            callbacks["alarm"]()
-            return 0
-        if k == "5":
-            presets = ["bruce-fight", "starfield", "dingir", "bruce", "ninja", "yamo"]
-            print(f"{GOLD}Presets:{RST} " + "  ".join(f"{CYAN}[{i+1}]{RST} {p}" for i, p in enumerate(presets)))
-            p_raw = input("Pick 1-6 (default 1 = bruce-fight): ").strip() or "1"
-            idx = max(0, min(len(presets) - 1, int(p_raw) - 1)) if p_raw.isdigit() else 0
-            callbacks["upload"](presets[idx])
-            input(f"\n{SLATE}Press Enter to return to menu...{RST}")
-        elif k == "c":
-            callbacks["clock"]()
-            input(f"\n{SLATE}Press Enter to return to menu...{RST}")
-        elif k == "b":
-            callbacks["mode"]("bt")
-            input(f"\n{SLATE}Press Enter to return to menu...{RST}")
-        elif k == "s":
-            callbacks["mode"]("sd")
-            input(f"\n{SLATE}Press Enter to return to menu...{RST}")
-        elif k == "d":
-            callbacks["doctor"]()
+        try:
+            if k in ("1", "enter"):
+                callbacks["explore"]()
+                return 0
+            if k == "2":
+                callbacks["bruce"]()
+                return 0
+            if k == "3":
+                callbacks["studio"]()
+                return 0
+            if k == "4":
+                callbacks["alarm"]()
+                return 0
+            if k == "5":
+                presets = ["bruce-fight", "starfield", "dingir", "bruce", "ninja", "yamo"]
+                print(f"{GOLD}Presets:{RST} " + "  ".join(f"{CYAN}[{i+1}]{RST} {p}" for i, p in enumerate(presets)))
+                p_raw = input("Pick 1-6 (default 1 = bruce-fight): ").strip() or "1"
+                idx = max(0, min(len(presets) - 1, int(p_raw) - 1)) if p_raw.isdigit() else 0
+                callbacks["upload"](presets[idx])
+                input(f"\n{SLATE}Press Enter to return to menu...{RST}")
+            elif k == "c":
+                callbacks["clock"]()
+                input(f"\n{SLATE}Press Enter to return to menu...{RST}")
+            elif k == "b":
+                callbacks["mode"]("bt")
+                input(f"\n{SLATE}Press Enter to return to menu...{RST}")
+            elif k == "s":
+                callbacks["mode"]("sd")
+                input(f"\n{SLATE}Press Enter to return to menu...{RST}")
+            elif k == "d":
+                callbacks["doctor"]()
+                input(f"\n{SLATE}Press Enter to return to menu...{RST}")
+        except (ValueError, ConnectionError, RuntimeError) as exc:
+            print(f"\n\033[38;2;255;46;85m❌ {exc}\033[0m")
             input(f"\n{SLATE}Press Enter to return to menu...{RST}")

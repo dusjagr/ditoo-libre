@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ditoo-libre — Hardware, Internal Visuals &amp; Alarms</title>
+<style>
+  :root {
+    --bg: #080710;
+    --panel: #131124;
+    --border: #2c2652;
+    --gold: #f5b82e;
+    --cyan: #00f0dc;
+    --crimson: #ff2e55;
+    --green: #38ff7a;
+    --text: #eae6f7;
+    --muted: #988fb8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: radial-gradient(circle at top, #171330 0%, var(--bg) 65%);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 14px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 1.4rem; color: var(--cyan); }
+  .sub { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+  .nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    background: #1b1736; color: var(--text); border: 1px solid var(--border);
+    padding: 8px 13px; border-radius: 9px; cursor: pointer; font-size: 0.86rem;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--cyan); color: #fff; }
+  .btn.active-nav { border-color: var(--gold); color: var(--gold); }
+  .btn.primary { background: linear-gradient(135deg, #00c4b4, #008b8b); border-color: var(--cyan); color: #051618; font-weight: 700; }
+  .btn.danger { border-color: var(--crimson); color: #ff8aa0; }
+  .btn.sm { padding: 5px 10px; font-size: 0.8rem; }
+  .status-bar {
+    margin-bottom: 16px; padding: 10px 14px; border-radius: 10px;
+    background: #120f24; border: 1px solid var(--border);
+    font-size: 0.88rem; color: var(--muted); display: flex; justify-content: space-between; align-items: center;
+  }
+  .status-bar.ok { border-color: var(--green); color: var(--green); }
+  .status-bar.err { border-color: var(--crimson); color: #ff8aa0; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px;
+  }
+  .panel.wide { grid-column: 1 / -1; }
+  .panel h2 { margin: 0 0 12px 0; font-size: 1rem; color: var(--gold); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .row:last-child { margin-bottom: 0; }
+  label { font-size: 0.84rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  input[type="number"], input[type="time"], select {
+    background: #0c0a18; color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 8px; font-size: 0.86rem;
+  }
+  input[type="color"] { background: none; border: 1px solid var(--border); border-radius: 6px; width: 38px; height: 30px; padding: 2px; cursor: pointer; }
+  input[type="range"] { accent-color: var(--cyan); }
+  .chip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
+  .chip {
+    background: #18152e; border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 7px 4px; text-align: center; cursor: pointer; font-size: 0.82rem;
+  }
+  .chip:hover { border-color: var(--cyan); color: #fff; }
+  .alarms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .alarm-slot {
+    background: #18152e; border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px; cursor: pointer; font-size: 0.82rem;
+  }
+  .alarm-slot:hover { border-color: var(--cyan); }
+  .alarm-slot.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  .alarm-slot .top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; }
+  .badge-on { color: var(--green); }
+  .badge-off { color: var(--muted); }
+  .swatch { width: 22px; height: 22px; border-radius: 6px; border: 1px solid #fff3; cursor: pointer; display: inline-block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ditoo-libre · Hardware, Internal Visuals &amp; Alarms</h1>
+      <div class="sub">Direct RFCOMM Ch.1 control for native Ditoo ROM modes, audio &amp; 10-slot alarms</div>
+    </div>
+    <nav class="nav">
+      <a class="btn" href="/">📡 Live Hub</a>
+      <a class="btn active-nav" href="/controls">🎛️ Controls &amp; Alarms</a>
+      <a class="btn primary" href="/studio">🎨 Pixel Studio</a>
+    </nav>
+  </header>
+
+  <div id="statusBar" class="status-bar">
+    <span id="statusText">Ready — commands connect to Ditoo automatically</span>
+    <span id="connState" style="font-size:0.8rem;"></span>
+  </div>
+
+  <div class="cols">
+    <!-- SYSTEM & AUDIO -->
+    <section class="panel">
+      <h2>🔊 System, Audio &amp; RTC</h2>
+      <div class="row">
+        <label>Brightness:
+          <input type="range" id="brSlider" min="0" max="100" value="95" oninput="brVal.textContent=this.value+'%'" onchange="sendCmd({action:'brightness', level:Number(this.value)})">
+          <span id="brVal">95%</span>
+        </label>
+      </div>
+      <div class="row">
+        <label>Speaker Vol:
+          <input type="range" id="volSlider" min="0" max="16" value="12" oninput="volVal.textContent=this.value+'/16'" onchange="sendCmd({action:'volume', level:Number(this.value)})">
+          <span id="volVal">12/16</span>
+        </label>
+      </div>
+      <div class="row">
+        <span style="font-size:0.84rem; color:var(--muted);">Audio Source:</span>
+        <button class="btn sm" onclick="sendCmd({action:'channel', mode:'bt'})">Bluetooth</button>
+        <button class="btn sm" onclick="sendCmd({action:'channel', mode:'sd'})">MicroSD / TF</button>
+      </div>
+      <div class="row">
+        <button class="btn primary" onclick="sendCmd({action:'sync_time'})">🕒 Sync Ditoo Clock to Host Time (0x18)</button>
+      </div>
+    </section>
+
+    <!-- HARDWARE CLOCK -->
+    <section class="panel">
+      <h2>🕒 Native Clock (0x45 00)</h2>
+      <div class="row">
+        <label>Style:
+          <select id="clkStyle">
+            <option value="0">0 · Fullscreen Digital</option>
+            <option value="1">1 · Rainbow</option>
+            <option value="2">2 · With Box</option>
+            <option value="3">3 · Analog Square</option>
+            <option value="4">4 · Fullscreen Negative</option>
+            <option value="5">5 · Analog Round</option>
+          </select>
+        </label>
+        <label>Color: <input type="color" id="clkColor" value="#00f0dc"></label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="clkTime" checked> Time</label>
+        <label><input type="checkbox" id="clkWeather"> Weather</label>
+        <label><input type="checkbox" id="clkTemp"> Temp</label>
+        <label><input type="checkbox" id="clkCal"> Calendar</label>
+      </div>
+      <div class="row">
+        <button class="btn primary" onclick="applyClock()">Show Clock on Ditoo</button>
+      </div>
+    </section>
+
+    <!-- RGB MOOD LAMP -->
+    <section class="panel">
+      <h2>💡 RGB Mood Lamp (0x45 01)</h2>
+      <div class="row">
+        <label>Color: <input type="color" id="lampColor" value="#ffb046"></label>
+        <span class="swatch" style="background:#ffaf46" title="Warm Candle" onclick="setLampHex('#ffaf46')"></span>
+        <span class="swatch" style="background:#28e6ff" title="Cyber Cyan" onclick="setLampHex('#28e6ff')"></span>
+        <span class="swatch" style="background:#ff1923" title="HAL Red" onclick="setLampHex('#ff1923')"></span>
+        <span class="swatch" style="background:#28ff82" title="Biolab Green" onclick="setLampHex('#28ff82')"></span>
+        <span class="swatch" style="background:#b45aff" title="Violet" onclick="setLampHex('#b45aff')"></span>
+        <span class="swatch" style="background:#ffffff" title="White" onclick="setLampHex('#ffffff')"></span>
+      </div>
+      <div class="row">
+        <label>Brightness:
+          <input type="range" id="lampBr" min="0" max="100" value="100" oninput="lampBrVal.textContent=this.value+'%'">
+          <span id="lampBrVal">100%</span>
+        </label>
+        <label>Type:
+          <select id="lampType">
+            <option value="0">0 · Solid</option>
+            <option value="1">1 · Breathing</option>
+            <option value="2">2 · Rainbow</option>
+            <option value="3">3 · Candle</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button class="btn primary" onclick="applyLamp(true)">Lamp On</button>
+        <button class="btn danger" onclick="applyLamp(false)">Lamp Off</button>
+      </div>
+    </section>
+
+    <!-- SCOREBOARD & WEATHER -->
+    <section class="panel">
+      <h2>🏆 Scoreboard &amp; 🌦️ Weather</h2>
+      <div class="row">
+        <label>Red: <input type="number" id="scoreRed" min="0" max="999" value="0" style="width:72px;"></label>
+        <button class="btn sm" onclick="bumpScore('red', 1)">+1</button>
+        <label>Blue: <input type="number" id="scoreBlue" min="0" max="999" value="0" style="width:72px;"></label>
+        <button class="btn sm" onclick="bumpScore('blue', 1)">+1</button>
+        <button class="btn sm primary" onclick="sendScore()">Show (0x45 06)</button>
+      </div>
+      <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;">
+      <div class="row">
+        <label>Temp (°C): <input type="number" id="wxTemp" min="-50" max="60" value="20" style="width:68px;"></label>
+        <label>Icon:
+          <select id="wxType">
+            <option value="1">Clear / Sunny</option>
+            <option value="3">Cloudy</option>
+            <option value="5">Thunderstorm</option>
+            <option value="6">Rain</option>
+            <option value="8">Snow</option>
+            <option value="9">Fog</option>
+          </select>
+        </label>
+        <button class="btn sm primary" onclick="sendCmd({action:'weather', temp_c:Number(wxTemp.value), weather_type:Number(wxType.value)})">Show (0x5F)</button>
+      </div>
+    </section>
+
+    <!-- INTERNAL VJ EFFECTS -->
+    <section class="panel">
+      <h2>✨ Internal VJ Effects (0x45 03)</h2>
+      <div id="vjGrid" class="chip-grid"></div>
+    </section>
+
+    <!-- INTERNAL MUSIC VISUALIZERS -->
+    <section class="panel">
+      <h2>🎵 Music Visualizers (0x45 04)</h2>
+      <div id="vizGrid" class="chip-grid"></div>
+    </section>
+
+    <!-- SLEEP / AMBIENT ROM SOUNDS -->
+    <section class="panel wide">
+      <h2>🌙 Built-in ROM Sleep / Ambient Sounds (0x40)</h2>
+      <div class="row">
+        <label>ROM Tone:
+          <select id="sleepTone"></select>
+        </label>
+        <label>Minutes: <input type="number" id="sleepMin" min="1" max="120" value="15" style="width:68px;"></label>
+        <label>Volume: <input type="number" id="sleepVol" min="0" max="100" value="70" style="width:68px;"></label>
+        <button class="btn primary" onclick="sendCmd({action:'sleep', tone:Number(sleepTone.value), minutes:Number(sleepMin.value), volume:Number(sleepVol.value), enabled:true})">▶ Play ROM Sound</button>
+        <button class="btn danger" onclick="sendCmd({action:'sleep', tone:Number(sleepTone.value), minutes:1, volume:0, enabled:false})">⏹ Stop Sound</button>
+      </div>
+    </section>
+
+    <!-- 10-SLOT HARDWARE ALARM MANAGER -->
+    <section class="panel wide">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <h2 style="margin:0;">⏰ 10-Slot Hardware Alarm Manager (0x42 / 0x43)</h2>
+        <button class="btn" onclick="loadAlarms()">🔄 Read Alarms from Ditoo</button>
+      </div>
+      <div id="alarmsGrid" class="alarms-grid"></div>
+      <div style="border-top:1px solid var(--border); padding-top:12px;">
+        <div class="row">
+          <label>Slot:
+            <select id="alSlot"></select>
+          </label>
+          <label><input type="checkbox" id="alEnabled" checked> Enabled</label>
+          <label>Time: <input type="time" id="alTime" value="07:30"></label>
+          <label>Repeat:
+            <select id="alWeek">
+              <option value="127">Daily</option>
+              <option value="62">Mon–Fri</option>
+              <option value="65">Sat–Sun</option>
+              <option value="0">Once</option>
+            </select>
+          </label>
+          <label>Mode:
+            <select id="alMode">
+              <option value="2">Built-in Sound</option>
+              <option value="0">Visual Only</option>
+              <option value="3">MicroSD / TF</option>
+            </select>
+          </label>
+          <label>ROM Tone:
+            <select id="alTone"></select>
+          </label>
+          <label>Vol: <input type="number" id="alVol" min="0" max="100" value="80" style="width:64px;"></label>
+          <button class="btn primary" onclick="saveAlarm()">💾 Save Alarm Slot</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const ROM_TONES = {
+  1: "Bells & Crickets", 2: "Birds & Forest", 3: "Beach Waves",
+  4: "Cave Water Drops", 5: "Music Box", 6: "Train / Fire",
+  7: "Spacey Synths", 8: "Thunderstorm", 9: "Jungle Birds",
+  10: "Crickets", 11: "Flowing Water", 12: "Dark Howling",
+  13: "Cheesy Ringtone", 14: "Bird Chirps", 15: "Frog Squeaks"
+};
+
+function setStatus(msg, ok = true) {
+  const bar = document.getElementById('statusBar');
+  document.getElementById('statusText').textContent = msg;
+  bar.className = 'status-bar ' + (ok ? 'ok' : 'err');
+}
+
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+}
+
+async function sendCmd(payload) {
+  setStatus(`Sending ${payload.action}…`, true);
+  try {
+    const r = await fetch('/api/cmd', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    setStatus(j.ok ? `✅ Applied: ${payload.action}` : `❌ ${j.error || 'Failed'}`, j.ok);
+  } catch (e) {
+    setStatus('❌ Hub offline — run ./bin/ditoo-libre studio', false);
+  }
+}
+
+function applyClock() {
+  sendCmd({
+    action: 'clock',
+    clock_type: Number(clkStyle.value),
+    rgb: hexToRgb(clkColor.value),
+    show_time: clkTime.checked,
+    show_weather: clkWeather.checked,
+    show_temp: clkTemp.checked,
+    show_calendar: clkCal.checked,
+  });
+}
+
+function setLampHex(hex) {
+  lampColor.value = hex;
+  applyLamp(true);
+}
+
+function applyLamp(power) {
+  sendCmd({
+    action: 'lamp',
+    rgb: hexToRgb(lampColor.value),
+    brightness: Number(lampBr.value),
+    lamp_type: Number(lampType.value),
+    power
+  });
+}
+
+function bumpScore(side, delta) {
+  const el = document.getElementById(side === 'red' ? 'scoreRed' : 'scoreBlue');
+  el.value = Math.max(0, Math.min(999, Number(el.value) + delta));
+  sendScore();
+}
+
+function sendScore() {
+  sendCmd({ action: 'scoreboard', red: Number(scoreRed.value), blue: Number(scoreBlue.value) });
+}
+
+// Populate VJ (0..15) & Viz (0..11) grids
+const vjGrid = document.getElementById('vjGrid');
+for (let i = 0; i < 16; i++) {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  b.textContent = `VJ #${i}`;
+  b.onclick = () => sendCmd({ action: 'vj', effect_id: i });
+  vjGrid.appendChild(b);
+}
+const vizGrid = document.getElementById('vizGrid');
+for (let i = 0; i < 12; i++) {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  b.textContent = `Viz #${i}`;
+  b.onclick = () => sendCmd({ action: 'viz', viz_id: i });
+  vizGrid.appendChild(b);
+}
+
+// Populate ROM tones & alarm slots
+for (const [id, name] of Object.entries(ROM_TONES)) {
+  sleepTone.add(new Option(`${id} · ${name}`, id));
+  alTone.add(new Option(`${id} · ${name}`, id));
+}
+for (let s = 0; s < 10; s++) {
+  alSlot.add(new Option(`Slot #${s}`, s));
+}
+
+function weekLabel(bits) {
+  if (bits === 0x7F) return 'Daily';
+  if (bits === 0x3E) return 'Mon–Fri';
+  if (bits === 0x41) return 'Sat–Sun';
+  if (bits === 0x00) return 'Once';
+  return `0x${bits.toString(16)}`;
+}
+
+let cachedAlarms = Array.from({length: 10}, (_, i) => ({
+  slot: i, enabled: false, hour: 7, minute: 30, week_bits: 0x7F, mode: 2, tone: 1, volume: 80
+}));
+
+function renderAlarms() {
+  const grid = document.getElementById('alarmsGrid');
+  grid.innerHTML = '';
+  const curSlot = Number(alSlot.value);
+  for (const al of cachedAlarms) {
+    const card = document.createElement('div');
+    card.className = 'alarm-slot' + (al.slot === curSlot ? ' selected' : '');
+    const hhmm = `${String(al.hour).padStart(2,'0')}:${String(al.minute).padStart(2,'0')}`;
+    const toneName = ROM_TONES[al.tone] || `Tone #${al.tone}`;
+    card.innerHTML = `
+      <div class="top">
+        <span>Slot #${al.slot} · ${hhmm}</span>
+        <span class="${al.enabled ? 'badge-on' : 'badge-off'}">${al.enabled ? 'ON' : 'OFF'}</span>
+      </div>
+      <div style="color:var(--muted);">${weekLabel(al.week_bits)} · ${toneName} (${al.volume}%)</div>
+    `;
+    card.onclick = () => selectAlarm(al);
+    grid.appendChild(card);
+  }
+}
+
+function selectAlarm(al) {
+  alSlot.value = al.slot;
+  alEnabled.checked = al.enabled;
+  alTime.value = `${String(al.hour).padStart(2,'0')}:${String(al.minute).padStart(2,'0')}`;
+  alWeek.value = String([127, 62, 65, 0].includes(al.week_bits) ? al.week_bits : 127);
+  alMode.value = String([2, 0, 3].includes(al.mode) ? al.mode : 2);
+  alTone.value = String(al.tone >= 1 && al.tone <= 15 ? al.tone : 1);
+  alVol.value = al.volume;
+  renderAlarms();
+}
+
+async function loadAlarms() {
+  setStatus('Reading 10 alarm slots from Ditoo (0x42)…', true);
+  try {
+    const r = await fetch('/api/alarms');
+    const j = await r.json();
+    if (j.ok && Array.isArray(j.alarms) && j.alarms.length) {
+      cachedAlarms = j.alarms;
+      renderAlarms();
+      setStatus(`✅ Loaded ${j.alarms.length} alarm slots from Ditoo`, true);
+    } else {
+      setStatus(j.error || '⚠️ No alarm response received from Ditoo', false);
+    }
+  } catch (e) {
+    setStatus('❌ Hub offline — run ./bin/ditoo-libre studio', false);
+  }
+}
+
+async function saveAlarm() {
+  const [hh, mm] = (alTime.value || '07:30').split(':').map(Number);
+  const payload = {
+    slot: Number(alSlot.value),
+    enabled: alEnabled.checked,
+    hour: hh,
+    minute: mm,
+    week_bits: Number(alWeek.value),
+    mode: Number(alMode.value),
+    tone: Number(alTone.value),
+    volume: Number(alVol.value),
+  };
+  setStatus(`Saving alarm slot #${payload.slot}…`, true);
+  try {
+    const r = await fetch('/api/alarm', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    if (j.ok) {
+      cachedAlarms[payload.slot] = payload;
+      renderAlarms();
+      setStatus(`✅ Saved alarm slot #${payload.slot} (${alTime.value})`, true);
+    } else {
+      setStatus(`❌ ${j.error || 'Failed to save alarm'}`, false);
+    }
+  } catch (e) {
+    setStatus('❌ Hub offline', false);
+  }
+}
+
+renderAlarms();
+fetch('/api/ping').then(r => r.json()).then(j => {
+  document.getElementById('connState').textContent = j.connected ? 'RFCOMM Connected' : 'Connects on first command';
+}).catch(() => {});
+</script>
+</body>
+</html>

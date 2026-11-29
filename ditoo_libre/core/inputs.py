@@ -195,15 +195,15 @@ class UInputKeyboard:
                 pass
 
 
-def find_ditoo_avrcp_devices(mac: str = "11:75:58:24:6E:39") -> List[Tuple[str, str]]:
+def find_ditoo_avrcp_devices(mac: str = "") -> List[Tuple[str, str]]:
     """Return [(name, /dev/input/eventX), ...] matching Ditoo AVRCP only."""
     found: List[Tuple[str, str]] = []
-    mac_l = mac.lower()
+    mac_l = mac.lower().strip()
     try:
         with open("/proc/bus/input/devices", "r", encoding="utf-8", errors="ignore") as f:
             for block in f.read().split("\n\n"):
                 bl = block.lower()
-                if ("ditoo" in bl or mac_l in bl) and "avrcp" in bl:
+                if ("ditoo" in bl or (mac_l and mac_l in bl)) and "avrcp" in bl:
                     name, handlers = "", ""
                     for line in block.splitlines():
                         if line.startswith("N: Name="):

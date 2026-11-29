@@ -300,6 +300,11 @@ def cmd_sleep_sound(
 
 def connect_channel_1(mac: str, retries: int = 3, timeout: float = 4.0) -> socket.socket:
     """Connect strictly to RFCOMM Channel 1 (Serial Port 1). Never falls back to HFP Ch 3."""
+    if not mac or not mac.strip():
+        raise ValueError(
+            "No Ditoo Bluetooth MAC configured or auto-detected. "
+            "Pair 'Ditoo-audio' via bluetoothctl, pass --mac XX:XX:XX:XX:XX:XX, or set DITOO_MAC."
+        )
     if not hasattr(socket, "AF_BLUETOOTH"):
         raise RuntimeError("Run with /usr/bin/python3 (system Python required for socket.AF_BLUETOOTH).")
     last_err: Optional[Exception] = None

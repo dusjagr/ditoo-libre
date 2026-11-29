@@ -28,7 +28,24 @@ from ..visuals import (
     frame_storm_dingir,
     load_sprite_frames,
 )
-from .protocol import DitooConnection, encode_16x16_frame
+from .protocol import (
+    DitooConnection,
+    cmd_alarm,
+    cmd_brightness,
+    cmd_channel,
+    cmd_clock,
+    cmd_get_alarms,
+    cmd_lamp,
+    cmd_scoreboard,
+    cmd_set_datetime,
+    cmd_sleep_sound,
+    cmd_visualizer,
+    cmd_vj_effect,
+    cmd_volume,
+    cmd_weather,
+    encode_16x16_frame,
+    parse_alarms_response,
+)
 
 _BRUCE_CACHE = None
 
@@ -107,7 +124,77 @@ class DitooHub:
         self.live_pixels: Optional[list] = None
         self.live_state: str = "IDLE"
         self.live_label: str = ""
+        self.active_preset: Optional[str] = None
+        self.last_preset: Optional[str] = None
+        self._stream_stop = threading.Event()
+        self._stream_thread: Optional[threading.Thread] = None
         self.httpd: Optional[http.server.ThreadingHTTPServer] = None
+
+    def _ensure_stream_thread(self) -> None:
+        if self._stream_thread is not None and self._stream_thread.is_alive():
+            return
+        self._stream_stop.clear()
+
+        def _loop() -> None:
+            while not self._stream_stop.is_set():
+                kind = self.active_preset
+                if not kind or self.override_active:
+                    self._stream_stop.wait(0.1)
+                    continue
+                t = time.monotonic()
+                px_list = _render_exact_kind(kind, t)
+                self.update_live_frame(px_list, state="PLAYING", label=kind)
+                if not self.conn.connected:
+                    try:
+                        self.conn.connect()
+                    except Exception:
+                        self._stream_stop.wait(1.0)
+                        continue
+                pixels = [(p[0], p[1], p[2]) for p in px_list]
+                if not self.conn.send_frame(pixels):
+                    try:
+                        self.conn.connect()
+                        self.conn.send_frame(pixels)
+                    except Exception:
+                        pass
+                self._stream_stop.wait(0.14)
+
+        self._stream_thread = threading.Thread(target=_loop, daemon=True)
+        self._stream_thread.start()
+
+    def start_preset(self, kind: str) -> None:
+        self.active_preset = kind
+        self.last_preset = kind
+        self.set_override(False)
+        self._ensure_stream_thread()
+
+    def stop_preset(self) -> None:
+        self.active_preset = None
+
+    def send_hw_packet(self, pkt: bytes) -> None:
+        """Ensure RFCOMM connection and send a hardware command packet."""
+        if not self.conn.connected:
+            self.conn.connect()
+        if not self.conn.send_packet(pkt):
+            self.conn.connect()
+            if not self.conn.send_packet(pkt):
+                raise ConnectionError("Failed to send packet to Ditoo")
+
+    def query_alarms(self, timeout_s: float = 1.2) -> list:
+        """Query all 10 hardware alarm slots (0x42) from Ditoo."""
+        self.send_hw_packet(cmd_get_alarms())
+        deadline = time.monotonic() + timeout_s
+        raw = bytearray()
+        while time.monotonic() < deadline:
+            chunk = self.conn.recv_chunk(1024)
+            if chunk:
+                raw.extend(chunk)
+                alarms = parse_alarms_response(bytes(raw))
+                if alarms:
+                    return alarms
+            else:
+                time.sleep(0.05)
+        return parse_alarms_response(bytes(raw))
 
     def update_live_frame(self, pixels, state: str = "IDLE", label: str = "") -> None:
         if pixels is not None and len(pixels) == 256:
@@ -173,6 +260,9 @@ class DitooHub:
                 if path in ("/studio", "/studio.html", "/ditoo_pixel_studio.html"):
                     self._send_file(WEB_DIR, "studio.html", "text/html; charset=utf-8")
                     return
+                if path in ("/controls", "/controls.html", "/alarms"):
+                    self._send_file(WEB_DIR, "controls.html", "text/html; charset=utf-8")
+                    return
                 if path == "/favicon.ico":
                     self.send_response(204)
                     self.end_headers()
@@ -221,6 +311,13 @@ class DitooHub:
                         "pixels": _render_exact_kind(kind, time.monotonic()),
                     })
                     return
+                if path == "/api/alarms":
+                    try:
+                        alarms = hub.query_alarms()
+                        self._send_json(200, {"ok": True, "alarms": alarms})
+                    except Exception as exc:
+                        self._send_json(500, {"ok": False, "error": str(exc)})
+                    return
                 self.send_error(404)
 
             def do_POST(self):
@@ -234,8 +331,105 @@ class DitooHub:
                     return
 
                 if path == "/api/resume":
-                    hub.set_override(False)
-                    self._send_json(200, {"ok": True, "override": False})
+                    if hub.last_preset:
+                        hub.start_preset(hub.last_preset)
+                    else:
+                        hub.set_override(False)
+                    self._send_json(200, {"ok": True, "override": False, "preset": hub.active_preset})
+                    return
+
+                if path == "/api/play":
+                    kind = str(data.get("kind", "dingir")).strip() or "dingir"
+                    hub.start_preset(kind)
+                    self._send_json(200, {"ok": True, "kind": kind})
+                    return
+
+                if path == "/api/stop":
+                    hub.stop_preset()
+                    self._send_json(200, {"ok": True})
+                    return
+
+                if path == "/api/alarm":
+                    try:
+                        pkt = cmd_alarm(
+                            hour=int(data.get("hour", 7)),
+                            minute=int(data.get("minute", 30)),
+                            enabled=bool(data.get("enabled", True)),
+                            slot=int(data.get("slot", 0)),
+                            week_bits=int(data.get("week_bits", 0x7F)),
+                            mode=int(data.get("mode", 2)),
+                            tone=int(data.get("tone", 1)),
+                            volume=int(data.get("volume", 80)),
+                        )
+                        hub.send_hw_packet(pkt)
+                        self._send_json(200, {"ok": True})
+                    except Exception as exc:
+                        self._send_json(500, {"ok": False, "error": str(exc)})
+                    return
+
+                if path == "/api/cmd":
+                    action = str(data.get("action", "")).strip().lower()
+                    try:
+                        if action == "sync_time":
+                            pkt = cmd_set_datetime()
+                        elif action == "clock":
+                            hub.stop_preset()
+                            hub.set_override(True)
+                            rgb = tuple(int(c) for c in data.get("rgb", [255, 255, 255])[:3])
+                            pkt = cmd_clock(
+                                clock_type=int(data.get("clock_type", 0)),
+                                show_time=bool(data.get("show_time", True)),
+                                show_weather=bool(data.get("show_weather", False)),
+                                show_temp=bool(data.get("show_temp", False)),
+                                show_calendar=bool(data.get("show_calendar", False)),
+                                rgb=rgb,
+                            )
+                        elif action == "lamp":
+                            hub.stop_preset()
+                            hub.set_override(True)
+                            rgb = tuple(int(c) for c in data.get("rgb", [255, 200, 120])[:3])
+                            pkt = cmd_lamp(
+                                rgb=rgb,
+                                brightness=int(data.get("brightness", 100)),
+                                lamp_type=int(data.get("lamp_type", 0)),
+                                power=bool(data.get("power", True)),
+                            )
+                        elif action == "vj":
+                            hub.stop_preset()
+                            hub.set_override(True)
+                            pkt = cmd_vj_effect(int(data.get("effect_id", 0)))
+                        elif action == "viz":
+                            hub.stop_preset()
+                            hub.set_override(True)
+                            pkt = cmd_visualizer(int(data.get("viz_id", 0)))
+                        elif action == "scoreboard":
+                            hub.stop_preset()
+                            hub.set_override(True)
+                            pkt = cmd_scoreboard(int(data.get("red", 0)), int(data.get("blue", 0)))
+                        elif action == "weather":
+                            hub.stop_preset()
+                            hub.set_override(True)
+                            pkt = cmd_weather(int(data.get("temp_c", 20)), int(data.get("weather_type", 1)))
+                        elif action == "sleep":
+                            pkt = cmd_sleep_sound(
+                                tone=int(data.get("tone", 1)),
+                                enabled=bool(data.get("enabled", True)),
+                                volume=int(data.get("volume", 70)),
+                                minutes=int(data.get("minutes", 10)),
+                            )
+                        elif action == "brightness":
+                            pkt = cmd_brightness(int(data.get("level", 95)))
+                        elif action == "volume":
+                            pkt = cmd_volume(int(data.get("level", 12)))
+                        elif action == "channel":
+                            pkt = cmd_channel(str(data.get("mode", "bt")))
+                        else:
+                            self._send_json(400, {"ok": False, "error": f"Unknown action: {action}"})
+                            return
+                        hub.send_hw_packet(pkt)
+                        self._send_json(200, {"ok": True, "action": action})
+                    except Exception as exc:
+                        self._send_json(500, {"ok": False, "error": str(exc)})
                     return
 
                 if path == "/api/frame":
@@ -243,6 +437,7 @@ class DitooHub:
                     if len(pixels) != 256:
                         self._send_json(400, {"ok": False, "error": "Expected 256 RGB pixels"})
                         return
+                    hub.stop_preset()
                     hub.set_override(True)
                     hub.update_live_frame(pixels, state="STUDIO", label="Pixel Studio")
                     pkt = encode_16x16_frame(pixels)
@@ -269,6 +464,7 @@ class DitooHub:
                     if not frames_in:
                         self._send_json(400, {"ok": False, "error": "No frames provided"})
                         return
+                    hub.stop_preset()
                     hub.set_override(True)
                     frames = [([tuple(p) for p in fr], dur_ms) for fr in frames_in]
                     try:
@@ -306,6 +502,7 @@ class DitooHub:
             self.stop()
 
     def stop(self) -> None:
+        self._stream_stop.set()
         if self.httpd is not None:
             try:
                 self.httpd.shutdown()
