@@ -101,7 +101,7 @@
 
     <div class="presets">
       <button class="preset-btn active" id="pal_cheminee" onclick="setPalette('cheminee')">🏰 RandeLab Cheminée</button>
-      <button class="preset-btn" id="pal_campfire" onclick="setPalette('campfire')">🏕️ Campfire</button>
+      <button class="preset-btn" id="pal_campfire" onclick="setPalette('campfire')">🏕️ Pazzo Füür</button>
       <button class="preset-btn" id="pal_rainbow" onclick="setPalette('rainbow')">🌈 Crazy Rainbow</button>
     </div>
 
@@ -173,16 +173,16 @@ if (IS_STATIC) {
   if (chk) { chk.checked = false; chk.closest('label').style.display = 'none'; }
 }
 
-// 3 Distinct Fire Modes: RandeLab Cheminée, Open Campfire, Crazy Rainbow
+// 3 Distinct Fire Modes: RandeLab Cheminée, Pazzo Füür, Crazy Rainbow
 const PALETTES = {
   cheminee: [
-    [6, 3, 4], [28, 7, 3], [68, 15, 4], [118, 28, 5],
-    [170, 48, 6], [216, 78, 8], [246, 118, 14], [255, 162, 28],
+    [8, 1, 2], [44, 2, 2], [96, 5, 2], [156, 12, 3],
+    [208, 28, 4], [242, 62, 6], [255, 108, 12], [255, 158, 26],
     [255, 206, 65], [255, 238, 132], [255, 250, 198], [255, 255, 245]
   ],
   campfire: [
-    [4, 5, 14], [34, 8, 6], [86, 16, 4], [146, 30, 5],
-    [204, 54, 6], [245, 90, 10], [255, 138, 18], [255, 184, 38],
+    [5, 4, 12], [48, 2, 4], [108, 6, 3], [172, 14, 3],
+    [224, 34, 4], [252, 74, 8], [255, 126, 16], [255, 178, 36],
     [255, 224, 92], [255, 248, 168], [255, 255, 225], [255, 255, 255]
   ],
   rainbow: [
@@ -677,18 +677,51 @@ function playBlowWhoosh() {
 function playLogThudAndCrackle() {
   if (!actx || !soundOn) return;
   const now = actx.currentTime;
+
+  // 1. Heavy wooden impact thud
   const osc = actx.createOscillator();
   const g = actx.createGain();
   osc.type = 'triangle';
-  osc.frequency.setValueAtTime(118, now);
-  osc.frequency.exponentialRampToValueAtTime(36, now + 0.15);
-  g.gain.setValueAtTime(0.35, now);
-  g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+  osc.frequency.setValueAtTime(145, now);
+  osc.frequency.exponentialRampToValueAtTime(36, now + 0.22);
+  g.gain.setValueAtTime(0.95, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
   osc.connect(g).connect(masterGain);
   osc.start(now);
-  osc.stop(now + 0.18);
-  for (let i = 0; i < 6; i++) {
-    setTimeout(() => triggerCrackle(i % 2 === 0), 30 + i * (32 + Math.random() * 50));
+  osc.stop(now + 0.27);
+
+  // 2. Secondary log settle bounce (+95ms)
+  const osc2 = actx.createOscillator();
+  const g2 = actx.createGain();
+  osc2.type = 'sine';
+  osc2.frequency.setValueAtTime(108, now + 0.095);
+  osc2.frequency.exponentialRampToValueAtTime(42, now + 0.23);
+  g2.gain.setValueAtTime(0.0001, now);
+  g2.gain.setValueAtTime(0.55, now + 0.095);
+  g2.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+  osc2.connect(g2).connect(masterGain);
+  osc2.start(now + 0.09);
+  osc2.stop(now + 0.26);
+
+  // 3. Woody clunk / ember crunch noise burst
+  if (whiteBuf) {
+    const src = actx.createBufferSource();
+    src.buffer = whiteBuf;
+    const bp = actx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(420, now);
+    bp.frequency.exponentialRampToValueAtTime(150, now + 0.16);
+    bp.Q.value = 1.4;
+    const ng = actx.createGain();
+    ng.gain.setValueAtTime(0.95, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    src.connect(bp).connect(ng).connect(masterGain);
+    src.start(now, Math.random() * 2.0, 0.20);
+  }
+
+  // 4. Shower of loud coal crackles
+  for (let i = 0; i < 8; i++) {
+    setTimeout(() => triggerCrackle(i < 5 || i % 2 === 0), 25 + i * (28 + Math.random() * 45));
   }
 }
 
