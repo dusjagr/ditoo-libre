@@ -171,8 +171,10 @@ class LocalHubServer(
         when (path) {
             "/", "/index.html", "/guide" -> sendAsset(out, "index.html")
             "/controls", "/controls.html", "/alarms" -> sendAsset(out, "controls.html")
+            "/bruce", "/bruce.html" -> sendAsset(out, "bruce.html")
             "/studio", "/studio.html", "/ditoo_pixel_studio.html" -> sendAsset(out, "studio.html")
             "/simple", "/simple.html" -> sendAsset(out, "simple.html")
+            "/audio/jingles/c64_bruce_lee_sid.wav" -> sendAsset(out, "c64_bruce_lee_sid.wav", "audio/wav")
             "/favicon.ico" -> sendRaw(out, 204, "image/x-icon", ByteArray(0))
             "/api/ping" -> {
                 sendJson(
@@ -446,14 +448,14 @@ class LocalHubServer(
         return outer
     }
 
-    private fun sendAsset(out: OutputStream, name: String) {
+    private fun sendAsset(out: OutputStream, name: String, contentType: String = "text/html; charset=utf-8") {
         val bytes = try {
             assets.open(name).use { it.readBytes() }
         } catch (_: IOException) {
             sendJson(out, 404, JSONObject().put("ok", false).put("error", "Asset missing: $name"))
             return
         }
-        sendRaw(out, 200, "text/html; charset=utf-8", bytes)
+        sendRaw(out, 200, contentType, bytes)
     }
 
     private fun sendJson(out: OutputStream, code: Int, obj: JSONObject) {

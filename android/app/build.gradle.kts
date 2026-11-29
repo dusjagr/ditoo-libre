@@ -23,7 +23,7 @@ android {
 
     sourceSets {
         getByName("main") {
-            assets.srcDirs("src/main/assets", "../../web")
+            assets.srcDirs("src/main/assets", "../../web", "../../assets/audio")
         }
     }
 

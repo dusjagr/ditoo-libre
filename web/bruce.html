@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ditoo-libre — Playable 16×16 C64 Bruce Lee</title>
+<style>
+  :root {
+    --bg: #080710;
+    --panel: #131124;
+    --border: #2c2652;
+    --gold: #f5b82e;
+    --cyan: #00f0dc;
+    --crimson: #ff2e55;
+    --green: #38ff7a;
+    --text: #eae6f7;
+    --muted: #988fb8;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body {
+    margin: 0; padding: 18px;
+    background: radial-gradient(circle at top, #171330 0%, var(--bg) 65%);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 1.35rem; color: var(--gold); }
+  .sub { color: var(--muted); font-size: 0.85rem; margin-top: 3px; }
+  .nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    background: #1b1736; color: var(--text); border: 1px solid var(--border);
+    padding: 8px 12px; border-radius: 9px; cursor: pointer; font-size: 0.85rem;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--cyan); color: #fff; }
+  .btn.active-nav { border-color: var(--gold); color: var(--gold); }
+  .btn.primary { background: linear-gradient(135deg, #00c4b4, #008b8b); border-color: var(--cyan); color: #051618; font-weight: 700; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px; text-align: center;
+  }
+  .hud {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+    gap: 10px; margin-bottom: 12px; font-weight: 700; font-size: 0.95rem;
+  }
+  .hud .score { color: var(--gold); }
+  .hud .hp { color: var(--crimson); }
+  .hud .wave { color: var(--cyan); }
+  canvas#gameCanvas {
+    display: block; width: min(320px, 78vw); height: min(320px, 78vw);
+    margin: 0 auto; border-radius: 12px; background: #050408;
+    border: 3px solid var(--border); image-rendering: pixelated;
+    box-shadow: 0 0 28px rgba(0, 240, 220, 0.14);
+  }
+  .msg { margin: 10px 0 14px 0; min-height: 1.2em; font-size: 0.88rem; color: var(--cyan); }
+  .pad-wrap {
+    display: flex; justify-content: space-between; align-items: center; gap: 14px;
+    max-width: 440px; margin: 0 auto; touch-action: none;
+  }
+  .dpad {
+    display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(2, 58px);
+    gap: 8px;
+  }
+  .pad-btn {
+    background: #1d193a; border: 2px solid #3c3568; color: #fff;
+    border-radius: 12px; font-size: 1.25rem; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: none;
+  }
+  .pad-btn:active, .pad-btn.pressed {
+    background: var(--cyan); color: #051618; border-color: var(--cyan);
+  }
+  .act-btn {
+    width: 112px; height: 112px; border-radius: 50%;
+    background: linear-gradient(135deg, #f5b82e, #ff6b35);
+    border: 3px solid #ffe599; color: #120d05; font-size: 1.05rem; font-weight: 800;
+    cursor: pointer; touch-action: none;
+    box-shadow: 0 0 22px rgba(245, 184, 46, 0.25);
+  }
+  .act-btn:active, .act-btn.pressed { transform: scale(0.95); filter: brightness(1.15); }
+  .toolbar {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+    margin-top: 16px; align-items: center;
+  }
+  label { font-size: 0.86rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🥋 C64 Bruce Lee · 16×16 Live</h1>
+      <div class="sub">Play on your phone or keyboard — streams live to your Divoom Ditoo</div>
+    </div>
+    <nav class="nav">
+      <a class="btn" href="/">📡 Live Hub</a>
+      <a class="btn" href="/controls">🎛️ Controls &amp; Alarms</a>
+      <a class="btn active-nav" href="/bruce">🥋 Bruce Lee</a>
+      <a class="btn primary" href="/studio">🎨 Pixel Studio</a>
+    </nav>
+  </header>
+
+  <div class="panel">
+    <div class="hud">
+      <span class="score" id="scoreEl">SCORE: 0</span>
+      <span class="wave" id="waveEl">WAVE 1</span>
+      <span class="hp" id="hpEl">❤️❤️❤️</span>
+    </div>
+
+    <canvas id="gameCanvas" width="16" height="16"></canvas>
+    <div id="msgEl" class="msg">Tap 👊 Punch/Kick or arrows to fight Ninja &amp; Yamo!</div>
+
+    <div class="pad-wrap">
+      <div class="dpad">
+        <div></div>
+        <button class="pad-btn" id="btnUp">▲</button>
+        <div></div>
+        <button class="pad-btn" id="btnLeft">◀</button>
+        <button class="pad-btn" id="btnDown">▼</button>
+        <button class="pad-btn" id="btnRight">▶</button>
+      </div>
+      <button class="act-btn" id="btnAct">👊<br>KICK</button>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn" id="musicBtn" onclick="toggleMusic()">🔇 SID Music: OFF</button>
+      <button class="btn" onclick="resetGame()">↻ Restart</button>
+      <label><input type="checkbox" id="streamToggle" checked> 📡 Stream to Ditoo</label>
+    </div>
+  </div>
+</div>
+
+<audio id="sidAudio" src="/audio/jingles/c64_bruce_lee_sid.wav" loop preload="auto"></audio>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const sidAudio = document.getElementById('sidAudio');
+
+// Web Audio SID SFX synthesizer
+let actx = null;
+function sfx(freq, endFreq, dur, type = 'square', vol = 0.14) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const osc = actx.createOscillator();
+    const gain = actx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, actx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), actx.currentTime + dur);
+    gain.gain.setValueAtTime(vol, actx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+    osc.connect(gain).connect(actx.destination);
+    osc.start();
+    osc.stop(actx.currentTime + dur);
+  } catch (e) {}
+}
+
+let musicOn = false;
+function toggleMusic() {
+  musicOn = !musicOn;
+  const btn = document.getElementById('musicBtn');
+  if (musicOn) {
+    sidAudio.volume = 0.55;
+    sidAudio.play().catch(() => {});
+    btn.textContent = '🔊 SID Music: ON';
+  } else {
+    sidAudio.pause();
+    btn.textContent = '🔇 SID Music: OFF';
+  }
+}
+
+// Game State
+const SKY = [64, 128, 210];
+const FLOOR = [165, 115, 55];
+const FLOOR2 = [135, 90, 40];
+const SKIN = [245, 195, 130];
+const HAIR = [20, 16, 20];
+const SUIT = [22, 24, 34];
+const SASH = [250, 204, 21];
+const NINJA_C = [28, 22, 42];
+const NINJA_EYE = [255, 46, 85];
+const YAMO_C = [55, 185, 70];
+const YAMO_BELT = [210, 40, 40];
+
+let st = {};
+const keys = { left: false, right: false, down: false };
+
+function resetGame() {
+  st = {
+    bx: 4.0, by: 0.0, vy: 0.0, dir: 1,
+    duck: false, atkTimer: 0, atkType: '',
+    hp: 3, invuln: 0, score: 0, wave: 1,
+    gameOver: false, flash: 0, tick: 0,
+    enemy: spawnEnemy(1),
+    lantern: spawnLantern(),
+  };
+  document.getElementById('msgEl').textContent = 'Fight! Collect lanterns & KO Ninja / Yamo!';
+  updateHud();
+}
+
+function spawnEnemy(wave) {
+  const isYamo = (wave % 2 === 0);
+  const fromRight = Math.random() < 0.65;
+  return {
+    type: isYamo ? 'yamo' : 'ninja',
+    x: fromRight ? 14.2 : 0.8,
+    hp: isYamo ? 2 : 1,
+    speed: (isYamo ? 0.07 : 0.11) + Math.min(0.08, wave * 0.012),
+    hitFlash: 0,
+    dir: fromRight ? -1 : 1,
+  };
+}
+
+function spawnLantern() {
+  return { x: 2 + Math.floor(Math.random() * 12), y: 2 + Math.floor(Math.random() * 4) };
+}
+
+function updateHud() {
+  document.getElementById('scoreEl').textContent = `SCORE: ${st.score}`;
+  document.getElementById('waveEl').textContent = `WAVE ${st.wave}`;
+  document.getElementById('hpEl').textContent = st.hp > 0 ? '❤️'.repeat(st.hp) : '💀 KO';
+}
+
+function doJump() {
+  if (st.gameOver) { resetGame(); return; }
+  if (st.by <= 0.01) {
+    st.vy = 1.05;
+    st.duck = false;
+    sfx(220, 520, 0.12, 'square', 0.12);
+  }
+}
+
+function doAttack() {
+  if (st.gameOver) { resetGame(); return; }
+  if (st.atkTimer <= 0) {
+    st.atkType = st.by > 0.3 ? 'kick' : 'punch';
+    st.atkTimer = 7;
+    if (st.atkType === 'kick') {
+      st.bx = Math.max(1, Math.min(13, st.bx + st.dir * 1.1));
+      sfx(480, 140, 0.14, 'sawtooth', 0.14);
+    } else {
+      sfx(340, 110, 0.09, 'square', 0.12);
+    }
+  }
+}
+
+function bindHold(id, prop, onDown) {
+  const el = document.getElementById(id);
+  const start = e => {
+    e.preventDefault();
+    el.classList.add('pressed');
+    if (prop) keys[prop] = true;
+    if (onDown) onDown();
+  };
+  const end = e => {
+    e.preventDefault();
+    el.classList.remove('pressed');
+    if (prop) keys[prop] = false;
+  };
+  el.addEventListener('pointerdown', start);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerleave', end);
+}
+bindHold('btnLeft', 'left');
+bindHold('btnRight', 'right');
+bindHold('btnDown', 'down');
+bindHold('btnUp', null, doJump);
+bindHold('btnAct', null, doAttack);
+
+window.addEventListener('keydown', e => {
+  if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space',' '].includes(e.key)) e.preventDefault();
+  const k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'a') keys.left = true;
+  if (k === 'arrowright' || k === 'd') keys.right = true;
+  if (k === 'arrowdown' || k === 's') keys.down = true;
+  if (k === 'arrowup' || k === 'w') doJump();
+  if (k === ' ' || k === 'f') doAttack();
+  if (k === 'm') toggleMusic();
+  if (k === 'r') resetGame();
+});
+window.addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'a') keys.left = false;
+  if (k === 'arrowright' || k === 'd') keys.right = false;
+  if (k === 'arrowdown' || k === 's') keys.down = false;
+});
+
+function stepGame() {
+  st.tick++;
+  if (st.flash > 0) st.flash--;
+  if (st.invuln > 0) st.invuln--;
+  if (st.atkTimer > 0) st.atkTimer--;
+
+  if (st.gameOver) return;
+
+  st.duck = keys.down && st.by <= 0.01;
+  if (!st.duck) {
+    if (keys.left) { st.bx = Math.max(0.5, st.bx - 0.35); st.dir = -1; }
+    if (keys.right) { st.bx = Math.min(13.5, st.bx + 0.35); st.dir = 1; }
+  }
+
+  // Gravity
+  st.by += st.vy;
+  if (st.by > 0) {
+    st.vy -= 0.16;
+  } else {
+    st.by = 0;
+    st.vy = 0;
+  }
+
+  // Collect lantern
+  const bHeadY = 12 - Math.round(st.by) - (st.duck ? 3 : 5);
+  if (Math.abs(st.bx + 1 - st.lantern.x) < 2.0 && Math.abs(bHeadY - st.lantern.y) < 3.0) {
+    st.score += 100;
+    st.lantern = spawnLantern();
+    sfx(660, 1180, 0.15, 'triangle', 0.15);
+    document.getElementById('msgEl').textContent = '🏮 +100 Mystic Lantern!';
+    updateHud();
+  }
+
+  // Enemy AI
+  const en = st.enemy;
+  if (en.hitFlash > 0) en.hitFlash--;
+  const dx = st.bx - en.x;
+  en.dir = dx >= 0 ? 1 : -1;
+  en.x += en.dir * en.speed;
+
+  // Player attack check
+  const reach = st.atkType === 'kick' ? 3.2 : 2.5;
+  if (st.atkTimer > 2 && Math.abs((st.bx + st.dir * 1.4) - en.x) < reach && st.by < 4.5) {
+    if (en.hitFlash === 0) {
+      en.hp--;
+      en.hitFlash = 5;
+      en.x = Math.max(0.5, Math.min(14.5, en.x + st.dir * 2.4));
+      sfx(180, 70, 0.12, 'sawtooth', 0.16);
+      if (en.hp <= 0) {
+        st.score += (en.type === 'yamo' ? 250 : 150);
+        st.wave++;
+        st.enemy = spawnEnemy(st.wave);
+        document.getElementById('msgEl').textContent = `💥 KO! Wave ${st.wave}!`;
+        updateHud();
+      }
+    }
+  } else if (Math.abs(st.bx - en.x) < 1.5 && st.by < 2.2 && st.invuln === 0 && !st.duck) {
+    // Enemy hits Bruce
+    st.hp--;
+    st.invuln = 18;
+    st.flash = 4;
+    st.bx = Math.max(0.5, Math.min(13.5, st.bx - en.dir * 2.0));
+    sfx(140, 55, 0.22, 'sawtooth', 0.18);
+    if (st.hp <= 0) {
+      st.gameOver = true;
+      document.getElementById('msgEl').textContent = `💀 GAME OVER — Final Score: ${st.score} (Tap Restart)`;
+    } else {
+      document.getElementById('msgEl').textContent = '💢 Hit! Jump or duck!';
+    }
+    updateHud();
+  }
+}
+
+function renderPixels() {
+  const px = new Array(256);
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      if (st.flash > 0) {
+        px[y * 16 + x] = [180, 30, 45];
+      } else if (y >= 13) {
+        px[y * 16 + x] = ((x + y) % 2 === 0) ? FLOOR : FLOOR2;
+      } else {
+        px[y * 16 + x] = SKY;
+      }
+    }
+  }
+  const put = (x, y, c) => {
+    const ix = Math.round(x), iy = Math.round(y);
+    if (ix >= 0 && ix < 16 && iy >= 0 && iy < 16) px[iy * 16 + ix] = c;
+  };
+
+  // Lantern
+  const lx = st.lantern.x, ly = st.lantern.y;
+  const glow = (st.tick % 8 < 4) ? [255, 235, 70] : [255, 165, 25];
+  put(lx, ly - 1, [220, 60, 30]);
+  put(lx, ly, glow);
+  put(lx, ly + 1, [255, 110, 20]);
+
+  // Enemy (Ninja or Green Yamo)
+  const en = st.enemy;
+  const ex = Math.round(en.x);
+  const ec = en.hitFlash > 0 ? [255, 255, 255] : (en.type === 'yamo' ? YAMO_C : NINJA_C);
+  const step = Math.floor(st.tick / 3) % 2;
+  if (en.type === 'yamo') {
+    put(ex, 7, ec); put(ex + 1, 7, ec);
+    put(ex - 1, 8, ec); put(ex, 8, ec); put(ex + 1, 8, ec);
+    put(ex - 1, 9, ec); put(ex, 9, YAMO_BELT); put(ex + 1, 9, ec);
+    put(ex - 1, 10, ec); put(ex, 10, YAMO_BELT); put(ex + 1, 10, ec);
+    put(ex - 1, 11, ec); put(ex + 1, 11, ec);
+    put(ex - 1 + step, 12, ec); put(ex + 1 - step, 12, ec);
+  } else {
+    put(ex, 8, ec); put(ex + en.dir, 8, NINJA_EYE);
+    put(ex, 9, ec); put(ex + en.dir, 9, [200, 170, 90]); // staff
+    put(ex, 10, ec); put(ex, 11, ec);
+    put(ex - step, 12, ec); put(ex + 1 - step, 12, ec);
+  }
+
+  // Bruce Lee
+  if (st.invuln === 0 || (st.tick % 2 === 0)) {
+    const bx = Math.round(st.bx);
+    const by = 12 - Math.round(st.by);
+    const d = st.dir;
+    if (st.duck) {
+      put(bx, by - 2, HAIR); put(bx + d, by - 2, SKIN);
+      put(bx, by - 1, SKIN); put(bx + d, by - 1, SASH);
+      put(bx, by, SUIT); put(bx + d, by, SUIT);
+    } else if (st.atkTimer > 0 && st.atkType === 'kick') {
+      put(bx, by - 5, HAIR); put(bx, by - 4, SKIN);
+      put(bx, by - 3, SKIN); put(bx + d, by - 3, SASH);
+      put(bx + d, by - 2, SUIT); put(bx + d * 2, by - 2, SUIT); put(bx + d * 3, by - 2, SKIN);
+      put(bx - d, by - 1, SUIT);
+    } else {
+      put(bx, by - 5, HAIR);
+      put(bx, by - 4, SKIN);
+      put(bx, by - 3, SKIN);
+      if (st.atkTimer > 0) {
+        put(bx + d, by - 3, SKIN);
+        put(bx + d * 2, by - 3, [255, 240, 140]);
+      }
+      put(bx, by - 2, SASH);
+      put(bx, by - 1, SUIT);
+      const stride = (keys.left || keys.right) ? (Math.floor(st.tick / 2) % 2) : 0;
+      put(bx - stride, by, SUIT);
+      put(bx + stride, by, SUIT);
+    }
+  }
+
+  // Game Over red border
+  if (st.gameOver) {
+    for (let i = 0; i < 16; i++) {
+      put(i, 0, [255, 30, 60]); put(i, 15, [255, 30, 60]);
+      put(0, i, [255, 30, 60]); put(15, i, [255, 30, 60]);
+    }
+  }
+  return px;
+}
+
+function drawCanvas(pixels) {
+  const img = ctx.createImageData(16, 16);
+  for (let i = 0; i < 256; i++) {
+    img.data[i * 4 + 0] = pixels[i][0];
+    img.data[i * 4 + 1] = pixels[i][1];
+    img.data[i * 4 + 2] = pixels[i][2];
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+let sending = false;
+function pushToDitoo(pixels) {
+  if (!document.getElementById('streamToggle').checked || sending) return;
+  sending = true;
+  fetch('/api/frame', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pixels })
+  }).catch(() => {}).finally(() => { sending = false; });
+}
+
+resetGame();
+setInterval(() => {
+  stepGame();
+  const pixels = renderPixels();
+  drawCanvas(pixels);
+  pushToDitoo(pixels);
+}, 115);
+</script>
+</body>
+</html>
