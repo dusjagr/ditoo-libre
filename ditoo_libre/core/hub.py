@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Callable, Optional
 import urllib.parse
 
-from ..config import ALBUM_DIR, JINGLES_DIR, SPRITES_DIR, WEB_DIR
-from .inputs import AvrcpWatcher
+from ..config import ALBUM_DIR, AUDIO_DIR, JINGLES_DIR, SPRITES_DIR, WEB_DIR
+from .inputs import AvrcpWatcher, RfcommButtonParser
 from ..visuals import (
     frame_c64_starfield,
     frame_cancel,
@@ -134,6 +134,9 @@ class DitooHub:
         self._button_events: collections.deque[str] = collections.deque(maxlen=64)
         self._avrcp_stop = threading.Event()
         self._avrcp: Optional[AvrcpWatcher] = None
+        self._rx_stop = threading.Event()
+        self._rx_pause = threading.Event()
+        self._rx_thread: Optional[threading.Thread] = None
         self.httpd: Optional[http.server.ThreadingHTTPServer] = None
 
     def push_button_event(self, ev: str) -> None:
@@ -148,14 +151,51 @@ class DitooHub:
             return out
 
     def _start_avrcp(self) -> None:
-        if self._avrcp is not None:
+        if self._avrcp is None:
+            mac = getattr(self.conn, "mac", "") or ""
+            if mac:
+                self._avrcp_stop.clear()
+                self._avrcp = AvrcpWatcher(mac, self.push_button_event, self._avrcp_stop)
+                self._avrcp.start()
+        self._start_rfcomm_rx()
+
+    def _start_rfcomm_rx(self) -> None:
+        if self._rx_thread is not None and self._rx_thread.is_alive():
             return
-        mac = getattr(self.conn, "mac", "") or ""
-        if not mac:
-            return
-        self._avrcp_stop.clear()
-        self._avrcp = AvrcpWatcher(mac, self.push_button_event, self._avrcp_stop)
-        self._avrcp.start()
+        self._rx_stop.clear()
+        parser = RfcommButtonParser()
+
+        def _rx_loop() -> None:
+            while not self._rx_stop.is_set():
+                if self._rx_pause.is_set() or not self.conn.connected:
+                    self._rx_stop.wait(0.1)
+                    continue
+                try:
+                    chunk = self.conn.recv_chunk(1024)
+                except OSError:
+                    self._rx_stop.wait(0.3)
+                    continue
+                if not chunk:
+                    continue
+                has_avrcp = bool(self._avrcp and self._avrcp.has_avrcp)
+                for ev, _val in parser.feed(chunk, has_avrcp=has_avrcp):
+                    if ev == "sun":
+                        self.push_button_event(ev)
+                        # Firmware briefly switches to clock on ☼ Sun; immediately re-push live frame
+                        # when streaming /fire or /bruce (override_active) to suppress the watch flicker.
+                        if self.override_active and self.live_pixels:
+                            px = [(p[0], p[1], p[2]) for p in self.live_pixels]
+                            self.conn.send_frame(px)
+                            def _repunch(frame=px) -> None:
+                                time.sleep(0.055)
+                                if self.override_active and self.conn.connected:
+                                    self.conn.send_frame(frame)
+                            threading.Thread(target=_repunch, daemon=True).start()
+                    elif ev in ("lever", "vol_up", "vol_down") and not has_avrcp:
+                        self.push_button_event(ev)
+
+        self._rx_thread = threading.Thread(target=_rx_loop, daemon=True)
+        self._rx_thread.start()
 
     def _ensure_stream_thread(self) -> None:
         if self._stream_thread is not None and self._stream_thread.is_alive():
@@ -209,19 +249,24 @@ class DitooHub:
 
     def query_alarms(self, timeout_s: float = 1.2) -> list:
         """Query all 10 hardware alarm slots (0x42) from Ditoo."""
-        self.send_hw_packet(cmd_get_alarms())
-        deadline = time.monotonic() + timeout_s
-        raw = bytearray()
-        while time.monotonic() < deadline:
-            chunk = self.conn.recv_chunk(1024)
-            if chunk:
-                raw.extend(chunk)
-                alarms = parse_alarms_response(bytes(raw))
-                if alarms:
-                    return alarms
-            else:
-                time.sleep(0.05)
-        return parse_alarms_response(bytes(raw))
+        self._rx_pause.set()
+        try:
+            time.sleep(0.16)
+            self.send_hw_packet(cmd_get_alarms())
+            deadline = time.monotonic() + timeout_s
+            raw = bytearray()
+            while time.monotonic() < deadline:
+                chunk = self.conn.recv_chunk(1024)
+                if chunk:
+                    raw.extend(chunk)
+                    alarms = parse_alarms_response(bytes(raw))
+                    if alarms:
+                        return alarms
+                else:
+                    time.sleep(0.05)
+            return parse_alarms_response(bytes(raw))
+        finally:
+            self._rx_pause.clear()
 
     def update_live_frame(self, pixels, state: str = "IDLE", label: str = "") -> None:
         if pixels is not None and len(pixels) == 256:
@@ -305,6 +350,9 @@ class DitooHub:
                     return
                 if path.startswith("/audio/album/"):
                     self._send_file(ALBUM_DIR, path[len("/audio/album/"):], "audio/mpeg")
+                    return
+                if path.startswith("/audio/"):
+                    self._send_file(AUDIO_DIR, path[len("/audio/"):], "audio/wav")
                     return
                 if path.startswith("/sprites/"):
                     self._send_file(SPRITES_DIR, path[len("/sprites/"):], "image/gif")
@@ -542,6 +590,7 @@ class DitooHub:
     def stop(self) -> None:
         self._stream_stop.set()
         self._avrcp_stop.set()
+        self._rx_stop.set()
         if self.httpd is not None:
             try:
                 self.httpd.shutdown()

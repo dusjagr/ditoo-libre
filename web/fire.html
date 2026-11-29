@@ -227,6 +227,8 @@ function setPalette(name) {
   blowBoost = 0.0;
   sparks = [];
   smoke = [];
+  pazzoOoooArmed = true;
+  pazzoSchafArmed = true;
   for (const k of PAL_KEYS) {
     document.getElementById('pal_' + k)?.classList.toggle('active', k === name);
   }
@@ -288,7 +290,13 @@ function stokeFire() {
   }
   const stage = woodFuel >= 3.0 ? '🔥🔥🔥 RAGING INFERNO!' : (woodFuel >= 1.6 ? '🔥🔥 Big Bonfire!' : '🪵 Tossed a fresh log!');
   document.getElementById('statusEl').textContent = `${stage} (Fuel: ${woodFuel.toFixed(1)} / 4.0)`;
-  if (soundOn) playLogThudAndCrackle();
+  if (soundOn) {
+    playLogThudAndCrackle();
+    if (activePal === 'campfire' && woodFuel >= 3.95 && (performance.now() - pazzoLastSchaf) > 1600) {
+      pazzoLastSchaf = performance.now();
+      setTimeout(() => playPazzoVoice('schafseckel', 1.25), 140);
+    }
+  }
 }
 
 function stepFire() {
@@ -405,6 +413,7 @@ function stepFire() {
   }
 
   updateFireAudio(Math.min(1.8, intensity), Math.abs(wind) + craziness * 0.45);
+  checkPazzoVoices();
 }
 
 function renderFirePixels() {
@@ -1034,8 +1043,55 @@ function updateFireAudio(intensity, windAbs) {
   hissLfoFilter.frequency.setTargetAtTime(Math.max(0.5, lapRate * 0.72), now, 0.2);
 }
 
+// --- PAZZO FÜÜR VOICE SAMPLES (assets/audio/pazzo_oooo.wav & pazzo_schafseckel.wav) ---
+const pazzoBufs = { oooo: null, schafseckel: null };
+let pazzoLoaded = false;
+let pazzoOoooArmed = true;
+let pazzoSchafArmed = true;
+let pazzoLastOooo = 0;
+let pazzoLastSchaf = 0;
+
+function loadPazzoSamples() {
+  if (pazzoLoaded || !actx) return;
+  pazzoLoaded = true;
+  const base = IS_STATIC ? './audio/' : '/audio/';
+  const files = { oooo: 'pazzo_oooo.wav', schafseckel: 'pazzo_schafseckel.wav' };
+  for (const [key, fname] of Object.entries(files)) {
+    fetch(base + fname)
+      .then(r => r.ok ? r.arrayBuffer() : null)
+      .then(ab => ab ? actx.decodeAudioData(ab) : null)
+      .then(buf => { if (buf) pazzoBufs[key] = buf; })
+      .catch(() => {});
+  }
+}
+
+function playPazzoVoice(key, vol = 1.2) {
+  if (!actx || !soundOn || !pazzoBufs[key]) return;
+  const src = actx.createBufferSource();
+  src.buffer = pazzoBufs[key];
+  const g = actx.createGain();
+  g.gain.value = vol;
+  src.connect(g).connect(masterGain);
+  src.start();
+}
+
+function checkPazzoVoices() {
+  if (activePal !== 'campfire' || !soundOn || !actx) return;
+  const now = performance.now();
+  const energy = woodFuel + blowBoost * 0.7;
+
+  if (energy < 1.2) pazzoOoooArmed = true;
+
+  if (energy >= 2.5 && pazzoOoooArmed && (now - pazzoLastOooo) > 9000) {
+    pazzoOoooArmed = false;
+    pazzoLastOooo = now;
+    playPazzoVoice('oooo', 1.15);
+  }
+}
+
 function toggleFireSound() {
   initFireAudio();
+  loadPazzoSamples();
   soundOn = !soundOn;
   const btn = document.getElementById('soundBtn');
   if (soundOn) {
@@ -1075,7 +1131,7 @@ if (!IS_STATIC) setInterval(() => {
       if (j && Array.isArray(j.events)) {
         for (const ev of j.events) {
           if (ev === 'sun') {
-            setTimeout(() => blowFire(), 90);
+            blowFire();
           } else if (ev === 'next') {
             const idx = (PAL_KEYS.indexOf(activePal) + 1) % PAL_KEYS.length;
             setPalette(PAL_KEYS[idx]);

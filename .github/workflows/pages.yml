@@ -8,7 +8,7 @@ on:
       - "web/demo.html"
       - "web/fire.html"
       - "web/bruce.html"
-      - "assets/audio/c64_bruce_lee_sid.wav"
+      - "assets/audio/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p site/audio
           cp web/demo.html site/index.html
-          cp assets/audio/c64_bruce_lee_sid.wav site/audio/c64_bruce_lee_sid.wav
+          cp assets/audio/* site/audio/
           python3 - <<'PY'
           from pathlib import Path
           import re
