@@ -1,0 +1,61 @@
+name: Deploy GitHub Pages Demo
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "web/demo.html"
+      - "web/fire.html"
+      - "web/bruce.html"
+      - "assets/audio/c64_bruce_lee_sid.wav"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Assemble static demo site
+        run: |
+          mkdir -p site/audio
+          cp web/demo.html site/index.html
+          cp assets/audio/c64_bruce_lee_sid.wav site/audio/c64_bruce_lee_sid.wav
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for name in ("fire.html", "bruce.html"):
+              html = Path("web", name).read_text(encoding="utf-8")
+              html = html.replace('href="/"', 'href="./"')
+              html = html.replace('href="/fire"', 'href="./fire.html"')
+              html = html.replace('href="/bruce"', 'href="./bruce.html"')
+              html = re.sub(r'<a[^>]*href="/controls"[^>]*>.*?</a>\s*', '', html)
+              Path("site", name).write_text(html, encoding="utf-8")
+          PY
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

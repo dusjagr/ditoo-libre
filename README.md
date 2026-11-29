@@ -1,7 +1,9 @@
 # ditoo-libre
 
 **Free your Divoom Ditoo from the proprietary phone app.**  
-Control your Ditoo's 16×16 LED matrix, original audio-reactive music visualizers, streamed animations, clock, alarms, mood lamp, and a playable 1984 C64 Bruce Lee game — **100% locally over Bluetooth on Android or Linux**, with no account and no cloud.
+Control your Ditoo's 16×16 LED matrix, original audio-reactive music visualizers, streamed animations, clock, alarms, mood lamp, an interactive 16×16 Fireplace + procedural fire synth, and a playable 1984 C64 Bruce Lee game — **100% locally over Bluetooth on Android or Linux**, with no account and no cloud.
+
+> 🎮 **Try it right now in your browser (no Ditoo needed):** **[dusjagr.github.io/ditoo-libre](https://dusjagr.github.io/ditoo-libre/)** *(play the 16×16 Fireplace & Farnell Fire Synth + C64 Bruce Lee online; Bluetooth streaming requires the Android APK or Linux app below).*
 
 <p align="center">
   <img src="docs/images/web_hub_viz.png" alt="ditoo-libre Live Hub with Original Audio-Reactive Visuals" width="780">
@@ -22,6 +24,7 @@ Control your Ditoo's 16×16 LED matrix, original audio-reactive music visualizer
 - **📡 Streamed Visuals (12) & Standalone Loops:** Stream our own 12 procedural 16×16 animations (`Dingir`, `Storm Dingir`, `Petri Life`, `Fire Pit`, `Plankton`, `Enki Tablet`, `Inanna Star`, `Cosmic Plasma`, `Copper Plasma`, `HAL 9000`, `Bruce Lee C64`, `C64 Starfield`) live over Bluetooth — or upload them onto the Ditoo so they keep looping even after Bluetooth disconnects.
 - **🕹️ Physical Ditoo Button Control:** Use your Ditoo's **`◀` / `▶`** buttons (or keyboard arrows) to cycle visuals, and pull the **`Lever`** to flip between **Streamed Visuals** and **Original Audio-Reactive Visuals**.
 - **🎛️ Clock, Mood Lamp, Scoreboard & 10-Slot Alarms:** Sync the Ditoo's hardware clock, pick clock styles & colors, control the RGB mood lamp, play all 15 built-in ambient ROM sounds, and read/edit all 10 hardware alarms.
+- **🔥 Interactive 16×16 Fireplace & Fire Synth:** 2D convection pixel fire with stackable wood fuel, oxygen blow gusts (`☼` Sun button), 4 flame palettes, and an 8-parameter Andy Farnell procedural noise & filter fireplace synthesizer.
 - **🥋 Playable 1984 C64 Bruce Lee Game:** Fight Black Ninja & Green Yamo on the 16×16 LED matrix using your **Ditoo's physical buttons** (`◀`/`▶`, `+`/`−`, `Lever`, `☼`) or phone touchscreen, complete with 1984 C64 SID music & SFX.
 
 ---

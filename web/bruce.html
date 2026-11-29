@@ -140,6 +140,12 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const sidAudio = document.getElementById('sidAudio');
+const IS_STATIC = location.hostname.endsWith('github.io') || location.protocol === 'file:';
+if (IS_STATIC) {
+  sidAudio.src = './audio/c64_bruce_lee_sid.wav';
+  const chk = document.getElementById('streamToggle');
+  if (chk) { chk.checked = false; chk.closest('label').style.display = 'none'; }
+}
 
 // Web Audio SID SFX synthesizer
 let actx = null;
@@ -533,7 +539,7 @@ function drawCanvas(pixels) {
 
 let sending = false;
 function pushToDitoo(pixels) {
-  if (!document.getElementById('streamToggle').checked || sending) return;
+  if (IS_STATIC || !document.getElementById('streamToggle').checked || sending) return;
   sending = true;
   fetch('/api/frame', {
     method: 'POST',
@@ -543,7 +549,7 @@ function pushToDitoo(pixels) {
 }
 
 let pollingEvents = false;
-setInterval(() => {
+if (!IS_STATIC) setInterval(() => {
   if (pollingEvents) return;
   pollingEvents = true;
   fetch('/api/events')

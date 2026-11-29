@@ -117,18 +117,62 @@
       </div>
     </div>
 
+    <div style="font-size:0.8rem; color:var(--gold); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:8px; font-weight:700;">
+      🎛️ Farnell Procedural Fire Synth (Noise + Filters + Stochastic Envelopes)
+    </div>
+    <div class="sliders" style="max-width:740px; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));">
+      <div class="slider-box">
+        <label><span>🌋 Roar Level</span><span id="roarVal">75%</span></label>
+        <input type="range" id="roarSlider" min="0" max="100" value="75" oninput="roarVal.textContent=this.value+'%'">
+      </div>
+      <div class="slider-box">
+        <label><span>🎛️ Roar Cutoff</span><span id="roarFreqVal">115 Hz</span></label>
+        <input type="range" id="roarFreqSlider" min="40" max="260" value="115" oninput="roarFreqVal.textContent=this.value+' Hz'">
+      </div>
+      <div class="slider-box">
+        <label><span>🌊 Lapping Speed</span><span id="lapRateVal">2.2 Hz</span></label>
+        <input type="range" id="lapRateSlider" min="4" max="60" value="22" oninput="lapRateVal.textContent=(this.value/10).toFixed(1)+' Hz'">
+      </div>
+      <div class="slider-box">
+        <label><span>🐍 Hiss / Sizzle</span><span id="sizzleVal">65%</span></label>
+        <input type="range" id="sizzleSlider" min="0" max="100" value="65" oninput="sizzleVal.textContent=this.value+'%'">
+      </div>
+      <div class="slider-box">
+        <label><span>〰️ Hiss Freq</span><span id="hissFreqVal">3400 Hz</span></label>
+        <input type="range" id="hissFreqSlider" min="1200" max="7000" step="100" value="3400" oninput="hissFreqVal.textContent=this.value+' Hz'">
+      </div>
+      <div class="slider-box">
+        <label><span>⚡ Crackle Density</span><span id="crackleVal">70%</span></label>
+        <input type="range" id="crackleSlider" min="0" max="100" value="70" oninput="crackleVal.textContent=this.value+'%'">
+      </div>
+      <div class="slider-box">
+        <label><span>🔔 Crackle Pitch</span><span id="crackleFreqVal">3200 Hz</span></label>
+        <input type="range" id="crackleFreqSlider" min="1200" max="6500" step="100" value="3200" oninput="crackleFreqVal.textContent=this.value+' Hz'">
+      </div>
+      <div class="slider-box">
+        <label><span>🎚️ Crackle Q</span><span id="crackleQVal">5.5</span></label>
+        <input type="range" id="crackleQSlider" min="10" max="140" value="55" oninput="crackleQVal.textContent=(this.value/10).toFixed(1)">
+      </div>
+    </div>
+
     <div class="toolbar">
-      <button class="btn fire-btn" onclick="stokeFire()">🪵 Toss a Log (Stoke)</button>
+      <button class="btn fire-btn" onclick="stokeFire()">🪵 Toss a Log</button>
+      <button class="btn" onclick="blowFire()">💨 Blow (☼ Sun)</button>
       <button class="btn" id="soundBtn" onclick="toggleFireSound()">🔇 Fire Sound: OFF</button>
       <label class="chk"><input type="checkbox" id="streamToggle" checked> 📡 Stream to Ditoo</label>
     </div>
-    <div id="statusEl" class="status">Tap "Fire Sound" for synthesized crackling hearth · ☼ Sun cycles fire styles</div>
+    <div id="statusEl" class="status">Tap "Fire Sound" for Farnell fire synth · Press ☼ Sun on Ditoo to blow into the fire!</div>
   </div>
 </div>
 
 <script>
 const canvas = document.getElementById('fireCanvas');
 const ctx = canvas.getContext('2d');
+const IS_STATIC = location.hostname.endsWith('github.io') || location.protocol === 'file:';
+if (IS_STATIC) {
+  const chk = document.getElementById('streamToggle');
+  if (chk) { chk.checked = false; chk.closest('label').style.display = 'none'; }
+}
 
 // 4 Color Palettes (12 steps from cold charcoal to white-hot core)
 const PALETTES = {
@@ -170,81 +214,135 @@ function setPalette(name) {
   }
 }
 
-// 2D Cellular Fire Physics State + Flying Sparks
+// 2D Cellular Fire Physics State + Flying Sparks + Stackable Wood Fuel + Oxygen Blow
 const heat = new Float32Array(256);
 let sparks = [];
-let stokeBoost = 0;
+let woodFuel = 0.0; // stacks up to 4.0 as you toss more logs, decays slowly over ~30-90s
+let blowBoost = 0.0; // temporary oxygen flare + wind gust from blowing / pressing ☼ Sun
+let blowDir = 1;
 let tick = 0;
 
-function stokeFire() {
-  stokeBoost = 1.0;
-  for (let i = 0; i < 9; i++) {
+function blowFire() {
+  blowBoost = Math.min(1.8, blowBoost + 1.1);
+  blowDir = Math.random() < 0.5 ? 1 : -1;
+  for (let i = 0; i < 12; i++) {
     sparks.push({
-      x: 3 + Math.random() * 10,
-      y: 12 + Math.random() * 2,
-      vx: (Math.random() - 0.5) * 0.7,
-      vy: -(0.6 + Math.random() * 0.75),
-      life: 1.0
+      x: 4 + Math.random() * 8,
+      y: 11 + Math.random() * 3,
+      vx: blowDir * (0.45 + Math.random() * 0.55),
+      vy: -(0.55 + Math.random() * 0.7),
+      life: 0.9 + Math.random() * 0.25
     });
   }
-  document.getElementById('statusEl').textContent = '🪵 Tossed a fresh log onto the fire!';
+  document.getElementById('statusEl').textContent = '💨 Blowing oxygen — flames flare & burn fuel faster!';
+  if (soundOn) playBlowWhoosh();
+}
+
+function stokeFire() {
+  woodFuel = Math.min(4.0, woodFuel + 0.65);
+  const sparkCount = Math.min(22, 6 + Math.floor(woodFuel * 4));
+  for (let i = 0; i < sparkCount; i++) {
+    sparks.push({
+      x: 2 + Math.random() * 12,
+      y: 11 + Math.random() * 3,
+      vx: (Math.random() - 0.5) * (0.6 + woodFuel * 0.25),
+      vy: -(0.55 + Math.random() * (0.6 + woodFuel * 0.25)),
+      life: 0.85 + Math.random() * 0.3
+    });
+  }
+  const stage = woodFuel >= 3.0 ? '🔥🔥🔥 RAGING INFERNO!' : (woodFuel >= 1.6 ? '🔥🔥 Big Bonfire!' : '🪵 Tossed a fresh log!');
+  document.getElementById('statusEl').textContent = `${stage} (Fuel: ${woodFuel.toFixed(1)} / 4.0)`;
   if (soundOn) playLogThudAndCrackle();
 }
 
 function stepFire() {
   tick++;
-  stokeBoost = Math.max(0, stokeBoost - 0.035);
-  const intensity = Math.min(1.15, (Number(document.getElementById('intSlider').value) / 100) + stokeBoost * 0.35);
-  const rawWind = Number(document.getElementById('windSlider').value);
-  const wind = rawWind === 0
-    ? Math.sin(tick * 0.09) * 0.32 + Math.sin(tick * 0.23) * 0.14
-    : (rawWind / 100) * 0.85;
+  // Slow realistic burn-down; blowing oxygen burns woodFuel much faster!
+  if (woodFuel > 0) {
+    woodFuel = Math.max(0, woodFuel - (0.0020 + woodFuel * 0.0007 + blowBoost * 0.018));
+  }
+  if (blowBoost > 0) {
+    blowBoost = Math.max(0, blowBoost - 0.032);
+  }
+  const baseInt = Number(document.getElementById('intSlider').value) / 100;
+  const fuelBoost = woodFuel * 0.28 + blowBoost * 0.45;
+  const intensity = Math.min(2.2, baseInt + fuelBoost);
+  const craziness = Math.min(1.0, (woodFuel + blowBoost * 1.1) / 3.2);
 
-  // 1. Seed glowing coal bed at bottom row (y = 15) with organic hot spots
+  const rawWind = Number(document.getElementById('windSlider').value);
+  const turb = 1.0 + craziness * 1.4;
+  const baseWind = rawWind === 0
+    ? (Math.sin(tick * 0.11 * turb) * 0.22 + Math.cos(tick * 0.27 * turb) * 0.10) * (1 + craziness * 1.1)
+    : (rawWind / 100) * 0.75;
+  const wind = baseWind + blowDir * blowBoost * 0.65;
+
+  // 1. Seed centered hearth core (widens & goes white-hot as you stack more wood!)
+  const spread = 4.2 + craziness * 2.6;
   for (let x = 0; x < 16; x++) {
-    const edgeFade = 1.0 - Math.pow((x - 7.5) / 8.8, 2) * 0.55;
-    const pulse = 0.62 + 0.38 * Math.sin(tick * 0.22 + x * 0.85);
-    const jitter = 0.72 + Math.random() * 0.45;
-    heat[15 * 16 + x] = Math.min(1.0, intensity * edgeFade * pulse * jitter);
+    const dx = (x - 7.5) / spread;
+    const bell = Math.exp(-dx * dx);
+    const flicker = 0.72 + Math.random() * (0.42 + craziness * 0.35);
+    const base = Math.min(1.0, intensity * bell * flicker * 1.18);
+    heat[15 * 16 + x] = base;
+    if (x >= Math.round(4 - craziness * 2) && x <= Math.round(11 + craziness * 2)) {
+      heat[14 * 16 + x] = Math.max(heat[14 * 16 + x], Math.min(1.0, base * (0.88 + Math.random() * 0.25)));
+    }
+    if (craziness > 0.45 && x >= 4 && x <= 11) {
+      heat[13 * 16 + x] = Math.max(heat[13 * 16 + x], Math.min(1.0, base * 0.92));
+    }
   }
 
-  // 2. Upward convection + lateral wind drift + stochastic cooling
+  // 2. Upward convection + wilder flame-tip sway as fuel climbs
   for (let y = 0; y < 15; y++) {
+    const heightFrac = (15 - y) / 15;
     for (let x = 0; x < 16; x++) {
-      const srcX = Math.max(0, Math.min(15, Math.round(x - wind + (Math.random() - 0.5) * 0.9)));
+      const pullCenter = (x - 7.5) * (0.075 - craziness * 0.04) * heightFrac;
+      const sway = wind * heightFrac * (1.35 + craziness * 0.7) + (Math.random() - 0.5) * (0.75 + craziness * 0.85);
+      const srcX = Math.max(0, Math.min(15, Math.round(x - sway + pullCenter)));
+
       const below = heat[(y + 1) * 16 + srcX];
       const bl = heat[(y + 1) * 16 + Math.max(0, srcX - 1)];
       const br = heat[(y + 1) * 16 + Math.min(15, srcX + 1)];
-      const below2 = y < 14 ? heat[(y + 2) * 16 + x] : below;
-      const avg = below * 0.48 + bl * 0.18 + br * 0.18 + below2 * 0.16;
-      const cool = (0.045 + Math.random() * 0.095) / Math.max(0.45, intensity);
+      const below2 = y < 14 ? heat[(y + 2) * 16 + srcX] : below;
+      const avg = below * 0.50 + bl * 0.16 + br * 0.16 + below2 * 0.18;
+
+      const edgeCool = Math.pow(Math.abs(x - 7.5) / 8.0, 2) * (0.11 - craziness * 0.055);
+      const cool = (0.030 + Math.max(0, edgeCool) + Math.random() * 0.072) / Math.max(0.45, intensity);
       heat[y * 16 + x] = Math.max(0, Math.min(1.0, avg - cool));
     }
   }
 
-  // 3. Spawn & step rising ember sparks
-  if (Math.random() < 0.28 * intensity) {
-    sparks.push({
-      x: 3 + Math.random() * 10,
-      y: 12 + Math.random() * 2,
-      vx: wind * 0.35 + (Math.random() - 0.5) * 0.35,
-      vy: -(0.35 + Math.random() * 0.5),
-      life: 0.75 + Math.random() * 0.25
-    });
+  // 3. Spawn & step rising ember sparks (scales dramatically with stacked wood!)
+  const sparkProb = Math.min(0.95, 0.24 * baseInt + craziness * 0.75);
+  if (Math.random() < sparkProb) {
+    const burst = craziness > 0.65 && Math.random() < 0.45 ? 2 : 1;
+    for (let k = 0; k < burst; k++) {
+      sparks.push({
+        x: (5 - craziness * 2.5) + Math.random() * (6 + craziness * 5),
+        y: 11 + Math.random() * 2,
+        vx: wind * 0.35 + (Math.random() - 0.5) * (0.35 + craziness * 0.5),
+        vy: -(0.38 + Math.random() * (0.52 + craziness * 0.45)),
+        life: 0.78 + Math.random() * 0.25
+      });
+    }
   }
   const nextSparks = [];
   for (const sp of sparks) {
     sp.x += sp.vx + wind * 0.18;
     sp.y += sp.vy;
-    sp.life -= 0.075;
+    sp.life -= 0.072;
     if (sp.life > 0.05 && sp.y >= 0 && sp.x >= 0 && sp.x < 16) {
       nextSparks.push(sp);
     }
   }
   sparks = nextSparks;
 
-  // Update audio intensity smoothly
-  updateFireAudio(intensity, Math.abs(wind));
+  if (woodFuel > 0.05 && tick % 12 === 0) {
+    const stage = woodFuel >= 3.0 ? '🔥🔥🔥 RAGING INFERNO!' : (woodFuel >= 1.6 ? '🔥🔥 Big Bonfire!' : '🪵 Burning logs');
+    document.getElementById('statusEl').textContent = `${stage} (Fuel: ${woodFuel.toFixed(1)} / 4.0)`;
+  }
+
+  updateFireAudio(Math.min(1.8, intensity), Math.abs(wind) + craziness * 0.45);
 }
 
 function renderFirePixels() {
@@ -257,11 +355,30 @@ function renderFirePixels() {
     px[i] = pal[idx].slice();
   }
 
+  // Draw cozy fireplace hearth stones on bottom corners + crossed wooden logs at bottom
+  const stone = [32, 24, 28];
+  const logDark = [58, 28, 12];
+  const logMid = [84, 40, 16];
+  for (let y = 13; y <= 15; y++) {
+    px[y * 16 + 0] = stone;
+    px[y * 16 + 15] = stone;
+  }
+  px[15 * 16 + 1] = stone;
+  px[15 * 16 + 14] = stone;
+  // Crossed wood logs with glowing embers peeking through
+  for (const [x, y, c] of [
+    [2,15,logDark],[3,15,logMid],[4,15,logDark],[5,15,logMid],
+    [10,15,logMid],[11,15,logDark],[12,15,logMid],[13,15,logDark],
+    [3,14,logDark],[4,14,logMid],[11,14,logMid],[12,14,logDark],
+  ]) {
+    px[y * 16 + x] = c;
+  }
+
   // Overlay glowing sparks
   for (const sp of sparks) {
     const ix = Math.round(sp.x), iy = Math.round(sp.y);
     if (ix >= 0 && ix < 16 && iy >= 0 && iy < 16) {
-      const sIdx = Math.min(maxIdx, Math.max(4, Math.floor(sp.life * maxIdx)));
+      const sIdx = Math.min(maxIdx, Math.max(5, Math.floor(sp.life * maxIdx)));
       px[iy * 16 + ix] = pal[sIdx].slice();
     }
   }
@@ -279,13 +396,42 @@ function drawCanvas(pixels) {
   ctx.putImageData(img, 0, 0);
 }
 
-// === Procedural Web Audio Fireplace Synthesizer ===
+// === Andy Farnell ("Designing Sound" Ch.34) Continuous Noise + Filter Fire Synth ===
 let actx = null;
 let soundOn = false;
+let whiteBuf = null;
+let brownBuf = null;
 let masterGain = null;
-let rumbleGain = null;
-let hissGain = null;
+let roarGain = null;
+let roarFilter = null;
+let lapLfoFilter = null;
+let hissBaseGain = null;
+let hissBandFilter = null;
+let hissHpFilter = null;
+let hissLfoFilter = null;
 let crackleTimer = null;
+
+function makePowerCurve(exp, gainMul = 1.0) {
+  // Maps [-1..1] noise LFO smoothly into [0..gainMul] using x^exp (zero clicks, organic swells!)
+  const n = 2048;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1; // -1..1
+    const pos = Math.max(0, (x + 0.15) / 1.15); // smooth threshold
+    curve[i] = Math.pow(pos, exp) * gainMul;
+  }
+  return curve;
+}
+
+function makeSoftClipCurve() {
+  const n = 1024;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    curve[i] = Math.tanh(x * 2.1);
+  }
+  return curve;
+}
 
 function initFireAudio() {
   if (actx) return;
@@ -294,64 +440,168 @@ function initFireAudio() {
   masterGain.gain.value = 0.0;
   masterGain.connect(actx.destination);
 
-  // Create 3-second looping brown-ish noise buffer
-  const len = actx.sampleRate * 3;
-  const buf = actx.createBuffer(1, len, actx.sampleRate);
-  const data = buf.getChannelData(0);
+  const sr = actx.sampleRate;
+  const len = sr * 5;
+  whiteBuf = actx.createBuffer(1, len, sr);
+  brownBuf = actx.createBuffer(1, len, sr);
+  const wd = whiteBuf.getChannelData(0);
+  const bd = brownBuf.getChannelData(0);
   let last = 0;
   for (let i = 0; i < len; i++) {
-    const white = Math.random() * 2 - 1;
-    last = (last + 0.04 * white) / 1.04;
-    data[i] = last * 3.2;
+    const w = Math.random() * 2 - 1;
+    wd[i] = w;
+    last = (last + 0.032 * w) / 1.032;
+    bd[i] = Math.max(-1, Math.min(1, last * 3.8));
   }
 
-  // Layer 1: Deep hearth rumble (LPF ~135 Hz)
-  const rumbleSrc = actx.createBufferSource();
-  rumbleSrc.buffer = buf;
-  rumbleSrc.loop = true;
-  const rumbleFilter = actx.createBiquadFilter();
-  rumbleFilter.type = 'lowpass';
-  rumbleFilter.frequency.value = 135;
-  rumbleGain = actx.createGain();
-  rumbleGain.gain.value = 0.55;
-  rumbleSrc.connect(rumbleFilter).connect(rumbleGain).connect(masterGain);
-  rumbleSrc.start();
+  // --- LAYER 1: LAPPING FLAME BODY (continuous brown noise -> resonant LPF -> soft clip, modulated by slow filtered noise) ---
+  const roarSrc = actx.createBufferSource();
+  roarSrc.buffer = brownBuf;
+  roarSrc.loop = true;
 
-  // Layer 2: Warm flame breath / whoosh (BPF ~580 Hz)
+  roarFilter = actx.createBiquadFilter();
+  roarFilter.type = 'lowpass';
+  roarFilter.frequency.value = 115;
+  roarFilter.Q.value = 2.4;
+
+  const roarClip = actx.createWaveShaper();
+  roarClip.curve = makeSoftClipCurve();
+
+  const roarModVca = actx.createGain();
+  roarModVca.gain.value = 0.25; // base floor
+
+  roarGain = actx.createGain();
+  roarGain.gain.value = 0.7;
+
+  // Slow irregular noise-LFO for lapping
+  const lapLfoSrc = actx.createBufferSource();
+  lapLfoSrc.buffer = whiteBuf;
+  lapLfoSrc.loop = true;
+  lapLfoFilter = actx.createBiquadFilter();
+  lapLfoFilter.type = 'lowpass';
+  lapLfoFilter.frequency.value = 2.2;
+  const lapShape = actx.createWaveShaper();
+  lapShape.curve = makePowerCurve(1.8, 1.0);
+  const lapToAmp = actx.createGain();
+  lapToAmp.gain.value = 0.85;
+  const lapToFreq = actx.createGain();
+  lapToFreq.gain.value = 90;
+
+  lapLfoSrc.connect(lapLfoFilter).connect(lapShape);
+  lapShape.connect(lapToAmp).connect(roarModVca.gain);
+  lapShape.connect(lapToFreq).connect(roarFilter.frequency);
+
+  roarSrc.connect(roarFilter).connect(roarClip).connect(roarModVca).connect(roarGain).connect(masterGain);
+  roarSrc.start();
+  lapLfoSrc.start(0, 0.7);
+
+  // --- LAYER 2: CONTINUOUS ORGANIC HISSING / SIZZLING ("tssssshhhh" — Farnell squared-noise envelope, ZERO abrupt cuts!) ---
   const hissSrc = actx.createBufferSource();
-  hissSrc.buffer = buf;
+  hissSrc.buffer = whiteBuf;
   hissSrc.loop = true;
-  const hissFilter = actx.createBiquadFilter();
-  hissFilter.type = 'bandpass';
-  hissFilter.frequency.value = 580;
-  hissFilter.Q.value = 0.9;
-  hissGain = actx.createGain();
-  hissGain.gain.value = 0.16;
-  hissSrc.connect(hissFilter).connect(hissGain).connect(masterGain);
-  hissSrc.start();
+
+  hissHpFilter = actx.createBiquadFilter();
+  hissHpFilter.type = 'highpass';
+  hissHpFilter.frequency.value = 1800;
+
+  hissBandFilter = actx.createBiquadFilter();
+  hissBandFilter.type = 'bandpass';
+  hissBandFilter.frequency.value = 3400;
+  hissBandFilter.Q.value = 0.85;
+
+  const hissModVca = actx.createGain();
+  hissModVca.gain.value = 0.04; // subtle continuous ember air
+
+  hissBaseGain = actx.createGain();
+  hissBaseGain.gain.value = 0.35;
+
+  // Independent slow noise-LFO -> steep x^3.2 waveshaper so hiss swells smoothly into organic "tssssshhhh" waves
+  const hissLfoSrc = actx.createBufferSource();
+  hissLfoSrc.buffer = whiteBuf;
+  hissLfoSrc.loop = true;
+  hissLfoFilter = actx.createBiquadFilter();
+  hissLfoFilter.type = 'lowpass';
+  hissLfoFilter.frequency.value = 1.6;
+  const hissShape = actx.createWaveShaper();
+  hissShape.curve = makePowerCurve(3.2, 1.0);
+  const hissToAmp = actx.createGain();
+  hissToAmp.gain.value = 0.75;
+  const hissToFreq = actx.createGain();
+  hissToFreq.gain.value = 1600;
+
+  hissLfoSrc.connect(hissLfoFilter).connect(hissShape);
+  hissShape.connect(hissToAmp).connect(hissModVca.gain);
+  hissShape.connect(hissToFreq).connect(hissBandFilter.frequency);
+
+  hissSrc.connect(hissHpFilter).connect(hissBandFilter).connect(hissModVca).connect(hissBaseGain).connect(masterGain);
+  hissSrc.start(0, 1.3);
+  hissLfoSrc.start(0, 2.4);
 }
 
+// --- LAYER 3: STOCHASTIC WOOD CRACKLES & SNAPS (short high-Q resonant impulses) ---
 function triggerCrackle(loud = false) {
-  if (!actx || !soundOn) return;
+  if (!actx || !soundOn || !whiteBuf) return;
+  const density = Number(document.getElementById('crackleSlider').value) / 100;
+  if (density <= 0.01) return;
+  const basePitch = Number(document.getElementById('crackleFreqSlider').value);
+  const baseQ = Number(document.getElementById('crackleQSlider').value) / 10;
+
   const now = actx.currentTime;
-  const dur = loud ? 0.045 : (0.012 + Math.random() * 0.025);
-  const len = Math.max(64, Math.floor(actx.sampleRate * dur));
-  const b = actx.createBuffer(1, len, actx.sampleRate);
-  const d = b.getChannelData(0);
-  for (let i = 0; i < len; i++) {
-    const env = Math.pow(1 - i / len, 2.2);
-    d[i] = (Math.random() * 2 - 1) * env;
-  }
+  const dur = loud ? (0.014 + Math.random() * 0.020) : (0.003 + Math.random() * 0.010);
+
   const src = actx.createBufferSource();
-  src.buffer = b;
+  src.buffer = whiteBuf;
+  const startOff = Math.random() * Math.max(0.1, whiteBuf.duration - dur - 0.05);
+
   const bp = actx.createBiquadFilter();
   bp.type = 'bandpass';
-  bp.frequency.value = loud ? (1200 + Math.random() * 1400) : (2200 + Math.random() * 3400);
-  bp.Q.value = loud ? 1.5 : 3.0;
+  // Randomize pitch around user's Crackle Pitch slider
+  const jitter = 0.65 + Math.random() * 0.85;
+  bp.frequency.value = Math.max(600, Math.min(9000, basePitch * jitter));
+  bp.Q.value = Math.max(0.8, baseQ * (0.7 + Math.random() * 0.6));
+
+  const hp = actx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 800;
+
   const g = actx.createGain();
-  g.gain.value = loud ? 0.42 : (0.08 + Math.random() * 0.22);
+  const peak = (loud ? 0.65 : (0.14 + Math.random() * 0.34)) * Math.min(1.2, 0.4 + density * 0.8);
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), now + 0.0012);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+  src.connect(hp).connect(bp).connect(g).connect(masterGain);
+  src.start(now, startOff, dur + 0.01);
+}
+
+function playBlowWhoosh() {
+  if (!actx || !soundOn || !whiteBuf) return;
+  const now = actx.currentTime;
+  const dur = 2.2;
+  const src = actx.createBufferSource();
+  src.buffer = whiteBuf;
+  const startOff = Math.random() * Math.max(0.1, whiteBuf.duration - dur - 0.1);
+
+  const bp = actx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(210, now);
+  bp.frequency.exponentialRampToValueAtTime(640, now + 0.65);
+  bp.frequency.exponentialRampToValueAtTime(520, now + 1.35);
+  bp.frequency.exponentialRampToValueAtTime(240, now + dur);
+  bp.Q.value = 0.85;
+
+  const g = actx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(0.28, now + 0.55);
+  g.gain.linearRampToValueAtTime(0.24, now + 1.25);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
   src.connect(bp).connect(g).connect(masterGain);
-  src.start(now);
+  src.start(now, startOff, dur + 0.05);
+  // Coals flare up with soft crackles across the long breath
+  for (let i = 0; i < 5; i++) {
+    setTimeout(() => triggerCrackle(false), 300 + i * (180 + Math.random() * 140));
+  }
 }
 
 function playLogThudAndCrackle() {
@@ -360,31 +610,52 @@ function playLogThudAndCrackle() {
   const osc = actx.createOscillator();
   const g = actx.createGain();
   osc.type = 'triangle';
-  osc.frequency.setValueAtTime(115, now);
-  osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
-  g.gain.setValueAtTime(0.32, now);
-  g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+  osc.frequency.setValueAtTime(118, now);
+  osc.frequency.exponentialRampToValueAtTime(36, now + 0.15);
+  g.gain.setValueAtTime(0.35, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
   osc.connect(g).connect(masterGain);
   osc.start(now);
-  osc.stop(now + 0.17);
-  for (let i = 0; i < 4; i++) {
-    setTimeout(() => triggerCrackle(true), 40 + i * 65);
+  osc.stop(now + 0.18);
+  for (let i = 0; i < 6; i++) {
+    setTimeout(() => triggerCrackle(i % 2 === 0), 30 + i * (32 + Math.random() * 50));
   }
 }
 
 function scheduleNextCrackle() {
   if (!soundOn) return;
-  const intensity = Number(document.getElementById('intSlider').value) / 100;
-  triggerCrackle(Math.random() < 0.18);
-  const delay = (120 + Math.random() * 520) / Math.max(0.35, intensity);
+  const intensity = (Number(document.getElementById('intSlider').value) / 100) + woodFuel * 0.3;
+  const density = Number(document.getElementById('crackleSlider').value) / 100;
+  if (density > 0.01) {
+    triggerCrackle(Math.random() < (0.20 + woodFuel * 0.08));
+    if (Math.random() < (0.35 + woodFuel * 0.1)) {
+      setTimeout(() => triggerCrackle(false), 16 + Math.random() * 48);
+    }
+    if (Math.random() < (0.12 + woodFuel * 0.08)) {
+      setTimeout(() => triggerCrackle(true), 45 + Math.random() * 85);
+    }
+  }
+  const delay = (85 + Math.random() * 420) / Math.max(0.25, intensity * (0.35 + density * 1.15));
   crackleTimer = setTimeout(scheduleNextCrackle, delay);
 }
 
 function updateFireAudio(intensity, windAbs) {
-  if (!actx || !soundOn || !rumbleGain || !hissGain) return;
+  if (!actx || !soundOn || !roarGain || !hissBaseGain) return;
   const now = actx.currentTime;
-  rumbleGain.gain.setTargetAtTime(0.35 + intensity * 0.42, now, 0.15);
-  hissGain.gain.setTargetAtTime(0.08 + intensity * 0.18 + windAbs * 0.14, now, 0.15);
+  const roarLvl = Number(document.getElementById('roarSlider').value) / 100;
+  const roarFreq = Number(document.getElementById('roarFreqSlider').value);
+  const lapRate = Number(document.getElementById('lapRateSlider').value) / 10;
+  const sizzleLvl = Number(document.getElementById('sizzleSlider').value) / 100;
+  const hissFreq = Number(document.getElementById('hissFreqSlider').value);
+
+  roarGain.gain.setTargetAtTime((0.28 + intensity * 0.55) * roarLvl, now, 0.14);
+  roarFilter.frequency.setTargetAtTime(roarFreq * (0.75 + intensity * 0.35), now, 0.18);
+  lapLfoFilter.frequency.setTargetAtTime(lapRate * (0.85 + windAbs * 0.5), now, 0.2);
+
+  hissBaseGain.gain.setTargetAtTime((0.18 + intensity * 0.32 + windAbs * 0.22) * sizzleLvl, now, 0.16);
+  hissBandFilter.frequency.setTargetAtTime(hissFreq, now, 0.16);
+  hissHpFilter.frequency.setTargetAtTime(Math.max(800, hissFreq * 0.55), now, 0.16);
+  hissLfoFilter.frequency.setTargetAtTime(Math.max(0.5, lapRate * 0.72), now, 0.2);
 }
 
 function toggleFireSound() {
@@ -393,7 +664,7 @@ function toggleFireSound() {
   const btn = document.getElementById('soundBtn');
   if (soundOn) {
     if (actx.state === 'suspended') actx.resume();
-    masterGain.gain.setTargetAtTime(0.85, actx.currentTime, 0.15);
+    masterGain.gain.setTargetAtTime(0.9, actx.currentTime, 0.15);
     btn.textContent = '🔊 Fire Sound: ON';
     scheduleNextCrackle();
   } else {
@@ -403,9 +674,10 @@ function toggleFireSound() {
   }
 }
 
-// Keyboard + Ditoo physical buttons (☼ Sun / ◀ / ▶ cycle fire palettes, Lever stokes fire)
+// Keyboard + Ditoo physical buttons (☼ Sun blows into fire, ◀/▶ cycle fire palettes, Lever tosses a log)
 window.addEventListener('keydown', e => {
   if (e.key === ' ') { e.preventDefault(); stokeFire(); }
+  else if (e.key.toLowerCase() === 'b') { blowFire(); }
   else if (e.key === 'ArrowRight') {
     const idx = (PAL_KEYS.indexOf(activePal) + 1) % PAL_KEYS.length;
     setPalette(PAL_KEYS[idx]);
@@ -418,7 +690,7 @@ window.addEventListener('keydown', e => {
 });
 
 let pollingEv = false;
-setInterval(() => {
+if (!IS_STATIC) setInterval(() => {
   if (pollingEv) return;
   pollingEv = true;
   fetch('/api/events')
@@ -426,7 +698,9 @@ setInterval(() => {
     .then(j => {
       if (j && Array.isArray(j.events)) {
         for (const ev of j.events) {
-          if (ev === 'next' || ev === 'sun') {
+          if (ev === 'sun') {
+            setTimeout(() => blowFire(), 90);
+          } else if (ev === 'next') {
             const idx = (PAL_KEYS.indexOf(activePal) + 1) % PAL_KEYS.length;
             setPalette(PAL_KEYS[idx]);
           } else if (ev === 'prev') {
@@ -444,7 +718,7 @@ setInterval(() => {
 
 let sending = false;
 function pushToDitoo(pixels) {
-  if (!document.getElementById('streamToggle').checked || sending) return;
+  if (IS_STATIC || !document.getElementById('streamToggle').checked || sending) return;
   sending = true;
   fetch('/api/frame', {
     method: 'POST',

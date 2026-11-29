@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ditoo-libre — Browser Playground (16×16 Fire Synth &amp; C64 Bruce Lee)</title>
+<style>
+  :root {
+    --bg: #080710;
+    --panel: #131124;
+    --border: #2c2652;
+    --gold: #f5b82e;
+    --orange: #ff6b35;
+    --cyan: #00f0dc;
+    --text: #eae6f7;
+    --muted: #988fb8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 18px;
+    background: radial-gradient(circle at top, #1b1434 0%, var(--bg) 65%);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; text-align: center; }
+  h1 { margin: 0 0 8px 0; font-size: 2rem; color: var(--cyan); }
+  .sub { color: var(--muted); font-size: 1rem; margin: 0 auto 24px auto; max-width: 620px; line-height: 1.5; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; margin-bottom: 24px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 24px 20px; text-decoration: none; color: var(--text);
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    transition: transform .15s, border-color .15s;
+  }
+  .card:hover { transform: translateY(-3px); border-color: var(--cyan); }
+  .card.fire:hover { border-color: var(--orange); }
+  .icon { font-size: 2.8rem; }
+  .title { font-size: 1.25rem; font-weight: 800; color: var(--gold); }
+  .desc { font-size: 0.9rem; color: var(--muted); line-height: 1.45; }
+  .cta {
+    margin-top: 6px; padding: 9px 16px; border-radius: 9px; font-weight: 700; font-size: 0.9rem;
+    background: linear-gradient(135deg, #00c4b4, #008b8b); color: #051618;
+  }
+  .card.fire .cta { background: linear-gradient(135deg, #ff6b35, #f5b82e); color: #190b05; }
+  .note {
+    background: #120f24; border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 16px; font-size: 0.88rem; color: var(--muted); line-height: 1.5;
+  }
+  .note a { color: var(--cyan); text-decoration: none; font-weight: 600; }
+  .note a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ditoo-libre · Browser Playground</h1>
+  <p class="sub">
+    Play our 16×16 Divoom Ditoo experiments right in your browser — no hardware or install needed.
+  </p>
+
+  <div class="cards">
+    <a class="card fire" href="./fire.html">
+      <div class="icon">🔥</div>
+      <div class="title">16×16 Fireplace &amp; Fire Synth</div>
+      <div class="desc">
+        2D convection pixel fire with stackable wood fuel, oxygen blow gusts, 4 flame palettes, and an 8-parameter Andy Farnell procedural noise &amp; filter fireplace synthesizer.
+      </div>
+      <div class="cta">Open Fireplace →</div>
+    </a>
+
+    <a class="card" href="./bruce.html">
+      <div class="icon">🥋</div>
+      <div class="title">16×16 C64 Bruce Lee</div>
+      <div class="desc">
+        Authentic 1984 Commodore 64 sprites, knockback slide physics, Mystic Lanterns, touch arcade pad + keyboard controls, and 1984 C64 SID soundtrack &amp; SFX.
+      </div>
+      <div class="cta">Play Bruce Lee →</div>
+    </a>
+  </div>
+
+  <div class="note">
+    <strong>Want to stream live to a real Divoom Ditoo over Bluetooth?</strong><br>
+    Web browsers cannot open raw Classic Bluetooth RFCOMM sockets directly — grab the
+    <a href="https://github.com/dusjagr/ditoo-libre/releases/download/latest/ditoo-libre.apk">1-Tap Android APK</a>
+    or run the Linux app from
+    <a href="https://github.com/dusjagr/ditoo-libre">github.com/dusjagr/ditoo-libre</a>.
+  </div>
+</div>
+</body>
+</html>
