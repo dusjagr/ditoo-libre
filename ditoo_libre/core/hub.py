@@ -293,6 +293,9 @@ class DitooHub:
                 if path in ("/bruce", "/bruce.html"):
                     self._send_file(WEB_DIR, "bruce.html", "text/html; charset=utf-8")
                     return
+                if path in ("/fire", "/fire.html"):
+                    self._send_file(WEB_DIR, "fire.html", "text/html; charset=utf-8")
+                    return
                 if path == "/favicon.ico":
                     self.send_response(204)
                     self.end_headers()

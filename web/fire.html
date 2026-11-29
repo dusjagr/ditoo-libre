@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ditoo-libre — 16×16 Fireplace &amp; Crackle Synth</title>
+<style>
+  :root {
+    --bg: #080710;
+    --panel: #131124;
+    --border: #2c2652;
+    --gold: #f5b82e;
+    --orange: #ff6b35;
+    --cyan: #00f0dc;
+    --crimson: #ff2e55;
+    --green: #38ff7a;
+    --text: #eae6f7;
+    --muted: #988fb8;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body {
+    margin: 0; padding: 18px;
+    background: radial-gradient(circle at top, #251314 0%, var(--bg) 65%);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 1.35rem; color: var(--orange); }
+  .sub { color: var(--muted); font-size: 0.85rem; margin-top: 3px; }
+  .nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    background: #1b1736; color: var(--text); border: 1px solid var(--border);
+    padding: 8px 12px; border-radius: 9px; cursor: pointer; font-size: 0.85rem;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--orange); color: #fff; }
+  .btn.active-nav { border-color: var(--orange); color: var(--orange); }
+  .btn.fire-btn {
+    background: linear-gradient(135deg, #ff6b35, #f5b82e);
+    border-color: #ffd166; color: #190b05; font-weight: 800;
+    padding: 10px 18px; font-size: 0.95rem;
+  }
+  .btn.fire-btn:active { transform: scale(0.96); }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px; text-align: center;
+  }
+  canvas#fireCanvas {
+    display: block; width: min(320px, 78vw); height: min(320px, 78vw);
+    margin: 0 auto 14px auto; border-radius: 12px; background: #050408;
+    border: 3px solid #3d2224; image-rendering: pixelated;
+    box-shadow: 0 0 36px rgba(255, 107, 53, 0.28);
+  }
+  .presets {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 16px;
+  }
+  .preset-btn {
+    background: #1a152e; color: var(--muted); border: 1px solid var(--border);
+    padding: 7px 12px; border-radius: 9px; cursor: pointer; font-size: 0.84rem; font-weight: 600;
+  }
+  .preset-btn.active { border-color: var(--orange); color: var(--gold); background: #261822; }
+  .sliders {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; max-width: 520px; margin: 0 auto 16px auto; text-align: left;
+  }
+  .slider-box {
+    background: #17142a; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  }
+  .slider-box label {
+    display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px;
+  }
+  .slider-box input[type="range"] { width: 100%; accent-color: var(--orange); }
+  .toolbar {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; align-items: center;
+  }
+  .status { margin-top: 10px; font-size: 0.82rem; color: var(--muted); min-height: 1.2em; }
+  label.chk { font-size: 0.86rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🔥 16×16 Fireplace &amp; Crackle Synth</h1>
+      <div class="sub">2D convection pixel fire physics + procedural Web Audio fireplace synthesis</div>
+    </div>
+    <nav class="nav">
+      <a class="btn" href="/">📡 Live Hub</a>
+      <a class="btn" href="/controls">🎛️ Controls &amp; Alarms</a>
+      <a class="btn" href="/bruce">🥋 Bruce Lee</a>
+      <a class="btn active-nav" href="/fire">🔥 Fire</a>
+    </nav>
+  </header>
+
+  <div class="panel">
+    <canvas id="fireCanvas" width="16" height="16"></canvas>
+
+    <div class="presets">
+      <button class="preset-btn active" id="pal_hearth" onclick="setPalette('hearth')">🪵 Cozy Hearth</button>
+      <button class="preset-btn" id="pal_blaze" onclick="setPalette('blaze')">🏕️ Campfire Blaze</button>
+      <button class="preset-btn" id="pal_copper" onclick="setPalette('copper')">🧪 Copper Green</button>
+      <button class="preset-btn" id="pal_arcane" onclick="setPalette('arcane')">🔮 Arcane Violet</button>
+    </div>
+
+    <div class="sliders">
+      <div class="slider-box">
+        <label><span>🔥 Fire Intensity</span><span id="intVal">75%</span></label>
+        <input type="range" id="intSlider" min="25" max="100" value="75" oninput="intVal.textContent=this.value+'%'">
+      </div>
+      <div class="slider-box">
+        <label><span>💨 Breeze / Wind</span><span id="windVal">Auto</span></label>
+        <input type="range" id="windSlider" min="-100" max="100" value="0" oninput="windVal.textContent=this.value==0?'Auto':this.value">
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn fire-btn" onclick="stokeFire()">🪵 Toss a Log (Stoke)</button>
+      <button class="btn" id="soundBtn" onclick="toggleFireSound()">🔇 Fire Sound: OFF</button>
+      <label class="chk"><input type="checkbox" id="streamToggle" checked> 📡 Stream to Ditoo</label>
+    </div>
+    <div id="statusEl" class="status">Tap "Fire Sound" for synthesized crackling hearth · ☼ Sun cycles fire styles</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('fireCanvas');
+const ctx = canvas.getContext('2d');
+
+// 4 Color Palettes (12 steps from cold charcoal to white-hot core)
+const PALETTES = {
+  hearth: [
+    [5, 3, 4], [26, 6, 3], [64, 14, 4], [112, 26, 5],
+    [164, 44, 6], [210, 74, 8], [244, 114, 14], [255, 158, 28],
+    [255, 202, 62], [255, 236, 128], [255, 250, 195], [255, 255, 245]
+  ],
+  blaze: [
+    [6, 2, 2], [38, 6, 2], [90, 14, 2], [150, 28, 4],
+    [205, 52, 6], [245, 88, 10], [255, 134, 18], [255, 182, 38],
+    [255, 224, 92], [255, 248, 168], [255, 255, 225], [255, 255, 255]
+  ],
+  copper: [
+    [3, 6, 8], [6, 26, 24], [10, 58, 48], [14, 98, 72],
+    [20, 145, 95], [32, 196, 120], [56, 238, 155], [100, 255, 195],
+    [155, 255, 228], [205, 255, 245], [235, 255, 252], [255, 255, 255]
+  ],
+  arcane: [
+    [6, 3, 12], [24, 8, 46], [56, 16, 98], [98, 24, 155],
+    [144, 34, 208], [192, 54, 240], [230, 88, 255], [248, 135, 255],
+    [255, 182, 255], [255, 220, 255], [255, 242, 255], [255, 255, 255]
+  ]
+};
+const PAL_KEYS = Object.keys(PALETTES);
+let activePal = 'hearth';
+
+function setPalette(name) {
+  activePal = name;
+  for (const k of PAL_KEYS) {
+    document.getElementById('pal_' + k)?.classList.toggle('active', k === name);
+  }
+  if (name === 'blaze') {
+    document.getElementById('intSlider').value = 95;
+    document.getElementById('intVal').textContent = '95%';
+  } else if (name === 'hearth') {
+    document.getElementById('intSlider').value = 72;
+    document.getElementById('intVal').textContent = '72%';
+  }
+}
+
+// 2D Cellular Fire Physics State + Flying Sparks
+const heat = new Float32Array(256);
+let sparks = [];
+let stokeBoost = 0;
+let tick = 0;
+
+function stokeFire() {
+  stokeBoost = 1.0;
+  for (let i = 0; i < 9; i++) {
+    sparks.push({
+      x: 3 + Math.random() * 10,
+      y: 12 + Math.random() * 2,
+      vx: (Math.random() - 0.5) * 0.7,
+      vy: -(0.6 + Math.random() * 0.75),
+      life: 1.0
+    });
+  }
+  document.getElementById('statusEl').textContent = '🪵 Tossed a fresh log onto the fire!';
+  if (soundOn) playLogThudAndCrackle();
+}
+
+function stepFire() {
+  tick++;
+  stokeBoost = Math.max(0, stokeBoost - 0.035);
+  const intensity = Math.min(1.15, (Number(document.getElementById('intSlider').value) / 100) + stokeBoost * 0.35);
+  const rawWind = Number(document.getElementById('windSlider').value);
+  const wind = rawWind === 0
+    ? Math.sin(tick * 0.09) * 0.32 + Math.sin(tick * 0.23) * 0.14
+    : (rawWind / 100) * 0.85;
+
+  // 1. Seed glowing coal bed at bottom row (y = 15) with organic hot spots
+  for (let x = 0; x < 16; x++) {
+    const edgeFade = 1.0 - Math.pow((x - 7.5) / 8.8, 2) * 0.55;
+    const pulse = 0.62 + 0.38 * Math.sin(tick * 0.22 + x * 0.85);
+    const jitter = 0.72 + Math.random() * 0.45;
+    heat[15 * 16 + x] = Math.min(1.0, intensity * edgeFade * pulse * jitter);
+  }
+
+  // 2. Upward convection + lateral wind drift + stochastic cooling
+  for (let y = 0; y < 15; y++) {
+    for (let x = 0; x < 16; x++) {
+      const srcX = Math.max(0, Math.min(15, Math.round(x - wind + (Math.random() - 0.5) * 0.9)));
+      const below = heat[(y + 1) * 16 + srcX];
+      const bl = heat[(y + 1) * 16 + Math.max(0, srcX - 1)];
+      const br = heat[(y + 1) * 16 + Math.min(15, srcX + 1)];
+      const below2 = y < 14 ? heat[(y + 2) * 16 + x] : below;
+      const avg = below * 0.48 + bl * 0.18 + br * 0.18 + below2 * 0.16;
+      const cool = (0.045 + Math.random() * 0.095) / Math.max(0.45, intensity);
+      heat[y * 16 + x] = Math.max(0, Math.min(1.0, avg - cool));
+    }
+  }
+
+  // 3. Spawn & step rising ember sparks
+  if (Math.random() < 0.28 * intensity) {
+    sparks.push({
+      x: 3 + Math.random() * 10,
+      y: 12 + Math.random() * 2,
+      vx: wind * 0.35 + (Math.random() - 0.5) * 0.35,
+      vy: -(0.35 + Math.random() * 0.5),
+      life: 0.75 + Math.random() * 0.25
+    });
+  }
+  const nextSparks = [];
+  for (const sp of sparks) {
+    sp.x += sp.vx + wind * 0.18;
+    sp.y += sp.vy;
+    sp.life -= 0.075;
+    if (sp.life > 0.05 && sp.y >= 0 && sp.x >= 0 && sp.x < 16) {
+      nextSparks.push(sp);
+    }
+  }
+  sparks = nextSparks;
+
+  // Update audio intensity smoothly
+  updateFireAudio(intensity, Math.abs(wind));
+}
+
+function renderFirePixels() {
+  const pal = PALETTES[activePal] || PALETTES.hearth;
+  const maxIdx = pal.length - 1;
+  const px = new Array(256);
+
+  for (let i = 0; i < 256; i++) {
+    const idx = Math.min(maxIdx, Math.max(0, Math.floor(heat[i] * maxIdx)));
+    px[i] = pal[idx].slice();
+  }
+
+  // Overlay glowing sparks
+  for (const sp of sparks) {
+    const ix = Math.round(sp.x), iy = Math.round(sp.y);
+    if (ix >= 0 && ix < 16 && iy >= 0 && iy < 16) {
+      const sIdx = Math.min(maxIdx, Math.max(4, Math.floor(sp.life * maxIdx)));
+      px[iy * 16 + ix] = pal[sIdx].slice();
+    }
+  }
+  return px;
+}
+
+function drawCanvas(pixels) {
+  const img = ctx.createImageData(16, 16);
+  for (let i = 0; i < 256; i++) {
+    img.data[i * 4 + 0] = pixels[i][0];
+    img.data[i * 4 + 1] = pixels[i][1];
+    img.data[i * 4 + 2] = pixels[i][2];
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// === Procedural Web Audio Fireplace Synthesizer ===
+let actx = null;
+let soundOn = false;
+let masterGain = null;
+let rumbleGain = null;
+let hissGain = null;
+let crackleTimer = null;
+
+function initFireAudio() {
+  if (actx) return;
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = actx.createGain();
+  masterGain.gain.value = 0.0;
+  masterGain.connect(actx.destination);
+
+  // Create 3-second looping brown-ish noise buffer
+  const len = actx.sampleRate * 3;
+  const buf = actx.createBuffer(1, len, actx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const white = Math.random() * 2 - 1;
+    last = (last + 0.04 * white) / 1.04;
+    data[i] = last * 3.2;
+  }
+
+  // Layer 1: Deep hearth rumble (LPF ~135 Hz)
+  const rumbleSrc = actx.createBufferSource();
+  rumbleSrc.buffer = buf;
+  rumbleSrc.loop = true;
+  const rumbleFilter = actx.createBiquadFilter();
+  rumbleFilter.type = 'lowpass';
+  rumbleFilter.frequency.value = 135;
+  rumbleGain = actx.createGain();
+  rumbleGain.gain.value = 0.55;
+  rumbleSrc.connect(rumbleFilter).connect(rumbleGain).connect(masterGain);
+  rumbleSrc.start();
+
+  // Layer 2: Warm flame breath / whoosh (BPF ~580 Hz)
+  const hissSrc = actx.createBufferSource();
+  hissSrc.buffer = buf;
+  hissSrc.loop = true;
+  const hissFilter = actx.createBiquadFilter();
+  hissFilter.type = 'bandpass';
+  hissFilter.frequency.value = 580;
+  hissFilter.Q.value = 0.9;
+  hissGain = actx.createGain();
+  hissGain.gain.value = 0.16;
+  hissSrc.connect(hissFilter).connect(hissGain).connect(masterGain);
+  hissSrc.start();
+}
+
+function triggerCrackle(loud = false) {
+  if (!actx || !soundOn) return;
+  const now = actx.currentTime;
+  const dur = loud ? 0.045 : (0.012 + Math.random() * 0.025);
+  const len = Math.max(64, Math.floor(actx.sampleRate * dur));
+  const b = actx.createBuffer(1, len, actx.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const env = Math.pow(1 - i / len, 2.2);
+    d[i] = (Math.random() * 2 - 1) * env;
+  }
+  const src = actx.createBufferSource();
+  src.buffer = b;
+  const bp = actx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = loud ? (1200 + Math.random() * 1400) : (2200 + Math.random() * 3400);
+  bp.Q.value = loud ? 1.5 : 3.0;
+  const g = actx.createGain();
+  g.gain.value = loud ? 0.42 : (0.08 + Math.random() * 0.22);
+  src.connect(bp).connect(g).connect(masterGain);
+  src.start(now);
+}
+
+function playLogThudAndCrackle() {
+  if (!actx || !soundOn) return;
+  const now = actx.currentTime;
+  const osc = actx.createOscillator();
+  const g = actx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(115, now);
+  osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+  g.gain.setValueAtTime(0.32, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+  osc.connect(g).connect(masterGain);
+  osc.start(now);
+  osc.stop(now + 0.17);
+  for (let i = 0; i < 4; i++) {
+    setTimeout(() => triggerCrackle(true), 40 + i * 65);
+  }
+}
+
+function scheduleNextCrackle() {
+  if (!soundOn) return;
+  const intensity = Number(document.getElementById('intSlider').value) / 100;
+  triggerCrackle(Math.random() < 0.18);
+  const delay = (120 + Math.random() * 520) / Math.max(0.35, intensity);
+  crackleTimer = setTimeout(scheduleNextCrackle, delay);
+}
+
+function updateFireAudio(intensity, windAbs) {
+  if (!actx || !soundOn || !rumbleGain || !hissGain) return;
+  const now = actx.currentTime;
+  rumbleGain.gain.setTargetAtTime(0.35 + intensity * 0.42, now, 0.15);
+  hissGain.gain.setTargetAtTime(0.08 + intensity * 0.18 + windAbs * 0.14, now, 0.15);
+}
+
+function toggleFireSound() {
+  initFireAudio();
+  soundOn = !soundOn;
+  const btn = document.getElementById('soundBtn');
+  if (soundOn) {
+    if (actx.state === 'suspended') actx.resume();
+    masterGain.gain.setTargetAtTime(0.85, actx.currentTime, 0.15);
+    btn.textContent = '🔊 Fire Sound: ON';
+    scheduleNextCrackle();
+  } else {
+    masterGain.gain.setTargetAtTime(0.0, actx.currentTime, 0.12);
+    clearTimeout(crackleTimer);
+    btn.textContent = '🔇 Fire Sound: OFF';
+  }
+}
+
+// Keyboard + Ditoo physical buttons (☼ Sun / ◀ / ▶ cycle fire palettes, Lever stokes fire)
+window.addEventListener('keydown', e => {
+  if (e.key === ' ') { e.preventDefault(); stokeFire(); }
+  else if (e.key === 'ArrowRight') {
+    const idx = (PAL_KEYS.indexOf(activePal) + 1) % PAL_KEYS.length;
+    setPalette(PAL_KEYS[idx]);
+  } else if (e.key === 'ArrowLeft') {
+    const idx = (PAL_KEYS.indexOf(activePal) - 1 + PAL_KEYS.length) % PAL_KEYS.length;
+    setPalette(PAL_KEYS[idx]);
+  } else if (e.key.toLowerCase() === 'm') {
+    toggleFireSound();
+  }
+});
+
+let pollingEv = false;
+setInterval(() => {
+  if (pollingEv) return;
+  pollingEv = true;
+  fetch('/api/events')
+    .then(r => r.json())
+    .then(j => {
+      if (j && Array.isArray(j.events)) {
+        for (const ev of j.events) {
+          if (ev === 'next' || ev === 'sun') {
+            const idx = (PAL_KEYS.indexOf(activePal) + 1) % PAL_KEYS.length;
+            setPalette(PAL_KEYS[idx]);
+          } else if (ev === 'prev') {
+            const idx = (PAL_KEYS.indexOf(activePal) - 1 + PAL_KEYS.length) % PAL_KEYS.length;
+            setPalette(PAL_KEYS[idx]);
+          } else if (ev === 'lever') {
+            stokeFire();
+          }
+        }
+      }
+    })
+    .catch(() => {})
+    .finally(() => { pollingEv = false; });
+}, 120);
+
+let sending = false;
+function pushToDitoo(pixels) {
+  if (!document.getElementById('streamToggle').checked || sending) return;
+  sending = true;
+  fetch('/api/frame', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pixels })
+  }).catch(() => {}).finally(() => { sending = false; });
+}
+
+// Pre-warm fire physics so first frame is already a full roaring flame
+for (let i = 0; i < 24; i++) stepFire();
+drawCanvas(renderFirePixels());
+
+setInterval(() => {
+  stepFire();
+  const pixels = renderFirePixels();
+  drawCanvas(pixels);
+  pushToDitoo(pixels);
+}, 105);
+</script>
+</body>
+</html>
