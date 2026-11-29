@@ -24,7 +24,7 @@ Control your Ditoo's 16×16 LED matrix, original audio-reactive music visualizer
 - **📡 Streamed Visuals (12) & Standalone Loops:** Stream our own 12 procedural 16×16 animations (`Dingir`, `Storm Dingir`, `Petri Life`, `Fire Pit`, `Plankton`, `Enki Tablet`, `Inanna Star`, `Cosmic Plasma`, `Copper Plasma`, `HAL 9000`, `Bruce Lee C64`, `C64 Starfield`) live over Bluetooth — or upload them onto the Ditoo so they keep looping even after Bluetooth disconnects.
 - **🕹️ Physical Ditoo Button Control:** Use your Ditoo's **`◀` / `▶`** buttons (or keyboard arrows) to cycle visuals, and pull the **`Lever`** to flip between **Streamed Visuals** and **Original Audio-Reactive Visuals**.
 - **🎛️ Clock, Mood Lamp, Scoreboard & 10-Slot Alarms:** Sync the Ditoo's hardware clock, pick clock styles & colors, control the RGB mood lamp, play all 15 built-in ambient ROM sounds, and read/edit all 10 hardware alarms.
-- **🔥 Interactive 16×16 Fireplace & Fire Synth:** 2D convection pixel fire with stackable wood fuel, oxygen blow gusts (`☼` Sun button), 4 flame palettes, and an 8-parameter Andy Farnell procedural noise & filter fireplace synthesizer.
+- **🔥 Interactive 16×16 Fireplace & Fire Synth (`/fire`):** 2D convection pixel fire with stackable wood fuel, oxygen blow gusts (`☼` Sun button), **4 distinct scenes** (`🏰 RandeLab Cheminée`, `🏕️ Pazzo Füür` with custom Swiss voice reactions, `🌈 Crazy Rainbow`, and `🥣 Bitwäschi Feuerschale` with hanging bowl, rising woodsmoke, graffiti & industrial chimney), diverse modal hardwood log-toss impacts, and an 8-parameter Andy Farnell procedural noise & filter fireplace synthesizer.
 - **🥋 Playable 1984 C64 Bruce Lee Game:** Fight Black Ninja & Green Yamo on the 16×16 LED matrix using your **Ditoo's physical buttons** (`◀`/`▶`, `+`/`−`, `Lever`, `☼`) or phone touchscreen, complete with 1984 C64 SID music & SFX.
 
 ---
@@ -34,8 +34,9 @@ Control your Ditoo's 16×16 LED matrix, original audio-reactive music visualizer
 No computer or terminal needed — the Android app runs the exact same dark graphical interface directly on your phone over Bluetooth.
 
 <p align="center">
-  <img src="docs/images/mobile_hub_viz.png" alt="ditoo-libre Android Live Hub" width="260">&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/images/mobile_bruce.png" alt="ditoo-libre Android C64 Bruce Lee Game" width="260">
+  <img src="docs/images/mobile_hub_viz.png" alt="ditoo-libre Android Live Hub" width="240">&nbsp;&nbsp;
+  <img src="docs/images/mobile_fire.png" alt="ditoo-libre Android 16x16 Fireplace & Fire Synth" width="240">&nbsp;&nbsp;
+  <img src="docs/images/mobile_bruce.png" alt="ditoo-libre Android C64 Bruce Lee Game" width="240">
 </p>
 
 ### 3-Step Phone Setup
@@ -52,6 +53,14 @@ No computer or terminal needed — the Android app runs the exact same dark grap
 | Streamed Visuals (`/`) | Controls, Clock, Mood Lamp & 10-Slot Alarms (`/controls`) |
 | :---: | :---: |
 | <img src="docs/images/web_hub.jpg" alt="ditoo-libre Streamed Visuals" width="440"> | <img src="docs/images/web_controls.png" alt="ditoo-libre Controls and 10-Slot Alarms" width="440"> |
+
+### 🔥 16×16 Fireplace & Farnell Procedural Fire Synth (`/fire`)
+
+Play it directly in your browser at **[dusjagr.github.io/ditoo-libre/fire.html](https://dusjagr.github.io/ditoo-libre/fire.html)** or stream it live to your Ditoo: toss logs (`Lever` / `Space`), blow oxygen into the coals (`☼` Sun / `B`), switch between **RandeLab Cheminée**, **Pazzo Füür**, **Crazy Rainbow**, and **Bitwäschi Feuerschale** (`◀` / `▶`), and sculpt the continuous noise + resonant filter fire synth in real time.
+
+<p align="center">
+  <img src="docs/images/web_fire.png" alt="ditoo-libre 16x16 Fireplace and Farnell Procedural Fire Synth" width="640">
+</p>
 
 ---
 
@@ -70,6 +79,7 @@ Open **`http://127.0.0.1:5004/`** in your browser:
 - **`/`** — Live Hub (`Streamed Visuals` + `Original Audio-Reactive Visuals`, controlled with `◀`/`▶` & `Lever`)
 - **`/controls`** — Clock, Mood Lamp, Scoreboard, Weather, 15 Ambient ROM Sounds & 10-Slot Alarms
 - **`/bruce`** — Playable C64 Bruce Lee Game
+- **`/fire`** — Interactive 16×16 Fireplace & Farnell Fire Synth (4 scenes)
 
 *(Press `Ctrl+C` in the terminal to stop the local server.)*
 
