@@ -251,7 +251,17 @@ class LocalHubServer(
                     sendJson(out, 500, JSONObject().put("ok", false).put("error", e.message ?: "Error"))
                 }
             }
-            else -> sendJson(out, 404, JSONObject().put("ok", false).put("error", "Not found"))
+            else -> {
+                if (path.startsWith("/audio/")) {
+                    val fname = path.substringAfterLast('/')
+                    if (fname.isNotEmpty() && !fname.contains("..")) {
+                        val ct = if (fname.endsWith(".mp3")) "audio/mpeg" else if (fname.endsWith(".ogg")) "audio/ogg" else "audio/wav"
+                        sendAsset(out, fname, ct)
+                        return
+                    }
+                }
+                sendJson(out, 404, JSONObject().put("ok", false).put("error", "Not found"))
+            }
         }
     }
 

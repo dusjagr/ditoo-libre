@@ -7,11 +7,13 @@ on:
     paths:
       - "android/**"
       - "web/**"
+      - "assets/audio/**"
       - ".github/workflows/android-apk.yml"
   pull_request:
     paths:
       - "android/**"
       - "web/**"
+      - "assets/audio/**"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
