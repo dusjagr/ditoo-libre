@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ditoo-libre"
+version = "0.1.0"
+description = "Open-source Linux RFCOMM, 16x16 Pixel Studio, Alarm Manager & C64 Bruce Lee interface for Divoom Ditoo — no phone app required."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["Pillow>=9.0"]
+
+[project.scripts]
+ditoo-libre = "ditoo_libre.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ditoo_libre*"]

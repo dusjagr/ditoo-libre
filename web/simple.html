@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ditoo × AI — Simple Visual Guide</title>
+<style>
+  :root {
+    --bg: #0b0d13;
+    --bg-soft: #121622;
+    --card: #161b29;
+    --card-hi: #1d2436;
+    --ink: #eef2ff;
+    --muted: #94a3b8;
+    --border: #2a3347;
+    --orange: #ff6b35;
+    --green: #22c55e;
+    --blue: #38bdf8;
+    --gold: #facc15;
+    --purple: #a78bfa;
+    --red: #fb7185;
+    --radius: 18px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: radial-gradient(circle at 18% 0%, #171d2f 0%, var(--bg) 55%);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.45;
+    padding: 24px 18px 56px;
+    min-height: 100vh;
+  }
+
+  .wrap { max-width: 1080px; margin: 0 auto; }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 26px;
+  }
+
+  .title-block h1 {
+    font-size: clamp(1.55rem, 3.1vw, 2.3rem);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .title-block p { color: var(--muted); font-size: 0.98rem; margin-top: 2px; }
+
+  .top-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-decoration: none;
+    color: var(--ink);
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+  }
+  .pill:hover { border-color: #475569; background: var(--card-hi); transform: translateY(-1px); }
+  .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
+  .pill.live { border-color: rgba(34, 197, 94, 0.45); background: rgba(34, 197, 94, 0.1); }
+  .pill.live .dot { background: var(--green); box-shadow: 0 0 10px var(--green); }
+
+  .sec-title {
+    font-size: 1.18rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 34px 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .sec-num {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(255, 107, 53, 0.18);
+    border: 1px solid rgba(255, 107, 53, 0.45);
+    color: var(--orange);
+    font-size: 0.88rem;
+    font-weight: 900;
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.08fr 1fr;
+    gap: 20px;
+    align-items: stretch;
+  }
+  @media (max-width: 820px) { .hero-grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+  }
+
+  .ditoo-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .mirror-chip {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--muted);
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    padding: 5px 12px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .mirror-chip.synced {
+    color: #86efac;
+    border-color: rgba(34, 197, 94, 0.45);
+    background: rgba(34, 197, 94, 0.12);
+  }
+  .mirror-chip button {
+    appearance: none;
+    border: none;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  /* Authentic Divoom Ditoo Hardware Body */
+  .ditoo-body {
+    width: 316px;
+    background: linear-gradient(180deg, #252b3b 0%, #151924 100%);
+    border: 2px solid #38435e;
+    border-radius: 36px 36px 26px 26px;
+    padding: 18px 18px 20px;
+    box-shadow: inset 0 -10px 0 #0c0f16, 0 18px 44px rgba(0, 0, 0, 0.7);
+  }
+
+  .ditoo-screen-bezel {
+    background: #06070a;
+    border: 2px solid #2e374d;
+    border-radius: 18px;
+    padding: 12px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 16px;
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.95), 0 0 28px rgba(56, 189, 248, 0.08);
+  }
+
+  #ditooScreen {
+    width: 224px;
+    height: 224px;
+    border-radius: 10px;
+    background: #040507;
+    display: block;
+  }
+
+  /* Sloped mechanical deck: exact Ditoo layout [m][+][☼] / [◀][−][▶] + right chrome pull-bar lever */
+  .ditoo-deck {
+    background: #0f131d;
+    border: 1.5px solid #283146;
+    border-radius: 16px;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: 1fr 78px;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .key-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .hw-btn {
+    appearance: none;
+    height: 44px;
+    border-radius: 9px;
+    border: 1.5px solid #44506d;
+    background: linear-gradient(180deg, #283147 0%, #1b2232 100%);
+    color: #f8fafc;
+    font-size: 1.12rem;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #090b10, inset 0 1px 0 rgba(255,255,255,0.12);
+    transition: transform 0.08s, box-shadow 0.08s, background 0.12s, border-color 0.12s;
+    display: grid;
+    place-items: center;
+  }
+  .hw-btn:hover { background: #2f3a54; border-color: #64748b; }
+  .hw-btn:active, .hw-btn.active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #090b10;
+  }
+  .hw-btn.sun-btn { border-color: rgba(250, 204, 21, 0.45); color: #fde047; }
+  .hw-btn.sun-btn.active { background: rgba(250, 204, 21, 0.25); border-color: var(--gold); }
+  .hw-btn.prev-btn { border-color: rgba(251, 113, 133, 0.4); color: #fda4af; }
+  .hw-btn.prev-btn.active { background: rgba(251, 113, 133, 0.25); border-color: var(--red); }
+  .hw-btn.next-btn { border-color: rgba(34, 197, 94, 0.4); color: #86efac; }
+  .hw-btn.next-btn.active { background: rgba(34, 197, 94, 0.25); border-color: var(--green); }
+  .hw-btn.scroll-btn.active { background: rgba(56, 189, 248, 0.25); border-color: var(--blue); color: var(--blue); }
+  .hw-btn.menu-btn { color: #94a3b8; font-size: 0.95rem; }
+  .hw-btn.menu-btn.active { background: rgba(148, 163, 184, 0.22); border-color: #cbd5e1; color: #fff; }
+
+  /* Authentic Ditoo right-side horizontal chrome pull-bar lever */
+  .lever-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 96px;
+    background: #090c12;
+    border: 1.5px solid #2b354b;
+    border-radius: 12px;
+    cursor: pointer;
+    position: relative;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .lever-slot:hover { border-color: var(--orange); background: #121725; }
+  .lever-track {
+    width: 12px;
+    height: 54px;
+    background: #04060a;
+    border: 1px solid #263046;
+    border-radius: 6px;
+    position: relative;
+    display: flex;
+    justify-content: center;
+  }
+  .lever-handle {
+    position: absolute;
+    top: 4px;
+    width: 56px;
+    height: 15px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 48%, #64748b 100%);
+    border: 1.5px solid #1e293b;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65), 0 0 12px rgba(255, 107, 53, 0.25);
+    transition: transform 0.14s ease-out;
+  }
+  .lever-slot.pulled .lever-handle {
+    transform: translateY(28px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8), 0 0 16px rgba(255, 107, 53, 0.7);
+  }
+  .lever-label {
+    font-size: 0.62rem;
+    font-weight: 800;
+    color: #94a3b8;
+    margin-top: 8px;
+    letter-spacing: 0.08em;
+  }
+
+  /* Inspector panel */
+  .inspector { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+  .insp-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 107, 53, 0.5);
+    background: rgba(255, 107, 53, 0.16);
+    color: #ffb396;
+    font-weight: 900;
+    font-size: 0.86rem;
+    width: fit-content;
+  }
+  .insp-title { font-size: 1.48rem; font-weight: 900; letter-spacing: -0.02em; margin-top: 6px; }
+  .insp-desc { font-size: 0.97rem; color: #cbd5e1; }
+
+  .io-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .io-box { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+  .io-box .lbl { font-size: 0.7rem; text-transform: uppercase; font-weight: 800; color: var(--muted); letter-spacing: 0.06em; }
+  .io-box .val { font-size: 0.92rem; font-weight: 700; margin-top: 4px; color: var(--ink); }
+
+  .quick-map { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 4px; }
+  .qm-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    cursor: pointer;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--ink);
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .qm-item:hover { background: var(--card-hi); border-color: #475569; }
+  .qm-item.selected { background: rgba(250, 204, 21, 0.14); border-color: rgba(250, 204, 21, 0.6); }
+  .qm-key {
+    min-width: 28px;
+    height: 25px;
+    border-radius: 6px;
+    color: #0b0d13;
+    display: grid;
+    place-items: center;
+    font-weight: 900;
+    font-size: 0.82rem;
+    padding: 0 5px;
+  }
+
+  /* 4-Step Comic Strip */
+  .steps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  @media (max-width: 820px) { .steps-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 500px) { .steps-grid { grid-template-columns: 1fr; } }
+  .step-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .step-icon { font-size: 1.8rem; width: 48px; height: 48px; border-radius: 13px; border: 1px solid var(--border); display: grid; place-items: center; }
+  .step-card h3 { font-size: 1rem; font-weight: 800; }
+  .step-card p { font-size: 0.86rem; color: var(--muted); }
+
+  /* Visual -> Voice Grid */
+  .modes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .mode-card {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: transform 0.1s, border-color 0.14s, background 0.14s, box-shadow 0.14s;
+  }
+  .mode-card:hover { transform: translateY(-2px); border-color: #475569; background: var(--card-hi); }
+  .mode-card.active-live {
+    border-color: var(--orange);
+    background: rgba(255, 107, 53, 0.12);
+    box-shadow: 0 0 22px rgba(255, 107, 53, 0.22);
+  }
+  .mode-card canvas {
+    width: 80px;
+    height: 80px;
+    border-radius: 10px;
+    border: 1.5px solid #2c354b;
+    background: #050608;
+    display: block;
+  }
+  .mode-name { font-size: 0.86rem; font-weight: 800; line-height: 1.25; }
+  .voice-tag { font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); }
+  .v-piper { background: rgba(250, 204, 21, 0.16); color: #fde047; }
+  .v-zizek { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; }
+  .v-indonesian { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+  .v-finnish { background: rgba(251, 146, 60, 0.18); color: #fdba74; }
+  .v-robot { background: rgba(251, 113, 133, 0.18); color: #fda4af; }
+
+  .flow-box { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 12px; align-items: center; }
+  @media (max-width: 720px) { .flow-box { grid-template-columns: 1fr; } .flow-arrow { transform: rotate(90deg); justify-self: center; } }
+  .node { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; text-align: center; }
+  .node .big { font-size: 2rem; }
+  .node h3 { font-size: 1rem; font-weight: 800; margin: 4px 0; }
+  .node p { font-size: 0.85rem; color: var(--muted); }
+  .flow-arrow { font-size: 1.6rem; font-weight: 900; color: var(--orange); }
+
+  footer {
+    margin-top: 40px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+  footer a { color: var(--blue); text-decoration: none; font-weight: 700; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-block">
+      <h1>🕹️ Ditoo × Local AI</h1>
+      <p>Exact 16×16 live hardware mirror &amp; real Ditoo button map.</p>
+    </div>
+    <div class="top-pills">
+      <div class="pill" id="liveStatusPill">
+        <span class="dot"></span>
+        <span id="liveStatusText">Connecting…</span>
+      </div>
+      <a class="pill" href="/studio">🎨 Pixel Studio</a>
+      <a class="pill" href="/">🔧 Full Tech Guide</a>
+    </div>
+  </header>
+
+  <!-- 1. AUTHENTIC HARDWARE LAYOUT + LIVE 16x16 MIRROR -->
+  <div class="sec-title"><span class="sec-num">1</span> Real Ditoo Hardware Layout &amp; Live Mirror</div>
+  <div class="hero-grid">
+    <div class="card ditoo-stage">
+      <div class="mirror-chip" id="mirrorChip">
+        <span id="mirrorText">⏳ Connecting to live Ditoo stream…</span>
+        <button id="resumeLiveBtn" style="display:none;">Back to Live</button>
+      </div>
+      <div class="ditoo-body">
+        <div class="ditoo-screen-bezel">
+          <canvas id="ditooScreen" width="224" height="224"></canvas>
+        </div>
+        <!-- Real Divoom Ditoo 6-key layout: Top [m][+][☼], Bottom [◀][−][▶], Right chrome pull-bar lever -->
+        <div class="ditoo-deck">
+          <div class="key-grid">
+            <button class="hw-btn menu-btn" data-ctrl="menu" title="m : Ditoo Menu / BT">m</button>
+            <button class="hw-btn scroll-btn" data-ctrl="up" title="+ : Scroll Up (PageUp)">+</button>
+            <button class="hw-btn sun-btn" data-ctrl="sun" title="☼ : Cycle 11 Visuals &amp; Voices">☼</button>
+            <button class="hw-btn prev-btn" data-ctrl="prev" title="◀ : Abort &amp; Wipe">◀</button>
+            <button class="hw-btn scroll-btn" data-ctrl="down" title="− : Scroll Down (PageDown)">−</button>
+            <button class="hw-btn next-btn" data-ctrl="next" title="▶ : Send / Enter">▶</button>
+          </div>
+          <div class="lever-slot" id="leverBtn" data-ctrl="lever" title="Pull Lever: Pull 1 = Talk, Pull 2 = Send">
+            <div class="lever-track">
+              <div class="lever-handle"></div>
+            </div>
+            <div class="lever-label">PULL BAR</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card inspector">
+      <div>
+        <div class="insp-badge" id="inspBadge">🕹️ CHROME PULL LEVER</div>
+        <div class="insp-title" id="inspTitle">Pull 1 = Talk · Pull 2 = Send</div>
+        <p class="insp-desc" id="inspDesc" style="margin-top:8px;">
+          Pull the chrome bar lever down once to start recording your voice. Pull it a second time to stop and send your prompt to the AI!
+        </p>
+      </div>
+
+      <div class="io-boxes">
+        <div class="io-box">
+          <div class="lbl">📺 On the 16×16 Screen</div>
+          <div class="val" id="inspScreen">Red HAL Eye → Green ✓</div>
+        </div>
+        <div class="io-box">
+          <div class="lbl">🔊 Out of the Speaker</div>
+          <div class="val" id="inspAudio">Thinking mantras → AI voice</div>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Tap any control to inspect</div>
+        <div class="quick-map">
+          <div class="qm-item selected" data-ctrl="lever"><span class="qm-key" style="background:var(--orange);">🕹️</span> Pull Lever (Talk/Send)</div>
+          <div class="qm-item" data-ctrl="sun"><span class="qm-key" style="background:var(--gold);">☼</span> Switch Visual &amp; Voice</div>
+          <div class="qm-item" data-ctrl="next"><span class="qm-key" style="background:var(--green);">▶</span> Press Enter (Send)</div>
+          <div class="qm-item" data-ctrl="prev"><span class="qm-key" style="background:var(--red);">◀</span> Cancel &amp; Wipe Text</div>
+          <div class="qm-item" data-ctrl="up"><span class="qm-key" style="background:var(--blue);">+</span> Scroll Chat Up</div>
+          <div class="qm-item" data-ctrl="down"><span class="qm-key" style="background:var(--blue);">−</span> Scroll Chat Down</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 4-STEP COMIC STRIP -->
+  <div class="sec-title"><span class="sec-num">2</span> How a Conversation Flows (4 Easy Steps)</div>
+  <div class="steps-grid">
+    <div class="step-card">
+      <div class="step-icon" style="background:rgba(251,113,133,0.14);">🎙️</div>
+      <h3>1. Pull Lever &amp; Speak</h3>
+      <p>The screen turns into a pulsing red HAL 9000 eye. Just talk naturally.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-icon" style="background:rgba(34,197,94,0.14);">✅</div>
+      <h3>2. Pull Again to Send</h3>
+      <p>A green checkmark flashes and your message is sent straight to the AI.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-icon" style="background:rgba(167,139,250,0.15);">🌀</div>
+      <h3>3. AI Thinks</h3>
+      <p>The pixels swirl faster and gentle themed mantras play while the AI works.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-icon" style="background:rgba(250,204,21,0.14);">🔊</div>
+      <h3>4. Ditoo Talks Back</h3>
+      <p>Music ducks down and the Ditoo speaks the answer in your chosen mode's voice!</p>
+    </div>
+  </div>
+
+  <!-- 3. EXACT VISUAL -> VOICE PICKER -->
+  <div class="sec-title"><span class="sec-num">3</span> Tap ☼ (Sun) to Pick Both the Screen Art &amp; AI Voice</div>
+  <p style="color:var(--muted);margin:-6px 0 14px;font-size:0.93rem;">
+    Every card below is rendered live by the exact same Python 16×16 engine driving your physical Ditoo.
+  </p>
+  <div class="modes-grid" id="modesGrid"></div>
+
+  <!-- 4. SIMPLE SYSTEM PICTURE -->
+  <div class="sec-title"><span class="sec-num">4</span> How the Pieces Connect</div>
+  <div class="flow-box">
+    <div class="node">
+      <div class="big">📟</div>
+      <h3>Divoom Ditoo</h3>
+      <p>Buttons send wireless clicks. Screen shows 16×16 live art. Speaker plays voices.</p>
+    </div>
+    <div class="flow-arrow">⇄</div>
+    <div class="node">
+      <div class="big">💻</div>
+      <h3>Your Laptop</h3>
+      <p>Turns Ditoo buttons into keystrokes and generates local offline neural voices.</p>
+    </div>
+    <div class="flow-arrow">⇄</div>
+    <div class="node">
+      <div class="big">🧠</div>
+      <h3>Antigravity AI</h3>
+      <p>Listens to your voice prompt, does the work, and speaks back through the Ditoo.</p>
+    </div>
+  </div>
+
+  <footer>
+    <div>
+      <strong>Tip:</strong> Want to draw your own 16×16 art live on the Ditoo? Open <a href="/studio">Pixel Studio</a> — tap <strong>☼ Sun</strong> anytime to return to Walkie-Talkie.
+    </div>
+    <div>
+      SGMK Local AI Technomancy · <a href="https://dusseiller.ch/" target="_blank" rel="noopener">Bruce Lee Rules</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+const CONTROLS = {
+  lever: {
+    badge: "🕹️ CHROME PULL LEVER",
+    title: "Pull 1 = Talk · Pull 2 = Send",
+    desc: "Pull the chrome bar lever down once to start recording your voice. Pull it a second time to stop and send your prompt to the AI.",
+    screen: "Red HAL Eye → Green ✓",
+    audio: "Thinking mantras → AI voice",
+    preview: "rec"
+  },
+  sun: {
+    badge: "☼ SUN KEY (Top Right)",
+    title: "Switch Visual Art & AI Voice",
+    desc: "Cycles through 11 pixel-art modes. Each mode also changes the thinking music and the voice the AI uses to answer you! While recording, Sun acts as an emergency Cancel.",
+    screen: "Cycles all 11 live visuals",
+    audio: "Changes TTS voice & theme",
+    preview: "cycle"
+  },
+  next: {
+    badge: "▶ RIGHT KEY (Bottom Right)",
+    title: "Send Message (Enter)",
+    desc: "Presses Enter immediately — handy if you typed something or want to confirm right away.",
+    screen: "Green/cyan checkmark ✓",
+    audio: "Triggers AI response",
+    preview: "check"
+  },
+  prev: {
+    badge: "◀ LEFT KEY (Bottom Left)",
+    title: "Cancel & Wipe Draft",
+    desc: "Changed your mind mid-sentence? Stops the microphone, silences thinking audio, and wipes the text box clean.",
+    screen: "Red X cancel flash",
+    audio: "Silence (aborted)",
+    preview: "cancel"
+  },
+  up: {
+    badge: "+ PLUS KEY (Top Middle)",
+    title: "Scroll Chat Up",
+    desc: "Acts like Page Up in your editor so you can read earlier answers from across the room.",
+    screen: "Up arrow ↑",
+    audio: "Quiet",
+    preview: "up"
+  },
+  down: {
+    badge: "− MINUS KEY (Bottom Middle)",
+    title: "Scroll Chat Down",
+    desc: "Acts like Page Down in your editor to follow long responses hands-free.",
+    screen: "Down arrow ↓",
+    audio: "Quiet",
+    preview: "down"
+  },
+  menu: {
+    badge: "m MENU KEY (Top Left)",
+    title: "Ditoo Hardware Menu",
+    desc: "Built-in Divoom button. Keep the Ditoo in Bluetooth mode so it stays connected to your laptop.",
+    screen: "Hardware mode",
+    audio: "Bluetooth audio active",
+    preview: "mode"
+  }
+};
+
+const MODES = [
+  { name: "Sumerian DINGIR (Anu)", voiceLabel: "🇩🇪 Thorsten", cls: "v-piper", kind: "dingir" },
+  { name: "Thunderstorm DINGIR", voiceLabel: "🇩🇪 Thorsten", cls: "v-piper", kind: "storm_dingir" },
+  { name: "Bioluminescent Petri Dish", voiceLabel: "🇮🇩 Indonesian", cls: "v-indonesian", kind: "petri" },
+  { name: "DOOM / C64 Fire Pit", voiceLabel: "🇫🇮 Finnish", cls: "v-finnish", kind: "fire" },
+  { name: "Microscope Plankton", voiceLabel: "🇮🇩 Indonesian", cls: "v-indonesian", kind: "plankton" },
+  { name: "Enki Clay Tablet", voiceLabel: "🇩🇪 Thorsten", cls: "v-piper", kind: "enki" },
+  { name: "Star of Inanna", voiceLabel: "🇫🇮 Finnish", cls: "v-finnish", kind: "inanna" },
+  { name: "Technomancy Plasma", voiceLabel: "🇸🇮 Žižek + sniff", cls: "v-zizek", kind: "plasma_cosmic" },
+  { name: "Copper & Brown Plasma", voiceLabel: "🇸🇮 Žižek + sniff", cls: "v-zizek", kind: "plasma_copper" },
+  { name: "HAL 9000 Idle", voiceLabel: "🤖 HAL Robot", cls: "v-robot", kind: "hal9000" },
+  { name: "Bruce Lee (Kick)", voiceLabel: "🇫🇮 Finnish", cls: "v-finnish", kind: "bruce" },
+  { name: "C64 Warp Starfield", voiceLabel: "🇫🇮 Finnish", cls: "v-finnish", kind: "starfield" }
+];
+
+const HUB_BASE = location.protocol === "file:" ? "http://127.0.0.1:5004" : "";
+let livePixels = null;
+let liveConnected = false;
+let liveState = "IDLE";
+let liveLabel = "";
+let previewPixels = null;
+let previewKind = null;
+let previewUntil = 0;
+let modeIdx = 0;
+const modeFrames = {};
+
+function renderLedMatrix(ctx, pixels) {
+  if (!pixels || pixels.length !== 256) return;
+  const size = ctx.canvas.width;
+  const cell = size / 16;
+  const pad = Math.max(1, Math.floor(cell * 0.12));
+  const dot = cell - pad * 2;
+  ctx.fillStyle = "#050608";
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 256; i++) {
+    const x = (i % 16) * cell + pad;
+    const y = Math.floor(i / 16) * cell + pad;
+    const p = pixels[i];
+    ctx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`;
+    ctx.beginPath();
+    ctx.roundRect(x, y, dot, dot, Math.max(1.5, dot * 0.22));
+    ctx.fill();
+  }
+}
+
+const modesGrid = document.getElementById("modesGrid");
+const miniMap = {};
+MODES.forEach((m, idx) => {
+  const card = document.createElement("div");
+  card.className = "mode-card";
+  card.dataset.modeName = m.name;
+  card.innerHTML = `
+    <canvas width="80" height="80"></canvas>
+    <div class="mode-name">${m.name}</div>
+    <div class="voice-tag ${m.cls}">${m.voiceLabel}</div>
+  `;
+  miniMap[m.kind] = card.querySelector("canvas").getContext("2d");
+  card.addEventListener("click", () => {
+    modeIdx = idx;
+    triggerExactPreview(m.kind);
+    selectControl("sun", `${m.name} → ${m.voiceLabel}`, true);
+    highlightModeCard(m.name);
+  });
+  modesGrid.appendChild(card);
+});
+
+function highlightModeCard(name) {
+  document.querySelectorAll(".mode-card").forEach(el => {
+    el.classList.toggle("active-live", el.dataset.modeName === name);
+  });
+}
+
+async function triggerExactPreview(kind) {
+  previewKind = kind;
+  previewUntil = performance.now() + 3500;
+  if (modeFrames[kind]) previewPixels = modeFrames[kind];
+  try {
+    const res = await fetch(`${HUB_BASE}/api/preview?kind=${encodeURIComponent(kind)}`, { cache: "no-store" });
+    if (res.ok) {
+      const j = await res.json();
+      if (j.ok && j.pixels) previewPixels = j.pixels;
+    }
+  } catch {}
+}
+
+function selectControl(key, customTitle, fromCard) {
+  const c = CONTROLS[key] || CONTROLS.lever;
+  document.getElementById("inspBadge").textContent = c.badge;
+  document.getElementById("inspTitle").textContent = customTitle || c.title;
+  document.getElementById("inspDesc").textContent = c.desc;
+  document.getElementById("inspScreen").textContent = c.screen;
+  document.getElementById("inspAudio").textContent = c.audio;
+
+  document.querySelectorAll(".qm-item").forEach(el => el.classList.toggle("selected", el.dataset.ctrl === key));
+  document.querySelectorAll(".hw-btn").forEach(el => el.classList.toggle("active", el.dataset.ctrl === key));
+
+  const lever = document.getElementById("leverBtn");
+  if (key === "lever") {
+    lever.classList.add("pulled");
+    setTimeout(() => lever.classList.remove("pulled"), 360);
+  }
+
+  if (!fromCard) {
+    if (c.preview === "cycle") {
+      modeIdx = (modeIdx + 1) % MODES.length;
+      const m = MODES[modeIdx];
+      document.getElementById("inspTitle").textContent = `☼ ${m.name} (${m.voiceLabel})`;
+      highlightModeCard(m.name);
+      triggerExactPreview(m.kind);
+    } else if (c.preview !== "mode") {
+      triggerExactPreview(c.preview);
+    }
+  }
+}
+
+document.querySelectorAll("[data-ctrl]").forEach(el => {
+  el.addEventListener("click", () => selectControl(el.dataset.ctrl));
+});
+document.getElementById("resumeLiveBtn").addEventListener("click", () => { previewUntil = 0; });
+
+const mainCtx = document.getElementById("ditooScreen").getContext("2d");
+function paintLoop(ms) {
+  const chip = document.getElementById("mirrorChip");
+  const mText = document.getElementById("mirrorText");
+  const resumeBtn = document.getElementById("resumeLiveBtn");
+  const inPreview = ms < previewUntil && previewPixels;
+
+  if (inPreview) {
+    renderLedMatrix(mainCtx, previewPixels);
+    chip.classList.remove("synced");
+    mText.textContent = "👆 Previewing exact Ditoo frame (returns to live)";
+    resumeBtn.style.display = "inline-block";
+  } else if (liveConnected && livePixels) {
+    renderLedMatrix(mainCtx, livePixels);
+    chip.classList.add("synced");
+    mText.textContent = `🟢 LIVE MIRROR · ${liveLabel || "Ditoo"} (${liveState})`;
+    resumeBtn.style.display = "none";
+  } else {
+    chip.classList.remove("synced");
+    mText.textContent = "⏳ Waiting for ./bin/ditoo voice on :5004…";
+    resumeBtn.style.display = "none";
+  }
+  requestAnimationFrame(paintLoop);
+}
+requestAnimationFrame(paintLoop);
+
+// Poll exact live hardware frame from :5004/api/live (~9 FPS)
+async function pollLiveFrame() {
+  try {
+    const res = await fetch(`${HUB_BASE}/api/live`, { cache: "no-store" });
+    if (!res.ok) throw new Error();
+    const j = await res.json();
+    if (j.ok && Array.isArray(j.pixels) && j.pixels.length === 256) {
+      livePixels = j.pixels;
+      liveConnected = true;
+      liveState = j.state || "IDLE";
+      liveLabel = j.label || "";
+      if (liveLabel) highlightModeCard(liveLabel);
+    }
+  } catch {
+    liveConnected = false;
+  }
+}
+pollLiveFrame();
+setInterval(pollLiveFrame, 110);
+
+// Poll exact Python-rendered frames for all 11 mode cards (~4.5 FPS)
+async function pollAllModes() {
+  try {
+    const res = await fetch(`${HUB_BASE}/api/modes_preview`, { cache: "no-store" });
+    if (!res.ok) return;
+    const j = await res.json();
+    if (j.ok && j.frames) {
+      for (const [k, px] of Object.entries(j.frames)) {
+        modeFrames[k] = px;
+        if (miniMap[k]) renderLedMatrix(miniMap[k], px);
+      }
+      if (previewKind && performance.now() < previewUntil && j.frames[previewKind]) {
+        previewPixels = j.frames[previewKind];
+      }
+    }
+  } catch {}
+}
+pollAllModes();
+setInterval(pollAllModes, 220);
+
+// Poll live TTS voice & theme status on :5003/health
+async function pollTts() {
+  const pill = document.getElementById("liveStatusPill");
+  const txt = document.getElementById("liveStatusText");
+  try {
+    const res = await fetch("http://127.0.0.1:5003/health", { cache: "no-store" });
+    if (!res.ok) throw new Error();
+    const j = await res.json();
+    pill.classList.add("live");
+    txt.textContent = `${j.mode || j.theme} · Voice: ${j.voice || "piper"}`;
+    if (j.mode && !liveConnected) highlightModeCard(j.mode);
+  } catch {
+    pill.classList.remove("live");
+    txt.textContent = "TTS Offline";
+  }
+}
+pollTts();
+setInterval(pollTts, 2000);
+</script>
+</body>
+</html>
