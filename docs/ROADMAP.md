@@ -39,6 +39,11 @@ Currently, GitHub Actions builds `assembleDebug` using an ephemeral random `debu
 
 ## 3. Future Feature Ideas
 
+- **ESP32 Wi-Fi ↔ Bluetooth Classic Bridge & Remote Control (Outside LAN):**
+  - *Hardware requirement:* Must use an **original ESP32** (`ESP-WROOM-32` / `ESP32-WROVER`, dual-mode Bluetooth Classic SPP — **not** ESP32-S3/C3/C6 which are BLE-only).
+  - *Standalone `ditoo-libre` bridge firmware:* ESP32 stays paired to `Ditoo-audio` over `BluetoothSerial` (RFCOMM Ch.1) and exposes a WebSocket / HTTP bridge (`/api/frame`, `/api/cmd`, `/api/events`) over Wi-Fi so any browser (including the GitHub Pages playground) can stream directly to a Ditoo without Linux or Android Bluetooth.
+  - *Safe outside-LAN access (no raw port-forwarding):* Private access via **Tailscale / WireGuard** on the LAN, or public/shared interactive mode (e.g., friends tossing logs into a real RandeLab/Bitwäschi Ditoo from the web) via an outbound **MQTTS / WSS** relay with token auth and rate-limiting.
+  - *Home Assistant integration & protocol reference:* Evaluate **[d03n3rfr1tz3/hass-divoom](https://github.com/d03n3rfr1tz3/hass-divoom)** and **[d03n3rfr1tz3/esp32-divoom](https://github.com/d03n3rfr1tz3/esp32-divoom)** for ESPHome/HA proxy compatibility and extra Ditoo commands (timers, countdowns, scrolling text, screen power on/off).
 - **Custom Audio-Reactive Streamed Visuals:**
   - *Linux:* Tap PipeWire/PulseAudio output monitor (`pw-record` / `parec`) directly with zero room noise to drive beat-reactive Dingir, HAL 9000 eye, Fire Pit, or custom 16-band spectrum visuals at ~8–10 FPS over RFCOMM Ch.1.
   - *Browser / Android:* Optional `Web Audio API` (`AnalyserNode`) microphone mode (requires `RECORD_AUDIO` permission on Android).
