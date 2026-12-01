@@ -8,6 +8,7 @@ on:
       - "web/demo.html"
       - "web/fire.html"
       - "web/bruce.html"
+      - "web/23q.html"
       - "assets/audio/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -36,11 +37,12 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import re
-          for name in ("fire.html", "bruce.html"):
+          for name in ("fire.html", "bruce.html", "23q.html"):
               html = Path("web", name).read_text(encoding="utf-8")
               html = html.replace('href="/"', 'href="./"')
               html = html.replace('href="/fire"', 'href="./fire.html"')
               html = html.replace('href="/bruce"', 'href="./bruce.html"')
+              html = html.replace('href="/23q"', 'href="./23q.html"')
               html = re.sub(r'<a[^>]*href="/controls"[^>]*>.*?</a>\s*', '', html)
               Path("site", name).write_text(html, encoding="utf-8")
           PY
