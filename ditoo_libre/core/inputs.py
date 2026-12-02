@@ -221,10 +221,17 @@ def find_ditoo_avrcp_devices(mac: str = "") -> List[Tuple[str, str]]:
 class AvrcpWatcher:
     """Auto-healing /dev/input/event* watcher for Ditoo AVRCP keys (<, >, Lever)."""
 
-    def __init__(self, mac: str, on_action: Callable[[str], None], stop_event: threading.Event) -> None:
+    def __init__(
+        self,
+        mac: str,
+        on_action: Callable[[str], None],
+        stop_event: threading.Event,
+        on_raw_key: Optional[Callable[[int, int], None]] = None,
+    ) -> None:
         self.mac = mac
         self.on_action = on_action
         self.stop_event = stop_event
+        self.on_raw_key = on_raw_key
         self._lock = threading.Lock()
         self._fds: Dict[int, Tuple[str, str]] = {}
         self.has_avrcp = False
@@ -304,10 +311,13 @@ class AvrcpWatcher:
                     continue
                 for i in range(0, len(data) - (len(data) % sz), sz):
                     _s, _u, ev_type, code, value = struct.unpack(fmt, data[i : i + sz])
-                    if ev_type == 1 and value == 1:
-                        act = AVRCP_KEYCODES.get(code)
-                        if act:
-                            self.on_action(act)
+                    if ev_type == 1:
+                        if self.on_raw_key is not None:
+                            self.on_raw_key(code, value)
+                        if value == 1:
+                            act = AVRCP_KEYCODES.get(code)
+                            if act:
+                                self.on_action(act)
 
 
 class HfpChupWatcher:

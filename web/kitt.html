@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ditoo-libre — K.I.T.T. Voice Box (Knight Rider)</title>
+<style>
+  :root {
+    --bg: #080710;
+    --panel: #131124;
+    --border: #2c2652;
+    --gold: #f5b82e;
+    --cyan: #00f0dc;
+    --crimson: #ff2028;
+    --green: #38ff7a;
+    --text: #eae6f7;
+    --muted: #988fb8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: radial-gradient(circle at top, #210912 0%, var(--bg) 62%);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 14px; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 1.4rem; color: var(--crimson); letter-spacing: 0.5px; }
+  .sub { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+  .nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    background: #1b1736; color: var(--text); border: 1px solid var(--border);
+    padding: 8px 13px; border-radius: 9px; cursor: pointer; font-size: 0.86rem;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--cyan); color: #fff; }
+  .btn.active { border-color: var(--crimson); box-shadow: 0 0 0 1px var(--crimson); color: #fff; background: #2b101a; }
+  .btn.active-nav { border-color: var(--gold); color: var(--gold); }
+  .btn.primary { background: linear-gradient(135deg, #ff2b38, #9c0c19); border-color: var(--crimson); color: #fff; font-weight: 700; }
+  .btn.teal { background: linear-gradient(135deg, #00c4b4, #008b8b); border-color: var(--cyan); color: #051618; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: 320px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px;
+  }
+  .panel h2 { margin: 0 0 12px 0; font-size: 1rem; color: var(--gold); }
+  canvas.matrix {
+    width: 272px; height: 272px; display: block; margin: 0 auto;
+    border-radius: 14px; border: 2px solid #3c1622; background: #000;
+    image-rendering: pixelated; box-shadow: 0 0 28px rgba(255, 25, 40, 0.22);
+  }
+  .vu-wrap { display: flex; justify-content: center; gap: 12px; margin-top: 14px; align-items: flex-end; height: 48px; }
+  .vu-col { width: 22px; height: 44px; background: #0a0812; border: 1px solid #2b2242; border-radius: 5px; display: flex; align-items: flex-end; overflow: hidden; }
+  .vu-fill { width: 100%; height: 8%; background: linear-gradient(to top, #9b000a, #ff1e28, #ff7048); transition: height 0.05s linear; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .row:last-child { margin-bottom: 0; }
+  .label { font-size: 0.85rem; color: var(--muted); min-width: 120px; }
+  .status {
+    margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+    background: #0c0a18; border: 1px solid var(--border);
+    font-size: 0.84rem; color: var(--muted);
+  }
+  .status.ok { border-color: var(--green); color: var(--green); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🚗 K.I.T.T. Voice Box · Audio-Reactive</h1>
+      <div class="sub">Knight Rider Knight Industries Two Thousand modulator · live PipeWire audio → 16×16 Ditoo / DitooPro</div>
+    </div>
+    <nav class="nav">
+      <a class="btn" href="/">📡 Live Hub</a>
+      <a class="btn" href="/controls">🎛️ Controls &amp; Alarms</a>
+      <a class="btn" href="/bruce">🥋 Bruce Lee</a>
+      <a class="btn" href="/fire">🔥 Fire</a>
+      <a class="btn active-nav" href="/kitt">🚗 K.I.T.T.</a>
+      <a class="btn" href="/23q">🔮 23Q</a>
+    </nav>
+  </header>
+
+  <div class="grid">
+    <section class="panel" style="text-align:center;">
+      <h2>16×16 Voice Modulator</h2>
+      <canvas id="kittCanvas" class="matrix" width="16" height="16"></canvas>
+      <div class="vu-wrap" title="Live L / Center / R Voice Envelope">
+        <div class="vu-col"><div id="vuL" class="vu-fill"></div></div>
+        <div class="vu-col" style="width:32px;"><div id="vuC" class="vu-fill"></div></div>
+        <div class="vu-col"><div id="vuR" class="vu-fill"></div></div>
+      </div>
+      <div id="liveLabel" style="margin-top:10px; font-size:0.84rem; color:var(--muted);">Idle</div>
+    </section>
+
+    <section class="panel">
+      <h2>Modulator Controls</h2>
+
+      <div class="row">
+        <span class="label">Stream:</span>
+        <button class="btn primary" onclick="setKitt({active:true})">▶ Start K.I.T.T. Live</button>
+        <button class="btn" onclick="setKitt({active:false})">⏹ Stop</button>
+        <select id="kittSlotSelect" class="btn" title="Target standalone 0xB7 flash slot (1..16 -> Viz #12..#27)"></select>
+        <button class="btn teal" onclick="uploadKitt0xB7()">🔊 Upload 16-Frame (0xB7)</button>
+      </div>
+
+      <div class="row">
+        <span class="label">Audio Source:</span>
+        <button id="src_bt" class="btn" onclick="setKitt({source_mode:'bt', active:true})">🔊 BT Speaker / Output Mix</button>
+        <button id="src_mic" class="btn" onclick="setKitt({source_mode:'mic', active:true})">🎙️ Microphone</button>
+        <button id="src_demo" class="btn" onclick="setKitt({source_mode:'demo', active:true})">🤖 Demo Voice</button>
+      </div>
+
+      <div class="row">
+        <span class="label">Cruise Lens:</span>
+        <button id="mode_dynamic" class="btn" onclick="setKitt({cruise_mode:'dynamic'})">⚡ Auto-Peak</button>
+        <button id="mode_normal" class="btn" onclick="setKitt({cruise_mode:'normal'})">🟢 NORMAL CRUISE</button>
+        <button id="mode_auto" class="btn" onclick="setKitt({cruise_mode:'auto'})">🟡 AUTO CRUISE</button>
+        <button id="mode_pursuit" class="btn" onclick="setKitt({cruise_mode:'pursuit'})">🔴 PURSUIT</button>
+      </div>
+
+      <div class="row">
+        <span class="label">Sensitivity (Gain):</span>
+        <input type="range" id="gainSlider" min="0.3" max="3.0" step="0.05" value="1.35"
+          oninput="gainVal.textContent = Number(this.value).toFixed(2) + '×'"
+          onchange="setKitt({gain: Number(this.value)})">
+        <span id="gainVal" style="font-size:0.86rem; color:var(--cyan);">1.35×</span>
+      </div>
+
+      <div id="kittStatus" class="status">Connecting to hub…</div>
+    </section>
+  </div>
+</div>
+
+<script>
+const SRC_ORDER = ['bt', 'mic', 'demo'];
+const MODE_ORDER = ['dynamic', 'normal', 'auto', 'pursuit'];
+let curState = { source_mode: 'bt', cruise_mode: 'dynamic', gain: 1.35, active: false };
+
+function draw16(canvas, pixels) {
+  if (!pixels || pixels.length !== 256) return;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(16, 16);
+  for (let i = 0; i < 256; i++) {
+    const p = pixels[i];
+    img.data[i * 4 + 0] = p[0] | 0;
+    img.data[i * 4 + 1] = p[1] | 0;
+    img.data[i * 4 + 2] = p[2] | 0;
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function applyUiState(st) {
+  curState = st;
+  for (const s of SRC_ORDER) {
+    document.getElementById('src_' + s)?.classList.toggle('active', st.source_mode === s);
+  }
+  for (const m of MODE_ORDER) {
+    document.getElementById('mode_' + m)?.classList.toggle('active', st.cruise_mode === m);
+  }
+  if (typeof st.gain === 'number') {
+    const sl = document.getElementById('gainSlider');
+    sl.value = st.gain.toFixed(2);
+    document.getElementById('gainVal').textContent = st.gain.toFixed(2) + '×';
+  }
+  if (Array.isArray(st.levels) && st.levels.length === 3) {
+    const [c, l, r] = st.levels;
+    document.getElementById('vuC').style.height = Math.max(6, Math.round(c * 100)) + '%';
+    document.getElementById('vuL').style.height = Math.max(6, Math.round(l * 100)) + '%';
+    document.getElementById('vuR').style.height = Math.max(6, Math.round(r * 100)) + '%';
+  }
+  const sb = document.getElementById('kittStatus');
+  sb.className = 'status' + (st.active ? ' ok' : '');
+  sb.textContent = st.active
+    ? `LIVE (${st.source_mode.toUpperCase()} · ${st.active_source || 'demo'}) · Lens: ${st.cruise_mode.toUpperCase()} · Physical ◀/▶ switches audio, Lever switches cruise lens`
+    : `Paused · Press ▶ Start K.I.T.T. Live (Source: ${st.source_mode.toUpperCase()})`;
+}
+
+async function setKitt(payload) {
+  try {
+    const r = await fetch('/api/kitt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    if (j.ok) applyUiState(j);
+  } catch (e) {
+    document.getElementById('kittStatus').textContent = 'Hub offline';
+  }
+}
+
+const KITT_MAX_SLOT = 16;
+function populateKittSlots(slotsObj) {
+  const sel = document.getElementById('kittSlotSelect');
+  if (!sel) return;
+  const prev = sel.value || '2';
+  sel.innerHTML = '';
+  for (let s = 1; s <= KITT_MAX_SLOT; s++) {
+    const vid = 11 + s;
+    const lbl = slotsObj && slotsObj[vid] && slotsObj[vid].label ? ` · ${slotsObj[vid].label}` : '';
+    const opt = document.createElement('option');
+    opt.value = String(s);
+    opt.textContent = `Slot ${s} (#${vid}${lbl})`;
+    sel.appendChild(opt);
+  }
+  sel.value = prev;
+}
+populateKittSlots(null);
+fetch('/api/custom_viz').then(r => r.json()).then(j => { if (j.ok) populateKittSlots(j.slots); }).catch(() => {});
+
+async function uploadKitt0xB7() {
+  const slot = Number(document.getElementById('kittSlotSelect')?.value || 2);
+  document.getElementById('kittStatus').textContent = `Uploading 16-frame K.I.T.T. to Slot ${slot} (0xB7)…`;
+  try {
+    const r = await fetch('/api/sound_reactive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preset: 'kitt', slot, label: 'K.I.T.T.' })
+    });
+    const j = await r.json();
+    if (j.ok) {
+      fetch('/api/custom_viz').then(res => res.json()).then(cv => { if (cv.ok) populateKittSlots(cv.slots); }).catch(() => {});
+    }
+    document.getElementById('kittStatus').textContent = j.ok
+      ? `🔊 Uploaded K.I.T.T. (${j.frames} frames, ${j.bytes} B) to Slot ${j.slot} / Viz #${j.viz_id} (0xB7)!`
+      : `❌ ${j.error || 'Upload failed'}`;
+  } catch (e) {
+    document.getElementById('kittStatus').textContent = '❌ Upload failed';
+  }
+}
+
+let polling = false;
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    const [liveRes, kittRes, evRes] = await Promise.all([
+      fetch('/api/live'),
+      fetch('/api/kitt'),
+      fetch('/api/events')
+    ]);
+    const live = await liveRes.json();
+    const kitt = await kittRes.json();
+    const ev = await evRes.json();
+
+    if (kitt.ok) applyUiState(kitt);
+    if (live.pixels && live.label === 'kitt') {
+      draw16(document.getElementById('kittCanvas'), live.pixels);
+      document.getElementById('liveLabel').textContent = live.connected
+        ? `Streaming live to Ditoo (Ch.${live.channel || 'SPP'})`
+        : 'Previewing (connects on start)';
+    } else {
+      const pRes = await fetch('/api/preview?kind=kitt');
+      const pJson = await pRes.json();
+      if (pJson.pixels) draw16(document.getElementById('kittCanvas'), pJson.pixels);
+      document.getElementById('liveLabel').textContent = 'Preview (click ▶ Start K.I.T.T. Live to stream)';
+    }
+
+    if (ev.ok && Array.isArray(ev.events)) {
+      for (const act of ev.events) {
+        if (act === 'next' || act === 'prev') {
+          const i = SRC_ORDER.indexOf(curState.source_mode);
+          const nextIdx = (i + (act === 'next' ? 1 : -1) + SRC_ORDER.length) % SRC_ORDER.length;
+          setKitt({ source_mode: SRC_ORDER[nextIdx], active: true });
+        } else if (act === 'lever') {
+          const i = MODE_ORDER.indexOf(curState.cruise_mode);
+          const nextMode = MODE_ORDER[(i + 1) % MODE_ORDER.length];
+          setKitt({ cruise_mode: nextMode });
+        }
+      }
+    }
+  } catch (e) {}
+  polling = false;
+}
+
+poll();
+setInterval(poll, 70);
+</script>
+</body>
+</html>

@@ -96,13 +96,14 @@
   <header>
     <div>
       <h1>ditoo-libre · Hardware, Internal Visuals &amp; Alarms</h1>
-      <div class="sub">Direct RFCOMM Ch.1 control for native Ditoo ROM modes, audio &amp; 10-slot alarms</div>
+      <div class="sub">Direct RFCOMM SPP control for native Ditoo / DitooPro ROM modes, keyboard LEDs, audio &amp; 10-slot alarms</div>
     </div>
     <nav class="nav">
       <a class="btn" href="/">📡 Live Hub</a>
       <a class="btn active-nav" href="/controls">🎛️ Controls &amp; Alarms</a>
       <a class="btn" href="/bruce">🥋 Bruce Lee</a>
       <a class="btn primary" href="/fire">🔥 Fire</a>
+      <a class="btn" href="/kitt">🚗 K.I.T.T.</a>
       <a class="btn" href="/23q">🔮 23Q</a>
     </nav>
   </header>
@@ -113,9 +114,9 @@
   </div>
 
   <div class="cols">
-    <!-- SYSTEM & AUDIO -->
+    <!-- SYSTEM, AUDIO & KEYBOARD -->
     <section class="panel">
-      <h2>🔊 System, Audio &amp; RTC</h2>
+      <h2>🔊 System, Audio &amp; Keyboard</h2>
       <div class="row">
         <label>Brightness:
           <input type="range" id="brSlider" min="0" max="100" value="95" oninput="brVal.textContent=this.value+'%'" onchange="sendCmd({action:'brightness', level:Number(this.value)})">
@@ -132,6 +133,12 @@
         <span style="font-size:0.84rem; color:var(--muted);">Audio Source:</span>
         <button class="btn sm" onclick="sendCmd({action:'channel', mode:'bt'})">Bluetooth</button>
         <button class="btn sm" onclick="sendCmd({action:'channel', mode:'sd'})">MicroSD / TF</button>
+      </div>
+      <div class="row">
+        <span style="font-size:0.84rem; color:var(--muted);">Keyboard LEDs (0x23):</span>
+        <button class="btn sm" onclick="sendCmd({action:'keyboard', mode:'prev'})">◀ Prev</button>
+        <button class="btn sm" onclick="sendCmd({action:'keyboard', mode:'toggle'})">💡 Toggle</button>
+        <button class="btn sm" onclick="sendCmd({action:'keyboard', mode:'next'})">Next ▶</button>
       </div>
       <div class="row">
         <button class="btn primary" onclick="sendCmd({action:'sync_time'})">🕒 Sync Ditoo Clock to Host Time (0x18)</button>
@@ -205,7 +212,7 @@
         <button class="btn sm" onclick="bumpScore('red', 1)">+1</button>
         <label>Blue: <input type="number" id="scoreBlue" min="0" max="999" value="0" style="width:72px;"></label>
         <button class="btn sm" onclick="bumpScore('blue', 1)">+1</button>
-        <button class="btn sm primary" onclick="sendScore()">Show (0x45 06)</button>
+        <button class="btn sm primary" onclick="sendScore()">Show (0x45 / 0x72)</button>
       </div>
       <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;">
       <div class="row">
@@ -228,10 +235,28 @@
     <section class="panel wide">
       <div class="row" style="justify-content:space-between; margin:0;">
         <div>
-          <h2 style="margin:0 0 4px 0;">🎵 Original Audio-Reactive Visuals (0x45 04 — Built-in ROM)</h2>
-          <span style="font-size:0.84rem; color:var(--muted);">Switch between all 12 internal audio-reactive Ditoo visuals &amp; our 12 streamed visuals with ◀/▶ or Lever in the Live Hub.</span>
+          <h2 style="margin:0 0 4px 0;">🎵 Original &amp; Custom Audio-Reactive Visuals (0x45 04 / 0xB7)</h2>
+          <span style="font-size:0.84rem; color:var(--muted);">Switch between all 12 built-in ROM + 16 custom 0xB7 audio-reactive visuals &amp; our 13 streamed visuals (including live K.I.T.T.) in the Live Hub.</span>
         </div>
         <a class="btn primary" href="/?tab=viz">🎵 Open in Live Hub</a>
+      </div>
+    </section>
+
+    <!-- AUDIO-REACTIVE FREQUENCY TEST -->
+    <section class="panel wide">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <h2 style="margin:0;">🧪 Audio-Reactive Frequency Test (60 Hz – 1.8 kHz)</h2>
+        <span id="toneStatus" style="font-size:0.82rem; color:var(--muted);">Ear-safe Web Audio synth for Bluetooth EQ &amp; 0xB7 testing</span>
+      </div>
+      <div class="row">
+        <button class="btn sm" onclick="playToneTest(60)">60 Hz</button>
+        <button class="btn sm" onclick="playToneTest(120)">120 Hz</button>
+        <button class="btn sm" onclick="playToneTest(400)">400 Hz</button>
+        <button class="btn sm" onclick="playToneTest(1000)">1000 Hz</button>
+        <button class="btn sm" onclick="playSweepTest()">📈 Sweep 60→1.8k</button>
+        <button class="btn sm" onclick="playRampTest()">📶 Ramp 440 Hz</button>
+        <button class="btn sm primary" onclick="playFullToneTest()">▶ Full Test</button>
+        <button class="btn sm danger" onclick="stopToneTest()">⏹ Stop</button>
       </div>
     </section>
 
@@ -467,6 +492,114 @@ renderAlarms();
 fetch('/api/ping').then(r => r.json()).then(j => {
   document.getElementById('connState').textContent = j.connected ? 'RFCOMM Connected' : 'Connects on first command';
 }).catch(() => {});
+
+let toneCtx = null;
+let toneActiveOsc = null;
+let toneRunId = 0;
+
+function setToneStatus(msg) {
+  const el = document.getElementById('toneStatus');
+  if (el) el.textContent = msg;
+}
+
+function getToneCtx() {
+  if (!toneCtx) toneCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (toneCtx.state === 'suspended') toneCtx.resume();
+  return toneCtx;
+}
+
+function stopToneTest(quiet = false) {
+  toneRunId++;
+  if (toneActiveOsc) {
+    try { toneActiveOsc.stop(); } catch (e) {}
+    try { toneActiveOsc.disconnect(); } catch (e) {}
+    toneActiveOsc = null;
+  }
+  if (!quiet) setToneStatus('Stopped');
+}
+
+function runOscSegment(runId, { f0, f1, expFreq, a0, a1, durMs, label }) {
+  return new Promise(resolve => {
+    if (runId !== toneRunId) { resolve(false); return; }
+    const ctx = getToneCtx();
+    const t0 = ctx.currentTime + 0.015;
+    const dur = durMs / 1000;
+    const fade = Math.min(0.04, dur * 0.25);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f0, t0);
+    if (f1 && f1 !== f0) {
+      if (expFreq) osc.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+      else osc.frequency.linearRampToValueAtTime(f1, t0 + dur);
+    }
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(a0, t0 + fade);
+    if (a1 !== a0) {
+      gain.gain.linearRampToValueAtTime(a1, t0 + Math.max(fade + 0.01, dur - fade));
+    } else {
+      gain.gain.setValueAtTime(a0, t0 + Math.max(fade, dur - fade));
+    }
+    gain.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    toneActiveOsc = osc;
+    setToneStatus(label);
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (toneActiveOsc === osc) toneActiveOsc = null;
+      try { osc.disconnect(); } catch (e) {}
+      try { gain.disconnect(); } catch (e) {}
+      resolve(runId === toneRunId);
+    };
+    osc.onended = finish;
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+    setTimeout(finish, durMs + 60);
+  });
+}
+
+function sleepTone(runId, ms) {
+  return new Promise(resolve => setTimeout(() => resolve(runId === toneRunId), ms));
+}
+
+async function playToneTest(hz) {
+  stopToneTest(true);
+  const id = toneRunId;
+  await runOscSegment(id, { f0: hz, a0: 0.22, a1: 0.22, durMs: 1600, label: `Playing ${hz} Hz (1.6 s)` });
+  if (id === toneRunId) setToneStatus(`Finished ${hz} Hz`);
+}
+
+async function playSweepTest() {
+  stopToneTest(true);
+  const id = toneRunId;
+  await runOscSegment(id, { f0: 60, f1: 1800, expFreq: true, a0: 0.22, a1: 0.22, durMs: 5000, label: 'Sweep 60 Hz → 1.8 kHz (5.0 s)' });
+  if (id === toneRunId) setToneStatus('Finished 60 → 1.8k sweep');
+}
+
+async function playRampTest() {
+  stopToneTest(true);
+  const id = toneRunId;
+  await runOscSegment(id, { f0: 440, a0: 0.02, a1: 0.35, durMs: 3500, label: 'Level Ramp 440 Hz (0.02 → 0.35)' });
+  if (id === toneRunId) setToneStatus('Finished 440 Hz ramp');
+}
+
+async function playFullToneTest() {
+  stopToneTest(true);
+  const id = toneRunId;
+  const tones = [60, 120, 400, 1000];
+  for (let i = 0; i < tones.length; i++) {
+    const hz = tones[i];
+    if (!(await runOscSegment(id, { f0: hz, a0: 0.22, a1: 0.22, durMs: 1600, label: `[${i + 1}/6] ${hz} Hz (1.6 s)` }))) return;
+    if (!(await sleepTone(id, 350))) return;
+  }
+  if (!(await runOscSegment(id, { f0: 60, f1: 1800, expFreq: true, a0: 0.22, a1: 0.22, durMs: 5000, label: '[5/6] Sweep 60 → 1.8 kHz (5.0 s)' }))) return;
+  if (!(await sleepTone(id, 450))) return;
+  if (!(await runOscSegment(id, { f0: 440, a0: 0.02, a1: 0.35, durMs: 3500, label: '[6/6] Level Ramp 440 Hz (3.5 s)' }))) return;
+  if (id === toneRunId) setToneStatus('✅ Full 6-segment test complete');
+}
 </script>
 </body>
 </html>

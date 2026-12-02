@@ -1,12 +1,13 @@
 """Standalone 0x49 multi-frame animation uploader (Terminal -> Curtain -> Pulsing DINGIR)."""
 from __future__ import annotations
 
+import math
 import random
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..config import load_config
+from ..config import load_config, save_custom_viz_slot
 from ..core.protocol import DitooConnection, Pixel
-from ..visuals import frame_c64_starfield, frame_dingir, load_sprite_frames
+from ..visuals import frame_c64_starfield, frame_dingir, frame_kitt, load_sprite_frames
 
 
 def build_dingir_boot_frames() -> List[Tuple[List[Pixel], int]]:
@@ -219,13 +220,81 @@ def build_bruce_fight_frames() -> List[Tuple[List[Pixel], int]]:
     return frames
 
 
+def build_sound_reactive_test_frames() -> List[Tuple[List[Pixel], int]]:
+    """Build 16 vivid audio-level frames (0..15) for 0xB7 standalone sound-reactive mode.
+
+    Each frame renders a rising neon volcano/EQ pyramid plus a top-row level bar (x=0..level)
+    so it is immediately obvious which frame index (0..15) the DitooPro selects with music.
+    """
+    frames: List[Tuple[List[Pixel], int]] = []
+    for level in range(16):
+        px: List[Pixel] = [(2, 2, 10)] * 256
+        # Top-row frame index ruler: dim cyan trail 0..level with bright white tip at x=level
+        for x in range(level + 1):
+            px[x] = (255, 255, 255) if x == level else (0, 95, 130)
+
+        for x in range(16):
+            dist = abs(x - 7.5) / 7.5
+            wave = 1.0 - 0.55 * (dist ** 1.35) + 0.12 * math.sin(x * 1.15 + level * 0.55)
+            col_h = max(1, min(14, int(round(1 + level * 0.88 * wave))))
+            for step in range(col_h):
+                y = 15 - step
+                if y <= 1:
+                    continue
+                ratio = step / 13.0
+                if level >= 11 and step >= col_h - 2 and dist < 0.35:
+                    color = (255, 245, 190)  # supernova core at high peaks
+                elif ratio < 0.28:
+                    color = (255, 35, 65)    # crimson base
+                elif ratio < 0.56:
+                    color = (255, 155, 20)   # amber/gold mid
+                elif ratio < 0.80:
+                    color = (35, 245, 130)   # neon green
+                else:
+                    color = (0, 235, 255)    # electric cyan peak
+                px[y * 16 + x] = color
+        frames.append((px, 500))
+    return frames
+
+
+def build_kitt_reactive_frames() -> List[Tuple[List[Pixel], int]]:
+    """Build 16 Knight Rider K.I.T.T. audio-level frames (0..15) for 0xB7 standalone mode.
+
+    Uses a balanced power curve so quiet/mid listening volumes sweep smoothly through
+    NORMAL -> AUTO -> PURSUIT while reserving overdrive highlights for frames 14..15.
+    """
+    frames: List[Tuple[List[Pixel], int]] = []
+    frames.append((frame_kitt(0.0, level=0.0, left=0.0, right=0.0, cruise_mode="normal"), 500))
+    for i in range(1, 16):
+        lv = min(1.0, (i / 14.5) ** 0.80)
+        side = min(1.0, lv * 0.96)
+        px = frame_kitt(i * 0.25, level=lv, left=side, right=side, cruise_mode="dynamic")
+        if i == 14:
+            for y in (4, 5, 6):
+                for x in (7, 8):
+                    px[y * 16 + x] = (255, 110, 60)
+        elif i == 15:
+            for y in (4, 5, 6):
+                for x in (7, 8):
+                    px[y * 16 + x] = (255, 140, 80)
+            for y in (7, 8, 10, 11, 13, 14):
+                for x in (1, 2, 13, 14):
+                    px[y * 16 + x] = (255, 50, 42)
+        frames.append((px, 500))
+    return frames
+
+
 def build_preset_frames(preset: str = "dingir") -> List[Tuple[List[Pixel], int]]:
-    """Build standalone 0x49 animation frames for a named preset."""
+    """Build standalone 0x49 / 0xB7 animation frames for a named preset."""
     p = preset.lower()
     if p == "dingir":
         return build_dingir_boot_frames()
     if p == "bruce-fight":
         return build_bruce_fight_frames()
+    if p == "reactive-pulse":
+        return build_sound_reactive_test_frames()
+    if p == "kitt":
+        return build_kitt_reactive_frames()
     if p == "starfield":
         return [(frame_c64_starfield(i * 0.14), 100) for i in range(24)]
     if p in SPRITE_PRESETS:
@@ -237,9 +306,34 @@ def build_preset_frames(preset: str = "dingir") -> List[Tuple[List[Pixel], int]]
 def upload_default_loop(cfg: Optional[Dict[str, Any]] = None, preset: str = "dingir") -> None:
     cfg = cfg or load_config()
     frames = build_preset_frames(preset)
-    conn = DitooConnection(cfg["mac"], brightness=int(cfg["brightness"]))
+    conn = DitooConnection(cfg["mac"], brightness=int(cfg["brightness"]), channel=int(cfg.get("channel", 0)))
     try:
         total = conn.upload_anim(frames)
         print(f"✅ Uploaded '{preset}' ({len(frames)} frames, {total} bytes) via 0x49 — Ditoo now loops standalone!", flush=True)
+    finally:
+        conn.close()
+
+
+def upload_sound_reactive_loop(
+    cfg: Optional[Dict[str, Any]] = None,
+    preset: str = "reactive-pulse",
+    slot: int = 2,
+) -> None:
+    cfg = cfg or load_config()
+    raw_frames = build_preset_frames(preset)
+    if len(raw_frames) != 16:
+        frames = [(raw_frames[(i * len(raw_frames)) // 16][0], 500) for i in range(16)]
+    else:
+        frames = raw_frames
+    viz_id = 11 + slot
+    conn = DitooConnection(cfg["mac"], brightness=int(cfg["brightness"]), channel=int(cfg.get("channel", 0)))
+    try:
+        total = conn.upload_sound_reactive(frames, slot=slot, activate_viz_id=viz_id)
+        label = "K.I.T.T." if preset.lower() == "kitt" else ("Reactive Pulse" if preset.lower() == "reactive-pulse" else preset)
+        save_custom_viz_slot(viz_id, slot, label, frames[min(len(frames) - 1, 10)][0])
+        print(
+            f"✅ Uploaded sound-reactive '{preset}' ({len(frames)} frames, {total} bytes) via 0xB7 (viz #{viz_id})!",
+            flush=True,
+        )
     finally:
         conn.close()

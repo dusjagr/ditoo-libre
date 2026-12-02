@@ -1,15 +1,19 @@
-"""Divoom Ditoo Bluetooth Classic RFCOMM Channel 1 binary protocol."""
+"""Divoom Ditoo / DitooPro Bluetooth Classic RFCOMM SPP binary protocol."""
 from __future__ import annotations
 
 import datetime
 import math
+import re
 import select
+import shutil
 import socket
 import struct
 import subprocess
 import threading
 import time
-from typing import Callable, Iterable, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+
+from ..config import detect_device_name
 
 Pixel = Tuple[int, int, int]
 
@@ -130,6 +134,31 @@ def build_anim_chunks(frames: Sequence[Tuple[Sequence[Pixel], int]], chunk_size:
     return total_len, packets
 
 
+def build_sound_reactive_chunks(
+    frames: Sequence[Tuple[Sequence[Pixel], int]],
+    slot: int = 2,
+    chunk_size: int = 200,
+) -> Tuple[int, List[bytes]]:
+    """Build wrapped 0xB7 packets for standalone sound-reactive custom animations."""
+    if not frames:
+        raise ValueError("No frames provided for sound-reactive upload")
+    frame_list = list(frames)
+    if len(frame_list) == 1:
+        frame_list = [frame_list[0], frame_list[0]]
+
+    all_bytes = bytearray()
+    for px, dur_ms in frame_list:
+        all_bytes.extend(encode_anim_frame_block(px, dur_ms))
+
+    total_len = len(all_bytes)
+    chunks = [bytes(all_bytes[i : i + chunk_size]) for i in range(0, total_len, chunk_size)]
+    packets = [
+        build_packet(struct.pack("<BBHB", 0xB7, slot & 0xFF, total_len, idx) + ch)
+        for idx, ch in enumerate(chunks)
+    ]
+    return total_len, packets
+
+
 def cmd_brightness(level: int) -> bytes:
     """Build brightness command packet (0..100)."""
     return build_packet(bytes([0x74, max(0, min(100, int(level)))]))
@@ -211,11 +240,34 @@ def cmd_visualizer(viz_id: int = 0) -> bytes:
     return build_packet(bytes([0x45, 0x04, viz_id & 0xFF]))
 
 
+def cmd_visualizer_ext(viz_id: int = 13) -> bytes:
+    """Switch DitooPro to extended/custom sound-reactive visualizer (e.g. 0x45 0x04 0x0D)."""
+    return build_packet(bytes([0x45, 0x04, viz_id & 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]))
+
+
 def cmd_scoreboard(red: int = 0, blue: int = 0) -> bytes:
     """Display native Red vs Blue Scoreboard (0x45 0x06 0x00 <red:u16> <blue:u16>)."""
     r_val = max(0, min(999, int(red)))
     b_val = max(0, min(999, int(blue)))
     return build_packet(bytes([0x45, 0x06, 0x00]) + struct.pack("<HH", r_val, b_val))
+
+
+def cmd_scoreboard_tool(red: int = 0, blue: int = 0) -> bytes:
+    """Display Red vs Blue Scoreboard via 0x72 tool opcode (supported on DitooPro)."""
+    r_val = max(0, min(999, int(red)))
+    b_val = max(0, min(999, int(blue)))
+    return build_packet(bytes([0x72, 0x01, 0x01]) + struct.pack("<HH", r_val, b_val))
+
+
+def cmd_keyboard(mode: str | int = "next") -> bytes:
+    """Cycle or toggle mechanical keyboard LED backlight (0x23 <0=prev, 1=next, 2=toggle>)."""
+    if isinstance(mode, str):
+        mapping = {"prev": 0x00, "previous": 0x00, "next": 0x01, "toggle": 0x02}
+        low = mode.strip().lower()
+        val = mapping[low] if low in mapping else int(low, 0)
+    else:
+        val = int(mode)
+    return build_packet(bytes([0x23, val & 0xFF]))
 
 
 def cmd_weather(temp_c: int = 20, weather_type: int = 1) -> bytes:
@@ -298,24 +350,134 @@ def cmd_sleep_sound(
     ]))
 
 
-def connect_channel_1(mac: str, retries: int = 3, timeout: float = 4.0) -> socket.socket:
-    """Connect strictly to RFCOMM Channel 1 (Serial Port 1). Never falls back to HFP Ch 3."""
+_SPP_CHANNEL_CACHE: Dict[str, int] = {}
+A2DP_SINK_UUID = "0000110b-0000-1000-8000-00805f9b34fb"
+
+
+def parse_sdptool_channel(output: str) -> Optional[int]:
+    """Extract RFCOMM channel integer from `sdptool search --bdaddr <mac> SP` output."""
+    m = re.search(r"\bChannel:\s*(\d+)", output)
+    return int(m.group(1)) if m else None
+
+
+def resolve_spp_channel(mac: str, explicit_channel: int = 0, device_name: str = "") -> int:
+    """Resolve Serial Port (0x1101) RFCOMM channel via SDP, with model-name fallback."""
+    if explicit_channel and int(explicit_channel) > 0:
+        return int(explicit_channel)
+    norm_mac = (mac or "").strip().upper()
+    if norm_mac in _SPP_CHANNEL_CACHE:
+        return _SPP_CHANNEL_CACHE[norm_mac]
+
+    if norm_mac and shutil.which("sdptool"):
+        try:
+            res = subprocess.run(
+                ["sdptool", "search", "--bdaddr", norm_mac, "SP"],
+                capture_output=True,
+                text=True,
+                timeout=4.0,
+            )
+            ch = parse_sdptool_channel(res.stdout)
+            if ch is not None and ch > 0:
+                _SPP_CHANNEL_CACHE[norm_mac] = ch
+                return ch
+        except Exception:
+            pass
+
+    name = (device_name or (detect_device_name(norm_mac) if norm_mac else "")).lower()
+    if "ditoopro" in name or "ditoo pro" in name or "ditoomic" in name:
+        ch = 2
+    else:
+        ch = 1
+    if norm_mac:
+        _SPP_CHANNEL_CACHE[norm_mac] = ch
+    return ch
+
+
+def ensure_classic_audio_profile(mac: str) -> bool:
+    """Attach Classic BT A2DP/AVRCP via BlueZ D-Bus if device only connected over BLE."""
+    if not mac or not mac.strip():
+        return False
+    try:
+        import dbus  # type: ignore
+
+        bus = dbus.SystemBus()
+        dev_path = f"/org/bluez/hci0/dev_{mac.strip().upper().replace(':', '_')}"
+        dev = dbus.Interface(bus.get_object("org.bluez", dev_path), "org.bluez.Device1")
+        dev.ConnectProfile(A2DP_SINK_UUID)
+        return True
+    except Exception:
+        return False
+
+
+def _has_bluez_audio_card(mac: str) -> bool:
+    """Return True if PipeWire/PulseAudio has an active bluez_card for `mac` (or pactl is absent)."""
+    if not mac or not shutil.which("pactl"):
+        return True
+    try:
+        res = subprocess.run(["pactl", "list", "cards", "short"], capture_output=True, text=True, timeout=2.0)
+        card_id = f"bluez_card.{mac.strip().upper().replace(':', '_')}"
+        return card_id in res.stdout
+    except Exception:
+        return True
+
+
+def _drain_socket_brief(sock: socket.socket, wait_s: float = 0.15) -> bytes:
+    """Drain any immediate ACK/status bytes (e.g. DitooPro 04 46 55 on brightness)."""
+    buf = bytearray()
+    deadline = time.monotonic() + wait_s
+    while True:
+        rem = deadline - time.monotonic()
+        if rem <= 0:
+            break
+        try:
+            r, _, _ = select.select([sock], [], [], rem)
+        except Exception:
+            break
+        if not r:
+            break
+        try:
+            chunk = sock.recv(1024)
+            if not chunk:
+                break
+            buf.extend(chunk)
+        except BlockingIOError:
+            break
+        except OSError:
+            break
+    return bytes(buf)
+
+
+def connect_spp(
+    mac: str,
+    channel: int = 0,
+    retries: int = 3,
+    timeout: float = 5.0,
+    settle_s: float = 0.55,
+) -> Tuple[socket.socket, int]:
+    """Connect to the Ditoo/DitooPro Serial Port RFCOMM channel with post-connect settle."""
     if not mac or not mac.strip():
         raise ValueError(
             "No Ditoo Bluetooth MAC configured or auto-detected. "
-            "Pair 'Ditoo-audio' via bluetoothctl, pass --mac XX:XX:XX:XX:XX:XX, or set DITOO_MAC."
+            "Pair 'Ditoo-audio' or 'DitooPro-Audio' via bluetoothctl, pass --mac XX:XX:XX:XX:XX:XX, or set DITOO_MAC."
         )
     if not hasattr(socket, "AF_BLUETOOTH"):
         raise RuntimeError("Run with /usr/bin/python3 (system Python required for socket.AF_BLUETOOTH).")
+
+    ch = resolve_spp_channel(mac, explicit_channel=channel)
+    if not _has_bluez_audio_card(mac):
+        if ensure_classic_audio_profile(mac):
+            time.sleep(0.6)
     last_err: Optional[Exception] = None
     for attempt in range(retries):
         s = None
         try:
             s = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
             s.settimeout(timeout)
-            s.connect((mac, 1))
-            print(f"Connected to Ditoo {mac} on RFCOMM channel 1!", flush=True)
-            return s
+            s.connect((mac, ch))
+            if settle_s > 0:
+                time.sleep(settle_s)
+            print(f"Connected to Ditoo {mac} on RFCOMM channel {ch}!", flush=True)
+            return s, ch
         except OSError as exc:
             last_err = exc
             if s is not None:
@@ -325,15 +487,23 @@ def connect_channel_1(mac: str, retries: int = 3, timeout: float = 4.0) -> socke
                     pass
             if attempt + 1 < retries:
                 time.sleep(0.8)
-    raise ConnectionError(f"Could not connect to Ditoo {mac} on channel 1: {last_err}")
+    raise ConnectionError(f"Could not connect to Ditoo {mac} on channel {ch}: {last_err}")
+
+
+def connect_channel_1(mac: str, retries: int = 3, timeout: float = 5.0, channel: int = 0) -> socket.socket:
+    """Backwards-compatible wrapper around connect_spp() returning only the socket."""
+    sock, _ = connect_spp(mac, channel=channel, retries=retries, timeout=timeout)
+    return sock
 
 
 class DitooConnection:
-    """Thread-safe RFCOMM Channel 1 manager with guarded SD->BT wake and auto-reconnect."""
+    """Thread-safe RFCOMM SPP manager with guarded SD->BT wake, A2DP attach, and auto-reconnect."""
 
-    def __init__(self, mac: str, brightness: int = 95) -> None:
+    def __init__(self, mac: str, brightness: int = 95, channel: int = 0) -> None:
         self.mac = mac
         self.brightness = brightness
+        self.channel = int(channel or 0)
+        self.active_channel: Optional[int] = None
         self.lock = threading.Lock()
         self.sock: Optional[socket.socket] = None
 
@@ -344,26 +514,28 @@ class DitooConnection:
     def connect(self, ensure_bt_if_no_avrcp: bool = False, has_avrcp_fn: Optional[Callable[[], bool]] = None) -> None:
         with self.lock:
             self._close_unlocked()
-            s = connect_channel_1(self.mac)
+            s, ch = connect_spp(self.mac, channel=self.channel)
+            self.active_channel = ch
             if ensure_bt_if_no_avrcp and has_avrcp_fn and not has_avrcp_fn():
-                print("📀 Ditoo not in BT/AVRCP mode — sending 0x05 0x00 & connecting BT Audio...", flush=True)
+                print("📀 Ditoo not in BT/AVRCP mode — sending 0x05 0x00 & attaching Classic BT Audio...", flush=True)
                 s.sendall(cmd_channel("bt"))
                 time.sleep(0.8)
-                try:
-                    subprocess.run(
-                        ["bluetoothctl", "connect", self.mac],
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                        timeout=5,
-                    )
-                except Exception:
-                    pass
+                if not ensure_classic_audio_profile(self.mac):
+                    try:
+                        subprocess.run(
+                            ["bluetoothctl", "connect", self.mac],
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                            timeout=5,
+                        )
+                    except Exception:
+                        pass
                 for _ in range(12):
                     time.sleep(0.25)
                     if has_avrcp_fn():
                         break
             s.sendall(cmd_brightness(self.brightness))
-            time.sleep(0.08)
+            _drain_socket_brief(s, 0.15)
             s.setblocking(False)
             self.sock = s
 
@@ -401,14 +573,48 @@ class DitooConnection:
             with self.lock:
                 try:
                     if self.sock is None:
-                        s = connect_channel_1(self.mac)
+                        s, ch = connect_spp(self.mac, channel=self.channel)
+                        self.active_channel = ch
                         s.sendall(cmd_brightness(self.brightness))
-                        time.sleep(0.08)
+                        _drain_socket_brief(s, 0.15)
                         s.setblocking(False)
                         self.sock = s
                     for pkt in pkts:
                         self.sock.sendall(pkt)
                         time.sleep(delay_s)
+                    time.sleep(0.35)
+                    return total_len
+                except Exception:
+                    self._close_unlocked()
+                    if attempt == 1:
+                        raise
+        return total_len
+
+    def upload_sound_reactive(
+        self,
+        frames: Sequence[Tuple[Sequence[Pixel], int]],
+        slot: int = 2,
+        activate_viz_id: int = 13,
+        delay_s: float = 0.05,
+    ) -> int:
+        """Upload 0xB7 sound-reactive frames and switch to custom visualizer slot (e.g. 0x0D)."""
+        total_len, pkts = build_sound_reactive_chunks(frames, slot=slot)
+        for attempt in range(2):
+            with self.lock:
+                try:
+                    if self.sock is None:
+                        s, ch = connect_spp(self.mac, channel=self.channel)
+                        self.active_channel = ch
+                        s.sendall(cmd_brightness(self.brightness))
+                        _drain_socket_brief(s, 0.15)
+                        s.setblocking(False)
+                        self.sock = s
+                    for pkt in pkts:
+                        self.sock.sendall(pkt)
+                        time.sleep(delay_s)
+                    time.sleep(0.15)
+                    self.sock.sendall(cmd_visualizer_ext(activate_viz_id))
+                    time.sleep(0.35)
                     return total_len
                 except Exception:
                     self._close_unlocked()
@@ -426,12 +632,14 @@ class DitooConnection:
             self._close_unlocked()
         while not stop_event.is_set():
             try:
-                s = connect_channel_1(self.mac, retries=1)
+                s, ch = connect_spp(self.mac, channel=self.channel, retries=1)
+                self.active_channel = ch
                 need_bt = bool(has_avrcp_fn and not has_avrcp_fn())
                 if need_bt:
                     s.sendall(cmd_channel("bt"))
                     time.sleep(0.2)
                 s.sendall(cmd_brightness(self.brightness))
+                _drain_socket_brief(s, 0.15)
                 s.setblocking(False)
                 with self.lock:
                     self.sock = s

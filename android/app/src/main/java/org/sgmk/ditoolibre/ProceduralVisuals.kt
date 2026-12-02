@@ -15,7 +15,7 @@ object ProceduralVisuals {
 
     val ALL_PREVIEW_KINDS: List<String> = listOf(
         "dingir", "storm_dingir", "petri", "fire", "plankton",
-        "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield",
+        "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield", "kitt",
     )
 
     private fun rgb(r: Int, g: Int, b: Int): Int =
@@ -93,6 +93,7 @@ object ProceduralVisuals {
         "hal9000" -> frameHal9000(t, talking = false)
         "bruce" -> frameBruce(t)
         "starfield" -> frameC64Starfield(t)
+        "kitt" -> frameKitt(t)
         else -> frameDingir(t)
     }
 
@@ -429,5 +430,138 @@ object ProceduralVisuals {
             }
         }
         return IntArray(256) { i -> rgb(rs[i], gs[i], bs[i]) }
+    }
+
+    fun frameKitt(
+        t: Double,
+        level: Double? = null,
+        left: Double? = null,
+        right: Double? = null,
+        cruiseMode: String = "normal",
+    ): IntArray {
+        val cLvl = if (level == null) {
+            val syllable = abs(sin(t * 7.8) * 0.65 + sin(t * 13.4) * 0.35)
+            val gate = 0.25 + 0.75 * max(0.0, sin(t * 1.9 + 0.4 * sin(t * 0.7)))
+            (syllable * gate).coerceIn(0.05, 1.0)
+        } else {
+            level.coerceIn(0.0, 1.0)
+        }
+        val lLvl = if (left == null) cLvl * 0.68 else min(1.0, left.coerceIn(0.0, 1.0) * 0.78)
+        val rLvl = if (right == null) cLvl * 0.68 else min(1.0, right.coerceIn(0.0, 1.0) * 0.78)
+
+        val buf = IntArray(256)
+        val podRows = arrayOf(
+            1 to rgb(230, 190, 20),
+            4 to rgb(230, 190, 20),
+            7 to rgb(235, 22, 28),
+            10 to rgb(235, 22, 28),
+            13 to rgb(235, 22, 28),
+        )
+        val podXs = intArrayOf(1, 2, 13, 14)
+        for ((y0, col) in podRows) {
+            for (dy in 0..1) {
+                for (x in podXs) {
+                    buf[(y0 + dy) * 16 + x] = col
+                }
+            }
+        }
+
+        fun drawVoiceCol(xs: IntArray, amp: Double) {
+            val reach = (amp * 5.0).roundToInt()
+            for (y in 0 until 11) {
+                val dist = abs(y - 5)
+                val color = if (amp > 0.03 && dist <= reach) {
+                    when {
+                        dist == 0 -> rgb(255, 65, 45)
+                        dist == reach && amp < 0.92 -> rgb(165, 0, 10)
+                        else -> rgb(255, 0, 10)
+                    }
+                } else {
+                    rgb(16, 0, 2)
+                }
+                for (x in xs) {
+                    buf[y * 16 + x] = color
+                }
+            }
+        }
+
+        drawVoiceCol(intArrayOf(5), lLvl)
+        drawVoiceCol(intArrayOf(7, 8), cLvl)
+        drawVoiceCol(intArrayOf(10), rLvl)
+
+        val mode = cruiseMode.trim().lowercase()
+        val activeMode = if (mode == "dynamic") {
+            when {
+                cLvl >= 0.80 -> "pursuit"
+                cLvl >= 0.48 -> "auto"
+                else -> "normal"
+            }
+        } else {
+            mode
+        }
+        val (sideCol, lensCol) = when (activeMode) {
+            "pursuit" -> rgb(255, 45, 35) to rgb(255, 22, 24)
+            "auto" -> rgb(255, 195, 20) to rgb(255, 175, 15)
+            else -> rgb(185, 210, 35) to rgb(35, 230, 60)
+        }
+        for (y in 12..13) {
+            buf[y * 16 + 5] = sideCol
+            for (x in 7..10) buf[y * 16 + x] = lensCol
+        }
+        for (y in 14..15) {
+            buf[y * 16 + 5] = rgb(20, 22, 18)
+            for (x in 7..10) buf[y * 16 + x] = rgb(20, 18, 20)
+        }
+        return buf
+    }
+
+    fun buildSoundReactiveTestFrames(): List<Pair<IntArray, Int>> {
+        val frames = ArrayList<Pair<IntArray, Int>>(16)
+        for (level in 0 until 16) {
+            val px = IntArray(256) { rgb(2, 2, 10) }
+            for (x in 0..level) {
+                px[x] = if (x == level) rgb(255, 255, 255) else rgb(0, 95, 130)
+            }
+            for (x in 0 until 16) {
+                val dist = abs(x - 7.5) / 7.5
+                val wave = 1.0 - 0.55 * dist.pow(1.35) + 0.12 * sin(x * 1.15 + level * 0.55)
+                val colH = (1.0 + level * 0.88 * wave).roundToInt().coerceIn(1, 14)
+                for (step in 0 until colH) {
+                    val y = 15 - step
+                    if (y <= 1) continue
+                    val ratio = step / 13.0
+                    val color = when {
+                        level >= 11 && step >= colH - 2 && dist < 0.35 -> rgb(255, 245, 190)
+                        ratio < 0.28 -> rgb(255, 35, 65)
+                        ratio < 0.56 -> rgb(255, 155, 20)
+                        ratio < 0.80 -> rgb(35, 245, 130)
+                        else -> rgb(0, 235, 255)
+                    }
+                    px[y * 16 + x] = color
+                }
+            }
+            frames.add(px to 500)
+        }
+        return frames
+    }
+
+    fun buildKittReactiveFrames(): List<Pair<IntArray, Int>> {
+        val frames = ArrayList<Pair<IntArray, Int>>(16)
+        frames.add(frameKitt(0.0, level = 0.0, left = 0.0, right = 0.0, cruiseMode = "normal") to 500)
+        val podXs = intArrayOf(1, 2, 13, 14)
+        val podRedRows = intArrayOf(7, 8, 10, 11, 13, 14)
+        for (i in 1 until 16) {
+            val lv = min(1.0, (i / 14.5).pow(0.80))
+            val side = min(1.0, lv * 0.96)
+            val px = frameKitt(i * 0.25, level = lv, left = side, right = side, cruiseMode = "dynamic")
+            if (i == 14) {
+                for (y in 4..6) for (x in 7..8) px[y * 16 + x] = rgb(255, 110, 60)
+            } else if (i == 15) {
+                for (y in 4..6) for (x in 7..8) px[y * 16 + x] = rgb(255, 140, 80)
+                for (y in podRedRows) for (x in podXs) px[y * 16 + x] = rgb(255, 50, 42)
+            }
+            frames.add(px to 500)
+        }
+        return frames
     }
 }

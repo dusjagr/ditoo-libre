@@ -11,3 +11,5 @@ android/build/
 android/app/build/
 android/.idea/
 *.iml
+android/report/
+android/bugreport-*.zip

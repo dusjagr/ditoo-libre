@@ -38,6 +38,17 @@
   }
   .btn:hover { border-color: var(--cyan); color: #fff; }
   .btn.primary { background: linear-gradient(135deg, #00c4b4, #008b8b); border-color: var(--cyan); color: #051618; font-weight: 700; }
+  .slot-select {
+    background: #1b1736; color: var(--text); border: 1px solid var(--border);
+    padding: 8px 10px; border-radius: 9px; font-size: 0.86rem; cursor: pointer;
+  }
+  .slot-select:hover, .slot-select:focus { border-color: var(--cyan); outline: none; }
+  .tone-bar {
+    background: #18152e; border: 1px solid var(--border); border-radius: 11px;
+    padding: 10px 12px; margin-bottom: 12px;
+  }
+  .tone-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .btn.sm { padding: 6px 10px; font-size: 0.8rem; border-radius: 7px; }
   .pill {
     padding: 6px 12px; border-radius: 999px; font-size: 0.82rem;
     background: #1a1630; border: 1px solid var(--border); color: var(--muted);
@@ -119,13 +130,14 @@
   <header>
     <div>
       <h1>ditoo-libre · Live Hub</h1>
-      <div class="sub">Open-source Linux &amp; Android RFCOMM Ch.1 interface for the Divoom Ditoo</div>
+      <div class="sub">Open-source Linux &amp; Android RFCOMM SPP interface for the Divoom Ditoo &amp; DitooPro</div>
     </div>
     <div class="actions">
       <span id="connPill" class="pill">Checking hub…</span>
       <a class="btn" href="/controls">🎛️ Controls &amp; Alarms</a>
       <a class="btn" href="/bruce">🥋 Bruce Lee</a>
       <a class="btn primary" href="/fire">🔥 Fire</a>
+      <a class="btn" href="/kitt">🚗 K.I.T.T.</a>
       <a class="btn" href="/23q">🔮 23Q</a>
     </div>
   </header>
@@ -149,19 +161,40 @@
         <button class="btn" onclick="showClock()">🕒 Clock</button>
         <button class="btn" onclick="stopAuto()">⏹ Stop</button>
         <button class="btn primary" id="uploadBtn" onclick="uploadSelectedLoop()">🎞️ Upload Loop (0x49)</button>
+        <div style="display:flex; gap:6px; align-items:center; justify-content:center; flex-wrap:wrap; width:100%; margin-top:4px;">
+          <select id="reactiveSlotSelect" class="slot-select" title="Target standalone 0xB7 flash slot"></select>
+          <button class="btn" id="uploadReactiveTestBtn" onclick="uploadSoundReactiveTest()">🔊 Test Pulse (0xB7)</button>
+          <button class="btn" id="uploadReactiveSelectedBtn" onclick="uploadSelectedSoundReactive()">🎵 Upload Selected (0xB7)</button>
+        </div>
       </div>
     </section>
 
     <section class="panel">
       <div class="tab-bar">
         <div class="tabs">
-          <button id="tabPremade" class="tab-btn active" onclick="switchTab('premade', true)">📡 Streamed Visuals (12)</button>
-          <button id="tabViz" class="tab-btn" onclick="switchTab('viz', true)">🎵 Original Audio-Reactive Visuals (12)</button>
+          <button id="tabPremade" class="tab-btn active" onclick="switchTab('premade', true)">📡 Streamed Visuals (13)</button>
+          <button id="tabViz" class="tab-btn" onclick="switchTab('viz', true)">🎵 Audio-Reactive Visuals (28)</button>
         </div>
-        <div class="hint" id="tabHint">Our own 16×16 visuals streamed over BT (not audio-reactive) · ☼ Sun or ◀/▶ cycles (+ Clock)</div>
+        <div class="hint" id="tabHint">Our own 16×16 visuals streamed over BT (K.I.T.T. is live audio-reactive!) · ☼ Sun or ◀/▶ cycles (+ Clock)</div>
       </div>
 
       <div id="premadeGrid" class="presets"></div>
+      <div id="toneToolbar" class="tone-bar hidden">
+        <div class="tone-row" style="justify-content:space-between; margin-bottom:7px;">
+          <span style="font-size:0.84rem; font-weight:700; color:var(--gold);">🧪 Test Tones &amp; Sweep (60 Hz – 1.8 kHz)</span>
+          <span id="toneStatus" class="hint">Ear-safe Web Audio synth (play over BT to test #0–#27)</span>
+        </div>
+        <div class="tone-row">
+          <button class="btn sm" onclick="playToneTest(60)">60 Hz</button>
+          <button class="btn sm" onclick="playToneTest(120)">120 Hz</button>
+          <button class="btn sm" onclick="playToneTest(400)">400 Hz</button>
+          <button class="btn sm" onclick="playToneTest(1000)">1000 Hz</button>
+          <button class="btn sm" onclick="playSweepTest()">📈 Sweep 60→1.8k</button>
+          <button class="btn sm" onclick="playRampTest()">📶 Ramp 440 Hz</button>
+          <button class="btn sm primary" onclick="playFullToneTest()">▶ Full Test</button>
+          <button class="btn sm" onclick="stopToneTest()">⏹ Stop</button>
+        </div>
+      </div>
       <div id="vizGrid" class="presets hidden"></div>
     </section>
   </div>
@@ -184,7 +217,8 @@ const PRESET_LABELS = {
   plasma_copper: "Copper Plasma",
   hal9000: "HAL 9000",
   bruce: "Bruce Lee C64",
-  starfield: "C64 Starfield"
+  starfield: "C64 Starfield",
+  kitt: "K.I.T.T. (Audio)"
 };
 const PRESET_KEYS = Object.keys(PRESET_LABELS);
 
@@ -329,11 +363,43 @@ const VIZ_LIST = [
   }}
 ];
 
+const CUSTOM_MAX_SLOT = 16;
+const CUSTOM_PALETTES = [
+  ['#ff2341', '#ff9b14', '#23f582', '#00ebff'],
+  ['#9b0014', '#ff2028', '#ff6b35', '#f5b82e'],
+  ['#4f46e5', '#00a8ff', '#00f0dc', '#a7f3d0'],
+  ['#db2777', '#f43f5e', '#fb923c', '#fde047'],
+];
+for (let slot = 1; slot <= CUSTOM_MAX_SLOT; slot++) {
+  const id = 11 + slot;
+  const pal = CUSTOM_PALETTES[(slot - 1) % CUSTOM_PALETTES.length];
+  VIZ_LIST.push({
+    id,
+    slot,
+    name: `Custom Slot ${slot} (0xB7)`,
+    draw: (p) => {
+      for (let x = 0; x < 16; x++) {
+        const h = Math.max(2, Math.round(11 - Math.abs(x - 7.5) * 1.1 + ((x + slot) % 3)));
+        for (let step = 0; step < Math.min(12, h); step++) {
+          const y = 15 - step;
+          const c = step < 3 ? pal[0] : (step < 6 ? pal[1] : (step < 9 ? pal[2] : pal[3]));
+          p(x, y, c);
+        }
+      }
+      // Binary/row slot marker along top row
+      for (let i = 0; i < slot; i++) {
+        p(i % 16, i < 8 ? 0 : 1, '#fff5be');
+      }
+    }
+  });
+}
+
 let activeTab = 'premade'; // 'premade' | 'viz'
 let selectedKind = 'dingir';
 let activeVizIdx = 0;
 let showingClock = false;
 let latestFrames = {};
+let customSlotCache = {};
 
 function draw16(canvas, pixels) {
   if (!pixels || pixels.length !== 256) return;
@@ -350,6 +416,11 @@ function draw16(canvas, pixels) {
 }
 
 function drawVizCanvas(canvas, vizObj) {
+  const cached = customSlotCache[vizObj.id];
+  if (cached && cached.pixels) {
+    draw16(canvas, cached.pixels);
+    return;
+  }
   const cx = canvas.getContext('2d');
   cx.fillStyle = '#050408';
   cx.fillRect(0, 0, 16, 16);
@@ -359,6 +430,60 @@ function drawVizCanvas(canvas, vizObj) {
       cx.fillRect(x, y, 1, 1);
     }
   });
+}
+
+function getVizDisplayName(vizObj) {
+  const cached = customSlotCache[vizObj.id];
+  if (cached && cached.label) return `${cached.label} (0xB7)`;
+  return vizObj.name;
+}
+
+function populateSlotSelect() {
+  const sel = document.getElementById('reactiveSlotSelect');
+  if (!sel) return;
+  const prevVal = sel.value || '2';
+  sel.innerHTML = '';
+  for (let slot = 1; slot <= CUSTOM_MAX_SLOT; slot++) {
+    const vid = 11 + slot;
+    const cached = customSlotCache[vid];
+    const opt = document.createElement('option');
+    opt.value = String(slot);
+    opt.textContent = cached && cached.label
+      ? `Slot ${slot} (#${vid} · ${cached.label})`
+      : `Slot ${slot} (#${vid})`;
+    sel.appendChild(opt);
+  }
+  sel.value = prevVal;
+}
+
+function applyCustomSlots(slotsObj) {
+  if (!slotsObj || typeof slotsObj !== 'object') return;
+  for (const [k, entry] of Object.entries(slotsObj)) {
+    const vid = Number(k);
+    if (!Number.isFinite(vid) || !entry) continue;
+    customSlotCache[vid] = { label: entry.label || '', pixels: entry.pixels || null };
+    const card = document.getElementById('viz_' + vid);
+    const v = VIZ_LIST.find(item => item.id === vid);
+    if (card && v) {
+      const cv = card.querySelector('canvas');
+      if (cv) drawVizCanvas(cv, v);
+      const nm = card.querySelector('.name');
+      if (nm) nm.textContent = getVizDisplayName(v);
+    }
+    if (activeTab === 'viz' && VIZ_LIST[activeVizIdx]?.id === vid && v) {
+      drawVizCanvas(document.getElementById('liveCanvas'), v);
+      document.getElementById('liveMeta').textContent = `🎵 Music Viz #${v.id} · ${getVizDisplayName(v)}`;
+    }
+  }
+  populateSlotSelect();
+}
+
+async function refreshCustomSlots() {
+  try {
+    const r = await fetch('/api/custom_viz');
+    const j = await r.json();
+    if (j.ok && j.slots) applyCustomSlots(j.slots);
+  } catch (e) {}
 }
 
 // Build Premade grid
@@ -374,16 +499,18 @@ for (const [kind, label] of Object.entries(PRESET_LABELS)) {
 
 // Build Music Visualizers grid
 const vizGrid = document.getElementById('vizGrid');
+document.getElementById('tabViz').textContent = `🎵 Audio-Reactive Visuals (${VIZ_LIST.length})`;
 for (let idx = 0; idx < VIZ_LIST.length; idx++) {
   const v = VIZ_LIST[idx];
   const card = document.createElement('div');
   card.className = 'preset-card';
   card.id = 'viz_' + v.id;
-  card.innerHTML = `<canvas width="16" height="16"></canvas><div class="name">${v.name}</div><div class="sub-id">#${v.id}</div>`;
+  card.innerHTML = `<canvas width="16" height="16"></canvas><div class="name">${getVizDisplayName(v)}</div><div class="sub-id">#${v.id}</div>`;
   drawVizCanvas(card.querySelector('canvas'), v);
   card.onclick = () => selectViz(idx);
   vizGrid.appendChild(card);
 }
+populateSlotSelect();
 
 function setActivePremadeCard(kind) {
   if (kind) selectedKind = kind;
@@ -406,10 +533,12 @@ function switchTab(tab, triggerOnDitoo = false) {
   document.getElementById('tabViz').classList.toggle('active', tab === 'viz');
   premadeGrid.classList.toggle('hidden', tab !== 'premade');
   vizGrid.classList.toggle('hidden', tab !== 'viz');
+  document.getElementById('toneToolbar')?.classList.toggle('hidden', tab !== 'viz');
   document.getElementById('uploadBtn').classList.toggle('hidden', tab !== 'premade');
   document.getElementById('tabHint').textContent = tab === 'premade'
-    ? 'Our own 16×16 visuals streamed over BT (not audio-reactive) · ☼ Sun or ◀/▶ cycles (+ Clock)'
-    : 'Original built-in Ditoo ROM visuals played internally (audio-reactive) · ☼ Sun or ◀/▶ cycles (+ Clock)';
+    ? 'Our own 16×16 visuals streamed over BT (K.I.T.T. is live audio-reactive!) · ☼ Sun or ◀/▶ cycles (+ Clock)'
+    : 'Built-in ROM (#0–#11) + Custom 0xB7 flash slots (#12–#27, audio-reactive) · ☼ Sun or ◀/▶ cycles (+ Clock)';
+  if (tab === 'viz') refreshCustomSlots();
   if (triggerOnDitoo) {
     if (tab === 'premade') sendPreset(selectedKind, PRESET_LABELS[selectedKind]);
     else selectViz(activeVizIdx);
@@ -443,7 +572,7 @@ async function selectViz(idx) {
   setActiveVizCard(idx);
   const v = VIZ_LIST[activeVizIdx];
   drawVizCanvas(document.getElementById('liveCanvas'), v);
-  document.getElementById('liveMeta').textContent = `🎵 Music Viz #${v.id} · ${v.name}`;
+  document.getElementById('liveMeta').textContent = `🎵 Music Viz #${v.id} · ${getVizDisplayName(v)}`;
   try {
     const r = await fetch('/api/cmd', {
       method: 'POST',
@@ -573,6 +702,88 @@ async function uploadSelectedLoop() {
   }
 }
 
+function cacheCustomUpload(uj) {
+  if (!uj || !uj.viz_id) return;
+  applyCustomSlots({
+    [uj.viz_id]: { slot: uj.slot, viz_id: uj.viz_id, label: uj.label || 'Custom', pixels: uj.preview || null }
+  });
+}
+
+async function uploadSoundReactiveTest() {
+  const slot = Number(document.getElementById('reactiveSlotSelect')?.value || 2);
+  document.getElementById('liveMeta').textContent = `Uploading 16-frame Reactive Pulse to Slot ${slot} (0xB7)…`;
+  try {
+    const up = await fetch('/api/sound_reactive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preset: 'reactive-pulse', slot, label: 'Reactive Pulse' })
+    });
+    const uj = await up.json();
+    if (uj.ok) {
+      cacheCustomUpload(uj);
+      activeTab = 'viz';
+      switchTab('viz', false);
+      const idx = VIZ_LIST.findIndex(v => v.id === uj.viz_id);
+      if (idx >= 0) {
+        setActiveVizCard(idx);
+        drawVizCanvas(document.getElementById('liveCanvas'), VIZ_LIST[idx]);
+      }
+      document.getElementById('liveMeta').textContent =
+        `🔊 Uploaded Reactive Pulse (${uj.frames} frames, ${uj.bytes} B) -> Slot ${uj.slot} / Viz #${uj.viz_id}!`;
+    } else {
+      document.getElementById('liveMeta').textContent = `❌ ${uj.error || 'Sound-reactive upload failed'}`;
+    }
+  } catch (e) {
+    document.getElementById('liveMeta').textContent = '❌ Sound-reactive upload failed';
+  }
+}
+
+async function uploadSelectedSoundReactive() {
+  const kind = selectedKind || 'dingir';
+  const label = PRESET_LABELS[kind] || kind;
+  const slot = Number(document.getElementById('reactiveSlotSelect')?.value || 2);
+  try {
+    let bodyObj;
+    if (kind === 'kitt') {
+      document.getElementById('liveMeta').textContent = `Uploading supercharged K.I.T.T. to Slot ${slot} (0xB7)…`;
+      bodyObj = { preset: 'kitt', slot, label: 'K.I.T.T.' };
+    } else {
+      document.getElementById('liveMeta').textContent = `Capturing 16 frames of ${label} for Slot ${slot} (0xB7)…`;
+      const frames = [];
+      for (let i = 0; i < 16; i++) {
+        const r = await fetch('/api/preview?kind=' + encodeURIComponent(kind));
+        const j = await r.json();
+        if (j.pixels) frames.push(j.pixels);
+        await new Promise(res => setTimeout(res, 75));
+      }
+      document.getElementById('liveMeta').textContent = `Uploading ${label} to Slot ${slot} (0xB7)…`;
+      bodyObj = { frames, duration_ms: 500, slot, label };
+    }
+    const up = await fetch('/api/sound_reactive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyObj)
+    });
+    const uj = await up.json();
+    if (uj.ok) {
+      cacheCustomUpload(uj);
+      activeTab = 'viz';
+      switchTab('viz', false);
+      const idx = VIZ_LIST.findIndex(v => v.id === uj.viz_id);
+      if (idx >= 0) {
+        setActiveVizCard(idx);
+        drawVizCanvas(document.getElementById('liveCanvas'), VIZ_LIST[idx]);
+      }
+      document.getElementById('liveMeta').textContent =
+        `🎵 Uploaded ${uj.label || label} (${uj.frames} frames, ${uj.bytes} B) -> Slot ${uj.slot} / Viz #${uj.viz_id}!`;
+    } else {
+      document.getElementById('liveMeta').textContent = `❌ ${uj.error || 'Sound-reactive upload failed'}`;
+    }
+  } catch (e) {
+    document.getElementById('liveMeta').textContent = '❌ Sound-reactive upload failed';
+  }
+}
+
 // Keyboard navigation
 window.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') { e.preventDefault(); cycleActive(-1); }
@@ -614,7 +825,9 @@ async function poll() {
     const live = await liveRes.json();
     const prev = await prevRes.json();
     const pill = document.getElementById('connPill');
-    pill.textContent = live.connected ? 'Ditoo Connected (RFCOMM Ch.1)' : 'Hub Ready (connects on send)';
+    pill.textContent = live.connected
+      ? `Ditoo Connected (RFCOMM Ch.${live.channel || 'SPP'})`
+      : 'Hub Ready (connects on send)';
     pill.className = 'pill ' + (live.connected ? 'ok' : '');
     if (activeTab === 'premade' && live.pixels && live.state === 'PLAYING') {
       draw16(document.getElementById('liveCanvas'), live.pixels);
@@ -637,6 +850,115 @@ async function poll() {
   }
 }
 
+// Ear-safe Web Audio Test Tones & Sweep (60 Hz - 1.8 kHz)
+let toneCtx = null;
+let toneActiveOsc = null;
+let toneRunId = 0;
+
+function setToneStatus(msg) {
+  const el = document.getElementById('toneStatus');
+  if (el) el.textContent = msg;
+}
+
+function getToneCtx() {
+  if (!toneCtx) toneCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (toneCtx.state === 'suspended') toneCtx.resume();
+  return toneCtx;
+}
+
+function stopToneTest(quiet = false) {
+  toneRunId++;
+  if (toneActiveOsc) {
+    try { toneActiveOsc.stop(); } catch (e) {}
+    try { toneActiveOsc.disconnect(); } catch (e) {}
+    toneActiveOsc = null;
+  }
+  if (!quiet) setToneStatus('Stopped');
+}
+
+function runOscSegment(runId, { f0, f1, expFreq, a0, a1, durMs, label }) {
+  return new Promise(resolve => {
+    if (runId !== toneRunId) { resolve(false); return; }
+    const ctx = getToneCtx();
+    const t0 = ctx.currentTime + 0.015;
+    const dur = durMs / 1000;
+    const fade = Math.min(0.04, dur * 0.25);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f0, t0);
+    if (f1 && f1 !== f0) {
+      if (expFreq) osc.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+      else osc.frequency.linearRampToValueAtTime(f1, t0 + dur);
+    }
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(a0, t0 + fade);
+    if (a1 !== a0) {
+      gain.gain.linearRampToValueAtTime(a1, t0 + Math.max(fade + 0.01, dur - fade));
+    } else {
+      gain.gain.setValueAtTime(a0, t0 + Math.max(fade, dur - fade));
+    }
+    gain.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    toneActiveOsc = osc;
+    setToneStatus(label);
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (toneActiveOsc === osc) toneActiveOsc = null;
+      try { osc.disconnect(); } catch (e) {}
+      try { gain.disconnect(); } catch (e) {}
+      resolve(runId === toneRunId);
+    };
+    osc.onended = finish;
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+    setTimeout(finish, durMs + 60);
+  });
+}
+
+function sleepTone(runId, ms) {
+  return new Promise(resolve => setTimeout(() => resolve(runId === toneRunId), ms));
+}
+
+async function playToneTest(hz) {
+  stopToneTest(true);
+  const id = toneRunId;
+  await runOscSegment(id, { f0: hz, a0: 0.22, a1: 0.22, durMs: 1600, label: `Playing ${hz} Hz (1.6 s)` });
+  if (id === toneRunId) setToneStatus(`Finished ${hz} Hz`);
+}
+
+async function playSweepTest() {
+  stopToneTest(true);
+  const id = toneRunId;
+  await runOscSegment(id, { f0: 60, f1: 1800, expFreq: true, a0: 0.22, a1: 0.22, durMs: 5000, label: 'Sweep 60 Hz → 1.8 kHz (5.0 s)' });
+  if (id === toneRunId) setToneStatus('Finished 60 → 1.8k sweep');
+}
+
+async function playRampTest() {
+  stopToneTest(true);
+  const id = toneRunId;
+  await runOscSegment(id, { f0: 440, a0: 0.02, a1: 0.35, durMs: 3500, label: 'Level Ramp 440 Hz (0.02 → 0.35)' });
+  if (id === toneRunId) setToneStatus('Finished 440 Hz ramp');
+}
+
+async function playFullToneTest() {
+  stopToneTest(true);
+  const id = toneRunId;
+  const tones = [60, 120, 400, 1000];
+  for (let i = 0; i < tones.length; i++) {
+    const hz = tones[i];
+    if (!(await runOscSegment(id, { f0: hz, a0: 0.22, a1: 0.22, durMs: 1600, label: `[${i + 1}/6] ${hz} Hz (1.6 s)` }))) return;
+    if (!(await sleepTone(id, 350))) return;
+  }
+  if (!(await runOscSegment(id, { f0: 60, f1: 1800, expFreq: true, a0: 0.22, a1: 0.22, durMs: 5000, label: '[5/6] Sweep 60 → 1.8 kHz (5.0 s)' }))) return;
+  if (!(await sleepTone(id, 450))) return;
+  if (!(await runOscSegment(id, { f0: 440, a0: 0.02, a1: 0.35, durMs: 3500, label: '[6/6] Level Ramp 440 Hz (3.5 s)' }))) return;
+  if (id === toneRunId) setToneStatus('✅ Full 6-segment test complete');
+}
+
 // Check ?tab=viz URL param
 if (new URLSearchParams(window.location.search).get('tab') === 'viz') {
   switchTab('viz', false);
@@ -644,6 +966,7 @@ if (new URLSearchParams(window.location.search).get('tab') === 'viz') {
   drawVizCanvas(document.getElementById('liveCanvas'), VIZ_LIST[0]);
 }
 
+refreshCustomSlots();
 poll();
 setInterval(poll, 150);
 </script>

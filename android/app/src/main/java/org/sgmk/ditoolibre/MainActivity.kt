@@ -3,6 +3,7 @@ package org.sgmk.ditoolibre
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.media.session.MediaSession
@@ -24,6 +25,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import java.util.concurrent.Executors
@@ -41,12 +43,13 @@ class MainActivity : AppCompatActivity() {
 
     private val bgExec = Executors.newSingleThreadExecutor()
     private var pairedDevices: List<PairedDitoo> = emptyList()
+    @Volatile private var pendingAutoConnect: Boolean = true
 
     private val permLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            refreshPairedDevices(autoConnect = true)
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        if (bt.hasConnectPermission()) {
+            refreshPairedDevices(autoConnect = pendingAutoConnect)
         } else {
             updateBtUi(connected = false, label = "BT permission needed")
         }
@@ -57,7 +60,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         bt = DitooBluetooth(applicationContext)
-        server = LocalHubServer(assets, bt)
+        server = LocalHubServer(applicationContext, assets, bt)
         val port = server.start()
 
         val root = LinearLayout(this).apply {
@@ -119,6 +122,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#080710"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
             webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
         }
@@ -240,8 +244,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun ensureBtPermissionThenRefresh(autoConnect: Boolean) {
+        val needed = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !bt.hasConnectPermission()) {
-            permLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            needed.add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (needed.isNotEmpty()) {
+            pendingAutoConnect = autoConnect
+            permLauncher.launch(needed.toTypedArray())
         } else {
             refreshPairedDevices(autoConnect = autoConnect)
         }
@@ -250,7 +262,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshPairedDevices(autoConnect: Boolean) {
         pairedDevices = bt.listPairedDitoos()
         val labels = if (pairedDevices.isEmpty()) {
-            listOf("Pair Ditoo-audio in BT Settings")
+            listOf("Pair Ditoo-audio / DitooPro-Audio in BT Settings")
         } else {
             pairedDevices.map { "${it.name} (${it.mac})" }
         }
@@ -287,7 +299,7 @@ class MainActivity : AppCompatActivity() {
         val dev = pairedDevices.getOrNull(idx)
         if (dev == null) {
             if (!silent) {
-                Toast.makeText(this, "Pair Ditoo-audio in Android Bluetooth settings first", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Pair Ditoo-audio / DitooPro-Audio in Android Bluetooth settings first", Toast.LENGTH_LONG).show()
             }
             return
         }

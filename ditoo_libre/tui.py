@@ -61,7 +61,7 @@ def _render_banner() -> None:
     d, g, o, r, m, s, w = CYAN, GOLD, ORANGE, RED, MAGENTA, SLATE, WHITE
     lines = [
         f"  {d}╭─────────╮{RST}    {BOLD}{g}█▀▄ █ ▀█▀ █▀█ █▀█{RST}   {BOLD}{CYAN}L I B R E{RST}",
-        f"  {d}│{RST} {g}▀{o}▄{r}███{o}▄{g}▀ {d}│{RST}    {BOLD}{o}█ █ █  █  █ █ █ █{RST}   {s}NO PHONE APP · RFCOMM CH.1{RST}",
+        f"  {d}│{RST} {g}▀{o}▄{r}███{o}▄{g}▀ {d}│{RST}    {BOLD}{o}█ █ █  █  █ █ █ █{RST}   {s}NO PHONE APP · RFCOMM SPP{RST}",
         f"  {d}│{RST} {o}▄{r}█{w}●{r}██{o}▄{g}▀ {d}│{RST}{w}─●{RST}  {BOLD}{r}▀▀  ▀  ▀  ▀▀▀ ▀▀▀{RST}   {m}16×16 PIXELS · C64 · SID{RST}",
         f"  {d}├─────────┤{RST}{s} │{RST}  {s}Open-source Linux Divoom Ditoo Interface{RST}",
         f"  {d}│{RST}{s}[◀][−][▶]{d}│{RST}{s}─╯{RST}  {s}Clock · Alarms · Lamp · Pixel Studio · Games{RST}",

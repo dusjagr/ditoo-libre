@@ -1,7 +1,7 @@
 # ditoo-libre
 
-**Free your Divoom Ditoo from the proprietary phone app.**  
-Control your Ditoo's 16×16 LED matrix, original audio-reactive music visualizers, streamed animations, clock, alarms, mood lamp, an interactive 16×16 Fireplace + procedural fire synth, and a playable 1984 C64 Bruce Lee game — **100% locally over Bluetooth on Android or Linux**, with no account and no cloud.
+**Free your Divoom Ditoo & DitooPro from the proprietary phone app.**  
+Control your Ditoo / DitooPro's 16×16 LED matrix, original audio-reactive music visualizers, streamed animations, clock, alarms, mood lamp, an interactive 16×16 Fireplace + procedural fire synth, and a playable 1984 C64 Bruce Lee game — **100% locally over Bluetooth on Android or Linux**, with no account and no cloud.
 
 > 🎮 **Try it right now in your browser (no Ditoo needed):** **[dusjagr.github.io/ditoo-libre](https://dusjagr.github.io/ditoo-libre/)** *(play the 16×16 Fireplace & Farnell Fire Synth + C64 Bruce Lee online; Bluetooth streaming requires the Android APK or Linux app below).*
 
@@ -43,8 +43,8 @@ No computer or terminal needed — the Android app runs the exact same dark grap
 1. **Download & Install:** Open this link on your Android phone to download **`ditoo-libre.apk`** directly (no unzipping, no GitHub login):  
    👉 **[Download ditoo-libre.apk (latest)](https://github.com/dusjagr/ditoo-libre/releases/download/latest/ditoo-libre.apk)**  
    *(Allow "Install unknown apps" when asked. If Google Play Protect says it doesn't recognize the developer, tap **More details → Install anyway** — don't tap OK.)*
-2. **Pair your Ditoo:** In Android **Settings → Bluetooth**, pair **`Ditoo-audio`** (ignore `Ditoo-light`, which is only a BLE beacon).
-3. **Open `ditoo-libre`:** Allow Bluetooth permission when asked, pick **`Ditoo-audio`** at the top, and tap **Connect**.
+2. **Pair your Ditoo / DitooPro:** In Android **Settings → Bluetooth**, pair **`Ditoo-audio`** or **`DitooPro-Audio`** (on classic Ditoo, ignore `Ditoo-light`; on DitooPro, `DitooPro-Audio` / `DitooPro-Light` share the same device).
+3. **Open `ditoo-libre`:** Allow Bluetooth permission when asked, pick **`Ditoo-audio`** or **`DitooPro-Audio`** at the top, and tap **Connect**.
 
 ---
 
@@ -66,8 +66,8 @@ Play it directly in your browser at **[dusjagr.github.io/ditoo-libre/fire.html](
 
 ## Use on Linux (Browser App or Terminal)
 
-### 1. Pair `Ditoo-audio`
-Pair **`Ditoo-audio`** in your Linux Bluetooth settings (ignore `Ditoo-light`).
+### 1. Pair `Ditoo-audio` or `DitooPro-Audio`
+Pair **`Ditoo-audio`** (or **`DitooPro-Audio`**) in your Linux Bluetooth settings (ignore `Ditoo-light` on classic Ditoo). `ditoo-libre` automatically detects which device is connected and resolves the right RFCOMM SPP channel (Channel 1 on Ditoo, Channel 2 on DitooPro).
 
 ### 2. Clone & Start the Web Interface
 ```bash

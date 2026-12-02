@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import random
 import subprocess
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from ..config import SPRITES_DIR
 
@@ -323,3 +323,95 @@ def frame_c64_starfield(t: float) -> List[Pixel]:
             buf[idx][2] = min(255, max(buf[idx][2], int(tb * bright)))
 
     return [(r, g, b) for r, g, b in buf]
+
+
+def frame_kitt(
+    t: float,
+    level: Optional[float] = None,
+    left: Optional[float] = None,
+    right: Optional[float] = None,
+    cruise_mode: str = "normal",
+) -> List[Pixel]:
+    """Knight Rider K.I.T.T. 16x16 Voice Box: 3 crimson modulator bars, side warning pods & mode lens."""
+    if level is None:
+        syllable = abs(math.sin(t * 7.8) * 0.65 + math.sin(t * 13.4) * 0.35)
+        gate = 0.25 + 0.75 * max(0.0, math.sin(t * 1.9 + 0.4 * math.sin(t * 0.7)))
+        c_lvl = max(0.05, min(1.0, syllable * gate))
+    else:
+        c_lvl = max(0.0, min(1.0, float(level)))
+
+    l_lvl = c_lvl * 0.68 if left is None else max(0.0, min(1.0, float(left)))
+    r_lvl = c_lvl * 0.68 if right is None else max(0.0, min(1.0, float(right)))
+    # Flanking columns sit slightly narrower than center main voice bar for authentic K.I.T.T. silhouette
+    if left is not None:
+        l_lvl = min(1.0, l_lvl * 0.78)
+    if right is not None:
+        r_lvl = min(1.0, r_lvl * 0.78)
+
+    buf: List[Pixel] = [(0, 0, 0)] * 256
+
+    # Left (x=1..2) & Right (x=13..14) dashboard warning pods:
+    # Top 2 rows amber-yellow (ALT / OIL PRESS, AUX / SAT COMM), bottom 3 red (OIL TEMP / EGT / FUEL, ACC / RADAR / MP1)
+    pod_rows = (
+        (1, (230, 190, 20)),
+        (4, (230, 190, 20)),
+        (7, (235, 22, 28)),
+        (10, (235, 22, 28)),
+        (13, (235, 22, 28)),
+    )
+    for y0, col in pod_rows:
+        for dy in (0, 1):
+            for x in (1, 2, 13, 14):
+                buf[(y0 + dy) * 16 + x] = col
+
+    # Center 3-column crimson Voice Modulator (y=0..10, symmetric around y=5)
+    # Center column is double-wide (x=7..8); side columns are x=5 and x=10
+    def _draw_voice_col(xs: Tuple[int, ...], amp: float) -> None:
+        reach = int(round(amp * 5.0))
+        for y in range(11):
+            dist = abs(y - 5)
+            if amp > 0.03 and dist <= reach:
+                if dist == 0:
+                    color = (255, 65, 45)
+                elif dist == reach and amp < 0.92:
+                    color = (165, 0, 10)
+                else:
+                    color = (255, 0, 10)
+            else:
+                color = (16, 0, 2)
+            for x in xs:
+                buf[y * 16 + x] = color
+
+    _draw_voice_col((5,), l_lvl)
+    _draw_voice_col((7, 8), c_lvl)
+    _draw_voice_col((10,), r_lvl)
+
+    # Bottom Mode Indicator (y=12..15): left bar (x=5) + mode lens (x=7..10)
+    mode = (cruise_mode or "normal").strip().lower()
+    if mode == "dynamic":
+        if c_lvl >= 0.80:
+            active_mode = "pursuit"
+        elif c_lvl >= 0.48:
+            active_mode = "auto"
+        else:
+            active_mode = "normal"
+    else:
+        active_mode = mode
+
+    if active_mode == "pursuit":
+        side_col, lens_col = (255, 45, 35), (255, 22, 24)
+    elif active_mode == "auto":
+        side_col, lens_col = (255, 195, 20), (255, 175, 15)
+    else:
+        side_col, lens_col = (185, 210, 35), (35, 230, 60)
+
+    for y in (12, 13):
+        buf[y * 16 + 5] = side_col
+        for x in range(7, 11):
+            buf[y * 16 + x] = lens_col
+    for y in (14, 15):
+        buf[y * 16 + 5] = (20, 22, 18)
+        for x in range(7, 11):
+            buf[y * 16 + x] = (20, 18, 20)
+
+    return buf

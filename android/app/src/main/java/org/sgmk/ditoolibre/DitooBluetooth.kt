@@ -94,7 +94,7 @@ class DitooBluetooth(private val context: Context) {
 
             val item = PairedDitoo(name = name, mac = dev.address)
             when {
-                "ditoo-audio" in low -> audioFirst.add(item)
+                "ditoo-audio" in low || "ditoopro-audio" in low -> audioFirst.add(item)
                 "ditoo" in low -> otherDitoos.add(item)
                 else -> classicOthers.add(item)
             }
@@ -115,7 +115,7 @@ class DitooBluetooth(private val context: Context) {
             ?: selectedMac?.takeIf { it.isNotBlank() }
             ?: listPairedDitoos().firstOrNull { "ditoo" in it.name.lowercase() }?.mac
             ?: listPairedDitoos().firstOrNull()?.mac
-            ?: throw IllegalStateException("No paired Ditoo-audio found — pair Ditoo-audio in Android Bluetooth settings")
+            ?: throw IllegalStateException("No paired Ditoo found — pair Ditoo-audio or DitooPro-Audio in Android Bluetooth settings")
 
         synchronized(lock) {
             closeUnlocked()
@@ -155,11 +155,24 @@ class DitooBluetooth(private val context: Context) {
             inStream = sock.inputStream
             lastVol = null
             try {
+                // DitooPro drops commands sent immediately after RFCOMM connect
+                Thread.sleep(550)
                 outStream?.write(DitooProtocol.cmdBrightness(brightness))
                 outStream?.flush()
+                // Drain initial brightness status reply (e.g. DitooPro 04 46 55) before RxThread starts
+                Thread.sleep(150)
+                val ins = inStream
+                if (ins != null) {
+                    val avail = ins.available()
+                    if (avail > 0) {
+                        val discard = ByteArray(avail)
+                        ins.read(discard, 0, avail)
+                    }
+                }
             } catch (e: IOException) {
                 closeUnlocked()
                 throw e
+            } catch (_: InterruptedException) {
             }
             startRxThreadUnlocked(sock)
         }
@@ -271,6 +284,25 @@ class DitooBluetooth(private val context: Context) {
             sendPacketWithReconnect(pkt)
             if (delayMs > 0) Thread.sleep(delayMs)
         }
+        Thread.sleep(350L)
+        return totalLen
+    }
+
+    fun uploadSoundReactive(
+        frames: List<Pair<IntArray, Int>>,
+        slot: Int = 2,
+        activateVizId: Int = 11 + slot,
+        delayMs: Long = 50L,
+    ): Int {
+        if (!isConnected) connect()
+        val (totalLen, packets) = DitooProtocol.buildSoundReactiveChunks(frames, slot = slot)
+        for (pkt in packets) {
+            sendPacketWithReconnect(pkt)
+            if (delayMs > 0) Thread.sleep(delayMs)
+        }
+        Thread.sleep(150L)
+        sendPacketWithReconnect(DitooProtocol.cmdVisualizerExt(activateVizId))
+        Thread.sleep(350L)
         return totalLen
     }
 

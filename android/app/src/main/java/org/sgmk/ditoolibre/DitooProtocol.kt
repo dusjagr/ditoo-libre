@@ -185,6 +185,39 @@ object DitooProtocol {
         return totalLen to packets
     }
 
+    fun buildSoundReactiveChunks(
+        frames: List<Pair<IntArray, Int>>,
+        slot: Int = 2,
+        chunkSize: Int = 200,
+    ): Pair<Int, List<ByteArray>> {
+        require(frames.isNotEmpty()) { "No frames provided for sound-reactive upload" }
+        val allBytesOut = ByteArrayOutputStream()
+        for ((px, durMs) in frames) {
+            allBytesOut.write(encodeAnimFrameBlock(px, durMs))
+        }
+        val allBytes = allBytesOut.toByteArray()
+        val totalLen = allBytes.size
+        val packets = mutableListOf<ByteArray>()
+        val slotByte = (slot and 0xFF).toByte()
+        var offset = 0
+        var idx = 0
+        while (offset < totalLen) {
+            val end = minOf(totalLen, offset + chunkSize)
+            val chunkLen = end - offset
+            val payload = ByteArray(5 + chunkLen)
+            payload[0] = 0xB7.toByte()
+            payload[1] = slotByte
+            payload[2] = (totalLen and 0xFF).toByte()
+            payload[3] = ((totalLen ushr 8) and 0xFF).toByte()
+            payload[4] = (idx and 0xFF).toByte()
+            allBytes.copyInto(payload, destinationOffset = 5, startIndex = offset, endIndex = end)
+            packets.add(buildPacket(payload))
+            offset = end
+            idx++
+        }
+        return totalLen to packets
+    }
+
     fun cmdBrightness(level: Int): ByteArray =
         buildPacket(byteArrayOf(0x74, level.coerceIn(0, 100).toByte()))
 
@@ -268,6 +301,9 @@ object DitooProtocol {
     fun cmdVisualizer(vizId: Int = 0): ByteArray =
         buildPacket(byteArrayOf(0x45, 0x04, (vizId and 0xFF).toByte()))
 
+    fun cmdVisualizerExt(vizId: Int = 13): ByteArray =
+        buildPacket(byteArrayOf(0x45, 0x04, (vizId and 0xFF).toByte(), 0, 0, 0, 0, 0, 0, 0, 0))
+
     fun cmdScoreboard(red: Int = 0, blue: Int = 0): ByteArray {
         val rVal = red.coerceIn(0, 999)
         val bVal = blue.coerceIn(0, 999)
@@ -284,9 +320,35 @@ object DitooProtocol {
         )
     }
 
+    fun cmdScoreboardTool(red: Int = 0, blue: Int = 0): ByteArray {
+        val rVal = red.coerceIn(0, 999)
+        val bVal = blue.coerceIn(0, 999)
+        return buildPacket(
+            byteArrayOf(
+                0x72,
+                0x01,
+                0x01,
+                (rVal and 0xFF).toByte(),
+                ((rVal ushr 8) and 0xFF).toByte(),
+                (bVal and 0xFF).toByte(),
+                ((bVal ushr 8) and 0xFF).toByte(),
+            )
+        )
+    }
+
     fun cmdWeather(tempC: Int = 20, weatherType: Int = 1): ByteArray {
         val tByte = tempC.coerceIn(-128, 127) and 0xFF
         return buildPacket(byteArrayOf(0x5F, tByte.toByte(), (weatherType and 0xFF).toByte()))
+    }
+
+    fun cmdKeyboard(mode: String = "next"): ByteArray {
+        val valByte = when (mode.trim().lowercase()) {
+            "prev", "previous" -> 0x00
+            "next" -> 0x01
+            "toggle" -> 0x02
+            else -> (mode.trim().toIntOrNull() ?: 1) and 0xFF
+        }
+        return buildPacket(byteArrayOf(0x23, valByte.toByte()))
     }
 
     fun cmdAlarm(

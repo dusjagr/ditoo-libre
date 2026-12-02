@@ -1,4 +1,4 @@
-"""Unified HTTP bridge (:5004) sharing the single RFCOMM Channel 1 DitooConnection."""
+"""Unified HTTP bridge (:5004) sharing the single RFCOMM SPP DitooConnection."""
 from __future__ import annotations
 
 import collections
@@ -8,11 +8,13 @@ import mimetypes
 import threading
 import time
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Dict, Optional
 import urllib.parse
 
-from ..config import ALBUM_DIR, AUDIO_DIR, JINGLES_DIR, SPRITES_DIR, WEB_DIR
+from ..config import ALBUM_DIR, AUDIO_DIR, JINGLES_DIR, SPRITES_DIR, WEB_DIR, load_custom_viz_slots, save_custom_viz_slot
+from .audio_meter import AudioLevelMonitor
 from .inputs import AvrcpWatcher, RfcommButtonParser
+from ..modes.uploader import build_kitt_reactive_frames, build_sound_reactive_test_frames
 from ..visuals import (
     frame_c64_starfield,
     frame_cancel,
@@ -22,6 +24,7 @@ from ..visuals import (
     frame_fire_pit,
     frame_hal9000,
     frame_inanna_star,
+    frame_kitt,
     frame_petri_life,
     frame_plankton,
     frame_plasma_palette,
@@ -37,11 +40,14 @@ from .protocol import (
     cmd_channel,
     cmd_clock,
     cmd_get_alarms,
+    cmd_keyboard,
     cmd_lamp,
     cmd_scoreboard,
+    cmd_scoreboard_tool,
     cmd_set_datetime,
     cmd_sleep_sound,
     cmd_visualizer,
+    cmd_visualizer_ext,
     cmd_vj_effect,
     cmd_volume,
     cmd_weather,
@@ -85,6 +91,8 @@ def _render_exact_kind(kind: str, t: float):
         px = frames[int(t * 7) % len(frames)][0]
     elif kind == "starfield":
         px = frame_c64_starfield(t)
+    elif kind == "kitt":
+        px = frame_kitt(t)
     elif kind == "rec":
         px = frame_rec_hal(t)
     elif kind == "check":
@@ -102,8 +110,11 @@ def _render_exact_kind(kind: str, t: float):
 
 _ALL_PREVIEW_KINDS = (
     "dingir", "storm_dingir", "petri", "fire", "plankton",
-    "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield",
+    "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield", "kitt",
 )
+
+
+CUSTOM_VIZ_MAX_SLOT = 16
 
 
 class DitooHub:
@@ -137,6 +148,9 @@ class DitooHub:
         self._rx_stop = threading.Event()
         self._rx_pause = threading.Event()
         self._rx_thread: Optional[threading.Thread] = None
+        self.audio_meter = AudioLevelMonitor(mac=getattr(conn, "mac", ""))
+        self.kitt_mode: str = "dynamic"
+        self.custom_viz_slots: Dict[int, Dict[str, Any]] = load_custom_viz_slots()
         self.httpd: Optional[http.server.ThreadingHTTPServer] = None
 
     def push_button_event(self, ev: str) -> None:
@@ -209,7 +223,14 @@ class DitooHub:
                     self._stream_stop.wait(0.1)
                     continue
                 t = time.monotonic()
-                px_list = _render_exact_kind(kind, t)
+                if kind == "kitt":
+                    c, l, r = self.audio_meter.get_levels(t)
+                    px_raw = frame_kitt(t, level=c, left=l, right=r, cruise_mode=self.kitt_mode)
+                    px_list = [[int(r0), int(g0), int(b0)] for r0, g0, b0 in px_raw]
+                    wait_s = 0.06
+                else:
+                    px_list = _render_exact_kind(kind, t)
+                    wait_s = 0.14
                 self.update_live_frame(px_list, state="PLAYING", label=kind)
                 if not self.conn.connected:
                     try:
@@ -224,7 +245,7 @@ class DitooHub:
                         self.conn.send_frame(pixels)
                     except Exception:
                         pass
-                self._stream_stop.wait(0.14)
+                self._stream_stop.wait(wait_s)
 
         self._stream_thread = threading.Thread(target=_loop, daemon=True)
         self._stream_thread.start()
@@ -232,11 +253,16 @@ class DitooHub:
     def start_preset(self, kind: str) -> None:
         self.active_preset = kind
         self.last_preset = kind
+        if kind == "kitt":
+            self.audio_meter.start()
+        else:
+            self.audio_meter.stop()
         self.set_override(False)
         self._ensure_stream_thread()
 
     def stop_preset(self) -> None:
         self.active_preset = None
+        self.audio_meter.stop()
 
     def send_hw_packet(self, pkt: bytes) -> None:
         """Ensure RFCOMM connection and send a hardware command packet."""
@@ -286,7 +312,7 @@ class DitooHub:
         class HubHandler(http.server.BaseHTTPRequestHandler):
             def log_message(self, fmt, *args):
                 msg = fmt % args
-                if any(p in msg for p in ("/api/live", "/api/modes_preview", "/api/preview", "/api/ping", "/api/events")):
+                if any(p in msg for p in ("/api/live", "/api/modes_preview", "/api/preview", "/api/ping", "/api/events", "/api/kitt", "/api/custom_viz")):
                     return
                 print(f"[Hub] {msg}", flush=True)
 
@@ -341,6 +367,9 @@ class DitooHub:
                 if path in ("/fire", "/fire.html"):
                     self._send_file(WEB_DIR, "fire.html", "text/html; charset=utf-8")
                     return
+                if path in ("/kitt", "/kitt.html"):
+                    self._send_file(WEB_DIR, "kitt.html", "text/html; charset=utf-8")
+                    return
                 if path in ("/23q", "/23q.html"):
                     self._send_file(WEB_DIR, "23q.html", "text/html; charset=utf-8")
                     return
@@ -371,10 +400,30 @@ class DitooHub:
                 if path == "/api/events":
                     self._send_json(200, {"ok": True, "events": hub.drain_button_events()})
                     return
+                if path == "/api/kitt":
+                    c, l, r = hub.audio_meter.get_levels(time.monotonic())
+                    self._send_json(200, {
+                        "ok": True,
+                        "active": hub.active_preset == "kitt" and not hub.override_active,
+                        "source_mode": hub.audio_meter.source_mode,
+                        "active_source": hub.audio_meter.active_source,
+                        "cruise_mode": hub.kitt_mode,
+                        "gain": hub.audio_meter.gain,
+                        "levels": [round(c, 3), round(l, 3), round(r, 3)],
+                    })
+                    return
+                if path == "/api/custom_viz":
+                    self._send_json(200, {
+                        "ok": True,
+                        "max_slot": CUSTOM_VIZ_MAX_SLOT,
+                        "slots": hub.custom_viz_slots,
+                    })
+                    return
                 if path == "/api/live":
                     self._send_json(200, {
                         "ok": True,
                         "connected": hub.conn.connected,
+                        "channel": hub.conn.active_channel,
                         "mode": hub.mode_name,
                         "state": hub.live_state,
                         "label": hub.live_label,
@@ -488,11 +537,18 @@ class DitooHub:
                         elif action == "viz":
                             hub.stop_preset()
                             hub.set_override(True)
-                            pkt = cmd_visualizer(int(data.get("viz_id", 0)))
+                            vid = int(data.get("viz_id", 0))
+                            pkt = cmd_visualizer_ext(vid) if vid >= 12 else cmd_visualizer(vid)
                         elif action == "scoreboard":
                             hub.stop_preset()
                             hub.set_override(True)
-                            pkt = cmd_scoreboard(int(data.get("red", 0)), int(data.get("blue", 0)))
+                            red = int(data.get("red", 0))
+                            blue = int(data.get("blue", 0))
+                            hub.send_hw_packet(cmd_scoreboard(red, blue))
+                            time.sleep(0.05)
+                            pkt = cmd_scoreboard_tool(red, blue)
+                        elif action == "keyboard":
+                            pkt = cmd_keyboard(data.get("mode", "next"))
                         elif action == "weather":
                             hub.stop_preset()
                             hub.set_override(True)
@@ -561,6 +617,73 @@ class DitooHub:
                         self._send_json(500, {"ok": False, "error": str(exc)})
                     return
 
+                if path == "/api/sound_reactive":
+                    preset = str(data.get("preset", "")).strip()
+                    slot = max(1, min(CUSTOM_VIZ_MAX_SLOT, int(data.get("slot", 2))))
+                    dur_ms = int(data.get("duration_ms", 500))
+                    label = str(data.get("label", "")).strip()
+                    if preset == "reactive-pulse":
+                        frames = build_sound_reactive_test_frames()
+                        label = label or "Reactive Pulse"
+                    elif preset == "kitt":
+                        frames = build_kitt_reactive_frames()
+                        label = label or "K.I.T.T."
+                    else:
+                        frames_in = data.get("frames", [])
+                        if not frames_in:
+                            self._send_json(400, {"ok": False, "error": "No frames or preset provided"})
+                            return
+                        frames = [([tuple(p) for p in fr], dur_ms) for fr in frames_in]
+                        label = label or "Custom"
+                    hub.stop_preset()
+                    hub.set_override(True)
+                    viz_id = 11 + slot
+                    preview_src = frames[min(len(frames) - 1, 10)][0]
+                    preview_px = [[int(r), int(g), int(b)] for r, g, b in preview_src]
+                    try:
+                        total_len = hub.conn.upload_sound_reactive(frames, slot=slot, activate_viz_id=viz_id)
+                        hub.custom_viz_slots = save_custom_viz_slot(viz_id, slot, label, preview_px)
+                        self._send_json(200, {
+                            "ok": True,
+                            "frames": len(frames),
+                            "bytes": total_len,
+                            "slot": slot,
+                            "viz_id": viz_id,
+                            "label": label,
+                            "preview": preview_px,
+                        })
+                    except Exception as exc:
+                        self._send_json(500, {"ok": False, "error": str(exc)})
+                    return
+
+                if path == "/api/kitt":
+                    src = data.get("source_mode")
+                    gain = data.get("gain")
+                    cmode = data.get("cruise_mode")
+                    if cmode is not None:
+                        cm = str(cmode).strip().lower()
+                        if cm in ("dynamic", "normal", "auto", "pursuit"):
+                            hub.kitt_mode = cm
+                    hub.audio_meter.set_config(
+                        source_mode=str(src) if src is not None else None,
+                        gain=float(gain) if gain is not None else None,
+                    )
+                    if data.get("active") is True:
+                        hub.start_preset("kitt")
+                    elif data.get("active") is False and hub.active_preset == "kitt":
+                        hub.stop_preset()
+                    c, l, r = hub.audio_meter.get_levels(time.monotonic())
+                    self._send_json(200, {
+                        "ok": True,
+                        "active": hub.active_preset == "kitt" and not hub.override_active,
+                        "source_mode": hub.audio_meter.source_mode,
+                        "active_source": hub.audio_meter.active_source,
+                        "cruise_mode": hub.kitt_mode,
+                        "gain": hub.audio_meter.gain,
+                        "levels": [round(c, 3), round(l, 3), round(r, 3)],
+                    })
+                    return
+
                 self.send_error(404)
 
         return HubHandler
@@ -594,6 +717,7 @@ class DitooHub:
         self._stream_stop.set()
         self._avrcp_stop.set()
         self._rx_stop.set()
+        self.audio_meter.stop()
         if self.httpd is not None:
             try:
                 self.httpd.shutdown()

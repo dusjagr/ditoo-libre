@@ -1,9 +1,11 @@
 package org.sgmk.ditoolibre
 
+import android.content.Context
 import android.content.res.AssetManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.net.InetAddress
@@ -13,15 +15,25 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 class LocalHubServer(
+    private val context: Context,
     private val assets: AssetManager,
     private val bt: DitooBluetooth,
 ) {
+    companion object {
+        const val CUSTOM_VIZ_MAX_SLOT = 16
+    }
+
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
     private val executor = Executors.newCachedThreadPool()
     private var streamThread: Thread? = null
+    private val audioMeter = AndroidAudioMeter(context)
+    private val slotsLock = Any()
+    private val customVizFile = File(context.filesDir, "custom_viz_slots.json")
+    private val customVizSlots: MutableMap<Int, JSONObject> = loadCustomVizSlots()
 
     @Volatile var port: Int = 0
         private set
@@ -29,6 +41,7 @@ class LocalHubServer(
     @Volatile private var overrideActive: Boolean = false
     @Volatile private var activePreset: String? = null
     @Volatile private var lastPreset: String? = null
+    @Volatile private var kittMode: String = "dynamic"
     @Volatile private var livePixels: IntArray? = null
     @Volatile private var liveState: String = "IDLE"
     @Volatile private var liveLabel: String = ""
@@ -55,7 +68,7 @@ class LocalHubServer(
 
     fun stop() {
         running.set(false)
-        activePreset = null
+        stopPreset()
         try {
             serverSocket?.close()
         } catch (_: IOException) {
@@ -81,7 +94,12 @@ class LocalHubServer(
                     continue
                 }
                 val t = (System.nanoTime() - t0) / 1_000_000_000.0
-                val px = ProceduralVisuals.renderKind(kind, t)
+                val px = if (kind == "kitt") {
+                    val (c, l, r) = audioMeter.getLevels(t)
+                    ProceduralVisuals.frameKitt(t, level = c, left = l, right = r, cruiseMode = kittMode)
+                } else {
+                    ProceduralVisuals.renderKind(kind, t)
+                }
                 livePixels = px
                 liveState = "PLAYING"
                 liveLabel = kind
@@ -95,7 +113,7 @@ class LocalHubServer(
                     }
                 }
                 try {
-                    Thread.sleep(140)
+                    Thread.sleep(if (kind == "kitt") 60L else 140L)
                 } catch (_: InterruptedException) {
                     break
                 }
@@ -111,8 +129,54 @@ class LocalHubServer(
     private fun startPreset(kind: String) {
         activePreset = kind
         lastPreset = kind
+        if (kind == "kitt") audioMeter.start() else audioMeter.stop()
         overrideActive = false
         ensureStreamThread()
+    }
+
+    private fun stopPreset() {
+        activePreset = null
+        audioMeter.stop()
+    }
+
+    private fun round3(v: Double): Double = (v * 1000.0).roundToInt() / 1000.0
+
+    private fun loadCustomVizSlots(): MutableMap<Int, JSONObject> {
+        val out = mutableMapOf<Int, JSONObject>()
+        if (!customVizFile.isFile) return out
+        return try {
+            val raw = JSONObject(customVizFile.readText(StandardCharsets.UTF_8))
+            val keys = raw.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val vid = k.toIntOrNull() ?: continue
+                val obj = raw.optJSONObject(k) ?: continue
+                out[vid] = obj
+            }
+            out
+        } catch (_: Exception) {
+            out
+        }
+    }
+
+    private fun saveCustomVizSlot(vizId: Int, slot: Int, label: String, pixels: IntArray) {
+        val entry = JSONObject()
+            .put("slot", slot)
+            .put("viz_id", vizId)
+            .put("label", label)
+            .put("pixels", pixelsToJsonArray(pixels))
+        synchronized(slotsLock) {
+            customVizSlots[vizId] = entry
+            try {
+                val root = JSONObject()
+                for ((k, v) in customVizSlots) {
+                    root.put(k.toString(), v)
+                }
+                customVizFile.parentFile?.mkdirs()
+                customVizFile.writeText(root.toString(), StandardCharsets.UTF_8)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun handleClient(socket: Socket) {
@@ -173,6 +237,7 @@ class LocalHubServer(
             "/controls", "/controls.html", "/alarms" -> sendAsset(out, "controls.html")
             "/bruce", "/bruce.html" -> sendAsset(out, "bruce.html")
             "/fire", "/fire.html" -> sendAsset(out, "fire.html")
+            "/kitt", "/kitt.html" -> sendAsset(out, "kitt.html")
             "/23q", "/23q.html" -> sendAsset(out, "23q.html")
             "/studio", "/studio.html", "/ditoo_pixel_studio.html" -> sendAsset(out, "studio.html")
             "/simple", "/simple.html" -> sendAsset(out, "simple.html")
@@ -194,10 +259,43 @@ class LocalHubServer(
                 for (ev in bt.drainButtonEvents()) arr.put(ev)
                 sendJson(out, 200, JSONObject().put("ok", true).put("events", arr))
             }
+            "/api/custom_viz" -> {
+                val slotsObj = JSONObject()
+                synchronized(slotsLock) {
+                    for ((vid, entry) in customVizSlots) {
+                        slotsObj.put(vid.toString(), entry)
+                    }
+                }
+                sendJson(
+                    out,
+                    200,
+                    JSONObject()
+                        .put("ok", true)
+                        .put("max_slot", CUSTOM_VIZ_MAX_SLOT)
+                        .put("slots", slotsObj),
+                )
+            }
+            "/api/kitt" -> {
+                val t = System.nanoTime() / 1_000_000_000.0
+                val (c, l, r) = audioMeter.getLevels(t)
+                sendJson(
+                    out,
+                    200,
+                    JSONObject()
+                        .put("ok", true)
+                        .put("active", activePreset == "kitt" && !overrideActive)
+                        .put("source_mode", audioMeter.sourceMode)
+                        .put("active_source", audioMeter.activeSource)
+                        .put("cruise_mode", kittMode)
+                        .put("gain", audioMeter.gain)
+                        .put("levels", JSONArray().put(round3(c)).put(round3(l)).put(round3(r))),
+                )
+            }
             "/api/live" -> {
                 val obj = JSONObject()
                     .put("ok", true)
                     .put("connected", bt.isConnected)
+                    .put("channel", "SPP")
                     .put("mode", "android")
                     .put("state", liveState)
                     .put("label", liveLabel)
@@ -297,7 +395,7 @@ class LocalHubServer(
                 sendJson(out, 200, JSONObject().put("ok", true).put("kind", kind))
             }
             "/api/stop" -> {
-                activePreset = null
+                stopPreset()
                 sendJson(out, 200, JSONObject().put("ok", true))
             }
             "/api/frame" -> {
@@ -307,7 +405,7 @@ class LocalHubServer(
                     return
                 }
                 val pixels = jsonArrayToPixels(arr)
-                activePreset = null
+                stopPreset()
                 overrideActive = true
                 livePixels = pixels
                 liveState = "STUDIO"
@@ -326,7 +424,7 @@ class LocalHubServer(
                     sendJson(out, 400, JSONObject().put("ok", false).put("error", "No frames provided"))
                     return
                 }
-                activePreset = null
+                stopPreset()
                 overrideActive = true
                 val frames = mutableListOf<Pair<IntArray, Int>>()
                 for (i in 0 until framesIn.length()) {
@@ -342,6 +440,91 @@ class LocalHubServer(
                 } catch (e: Exception) {
                     sendJson(out, 500, JSONObject().put("ok", false).put("error", e.message ?: "Upload failed"))
                 }
+            }
+            "/api/sound_reactive" -> {
+                val preset = data.optString("preset", "").trim()
+                val slot = data.optInt("slot", 2).coerceIn(1, CUSTOM_VIZ_MAX_SLOT)
+                val durMs = data.optInt("duration_ms", 500)
+                var label = data.optString("label", "").trim()
+                val frames: List<Pair<IntArray, Int>> = when (preset) {
+                    "reactive-pulse" -> {
+                        if (label.isEmpty()) label = "Reactive Pulse"
+                        ProceduralVisuals.buildSoundReactiveTestFrames()
+                    }
+                    "kitt" -> {
+                        if (label.isEmpty()) label = "K.I.T.T."
+                        ProceduralVisuals.buildKittReactiveFrames()
+                    }
+                    else -> {
+                        val framesIn = data.optJSONArray("frames")
+                        if (framesIn == null || framesIn.length() == 0) {
+                            sendJson(out, 400, JSONObject().put("ok", false).put("error", "No frames or preset provided"))
+                            return
+                        }
+                        if (label.isEmpty()) label = "Custom"
+                        val parsed = ArrayList<Pair<IntArray, Int>>(framesIn.length())
+                        for (i in 0 until framesIn.length()) {
+                            parsed.add(jsonArrayToPixels(framesIn.getJSONArray(i)) to durMs)
+                        }
+                        parsed
+                    }
+                }
+                stopPreset()
+                overrideActive = true
+                val vizId = 11 + slot
+                val previewPx = frames[minOf(frames.size - 1, 10)].first
+                try {
+                    val totalBytes = bt.uploadSoundReactive(frames, slot = slot, activateVizId = vizId)
+                    saveCustomVizSlot(vizId, slot, label, previewPx)
+                    sendJson(
+                        out,
+                        200,
+                        JSONObject()
+                            .put("ok", true)
+                            .put("frames", frames.size)
+                            .put("bytes", totalBytes)
+                            .put("slot", slot)
+                            .put("viz_id", vizId)
+                            .put("label", label)
+                            .put("preview", pixelsToJsonArray(previewPx)),
+                    )
+                } catch (e: Exception) {
+                    sendJson(out, 500, JSONObject().put("ok", false).put("error", e.message ?: "Upload failed"))
+                }
+            }
+            "/api/kitt" -> {
+                val src = if (data.has("source_mode") && !data.isNull("source_mode")) data.optString("source_mode") else null
+                val gainVal = if (data.has("gain") && !data.isNull("gain")) {
+                    data.optDouble("gain", Double.NaN).takeIf { !it.isNaN() }
+                } else {
+                    null
+                }
+                if (data.has("cruise_mode") && !data.isNull("cruise_mode")) {
+                    val cm = data.optString("cruise_mode", "").trim().lowercase()
+                    if (cm in setOf("dynamic", "normal", "auto", "pursuit")) {
+                        kittMode = cm
+                    }
+                }
+                audioMeter.setConfig(sourceMode = src, gain = gainVal)
+                if (data.opt("active") == true) {
+                    startPreset("kitt")
+                } else if (data.opt("active") == false && activePreset == "kitt") {
+                    stopPreset()
+                }
+                val t = System.nanoTime() / 1_000_000_000.0
+                val (c, l, r) = audioMeter.getLevels(t)
+                sendJson(
+                    out,
+                    200,
+                    JSONObject()
+                        .put("ok", true)
+                        .put("active", activePreset == "kitt" && !overrideActive)
+                        .put("source_mode", audioMeter.sourceMode)
+                        .put("active_source", audioMeter.activeSource)
+                        .put("cruise_mode", kittMode)
+                        .put("gain", audioMeter.gain)
+                        .put("levels", JSONArray().put(round3(c)).put(round3(l)).put(round3(r))),
+                )
             }
             "/api/alarm" -> {
                 try {
@@ -367,7 +550,7 @@ class LocalHubServer(
                     val pkt = when (action) {
                         "sync_time" -> DitooProtocol.cmdSetDateTime()
                         "clock" -> {
-                            activePreset = null
+                            stopPreset()
                             overrideActive = true
                             val rgbArr = data.optJSONArray("rgb")
                             val r = rgbArr?.optInt(0, 255) ?: 255
@@ -385,7 +568,7 @@ class LocalHubServer(
                             )
                         }
                         "lamp" -> {
-                            activePreset = null
+                            stopPreset()
                             overrideActive = true
                             val rgbArr = data.optJSONArray("rgb")
                             val r = rgbArr?.optInt(0, 255) ?: 255
@@ -401,22 +584,27 @@ class LocalHubServer(
                             )
                         }
                         "vj" -> {
-                            activePreset = null
+                            stopPreset()
                             overrideActive = true
                             DitooProtocol.cmdVjEffect(data.optInt("effect_id", 0))
                         }
                         "viz" -> {
-                            activePreset = null
+                            stopPreset()
                             overrideActive = true
-                            DitooProtocol.cmdVisualizer(data.optInt("viz_id", 0))
+                            val vid = data.optInt("viz_id", 0)
+                            if (vid >= 12) DitooProtocol.cmdVisualizerExt(vid) else DitooProtocol.cmdVisualizer(vid)
                         }
                         "scoreboard" -> {
-                            activePreset = null
+                            stopPreset()
                             overrideActive = true
-                            DitooProtocol.cmdScoreboard(data.optInt("red", 0), data.optInt("blue", 0))
+                            val r = data.optInt("red", 0)
+                            val b = data.optInt("blue", 0)
+                            bt.sendPacketWithReconnect(DitooProtocol.cmdScoreboard(r, b))
+                            Thread.sleep(50)
+                            DitooProtocol.cmdScoreboardTool(r, b)
                         }
                         "weather" -> {
-                            activePreset = null
+                            stopPreset()
                             overrideActive = true
                             DitooProtocol.cmdWeather(data.optInt("temp_c", 20), data.optInt("weather_type", 1))
                         }
@@ -433,6 +621,7 @@ class LocalHubServer(
                         }
                         "volume" -> DitooProtocol.cmdVolume(data.optInt("level", 12))
                         "channel" -> DitooProtocol.cmdChannel(data.optString("mode", "bt"))
+                        "keyboard" -> DitooProtocol.cmdKeyboard(data.optString("mode", "next"))
                         else -> {
                             sendJson(out, 400, JSONObject().put("ok", false).put("error", "Unknown action: $action"))
                             return

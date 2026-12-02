@@ -7,28 +7,32 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 
-from .config import AUDIO_DIR, SPRITES_DIR, load_config
+from .config import AUDIO_DIR, SPRITES_DIR, detect_device_name, load_config
 from .core.hub import DitooHub
-from .core.inputs import find_ditoo_avrcp_devices
+from .core.inputs import AVRCP_KEYCODES, AvrcpWatcher, RfcommButtonParser, find_ditoo_avrcp_devices
 from .core.protocol import (
     DitooConnection,
     cmd_alarm,
+    cmd_brightness,
     cmd_channel,
     cmd_clock,
     cmd_set_datetime,
     cmd_volume,
-    connect_channel_1,
+    connect_spp,
+    parse_packets,
+    resolve_spp_channel,
 )
 from .modes.bruce_game import run_bruce_game
 from .modes.explorer import run_alarm_cli_menu, run_explorer
-from .modes.uploader import upload_default_loop
+from .modes.uploader import upload_default_loop, upload_sound_reactive_loop
 from .tui import run_launcher_menu
 
 
 def cmd_mode(cfg, target: str) -> int:
-    s = connect_channel_1(cfg["mac"])
+    s, _ = connect_spp(cfg["mac"], channel=int(cfg.get("channel", 0)))
     try:
         if target.lower() in ("sd", "tf", "sd5"):
             s.sendall(cmd_volume(12))
@@ -45,7 +49,7 @@ def cmd_mode(cfg, target: str) -> int:
 
 
 def cmd_clock_sync(cfg) -> int:
-    s = connect_channel_1(cfg["mac"])
+    s, _ = connect_spp(cfg["mac"], channel=int(cfg.get("channel", 0)))
     try:
         pkt_t = cmd_set_datetime()
         s.sendall(pkt_t)
@@ -53,6 +57,64 @@ def cmd_clock_sync(cfg) -> int:
         s.sendall(cmd_clock(clock_type=0, show_time=True, show_temp=False))
         print(f"🕒 Synced Ditoo clock to host time! ({pkt_t.hex(' ')})", flush=True)
     finally:
+        s.close()
+    return 0
+
+
+def cmd_buttons(cfg, duration: float = 0.0) -> int:
+    """Sniff raw RFCOMM + AVRCP physical button events from Ditoo/DitooPro."""
+    mac = cfg["mac"]
+    s, ch = connect_spp(mac, channel=int(cfg.get("channel", 0)))
+    stop_event = threading.Event()
+    avrcp = None
+    try:
+        s.sendall(cmd_brightness(int(cfg["brightness"])))
+        r_init, _, _ = select.select([s], [], [], 0.25)
+        if r_init:
+            init_rx = s.recv(1024)
+            if init_rx:
+                print(f"[INIT RX] {init_rx.hex(' ')}", flush=True)
+
+        avrcp = AvrcpWatcher(
+            mac,
+            on_action=lambda _act: None,
+            stop_event=stop_event,
+            on_raw_key=lambda code, val: print(
+                f"[AVRCP] code={code} val={val} mapped={AVRCP_KEYCODES.get(code, 'UNKNOWN')}",
+                flush=True,
+            ),
+        )
+        avrcp.start()
+
+        parser = RfcommButtonParser()
+        raw_buf = bytearray()
+        print(
+            f"👂 Sniffing RFCOMM Ch.{ch} + AVRCP on {mac}... Press buttons on Ditoo/DitooPro (Ctrl+C to stop).",
+            flush=True,
+        )
+        deadline = time.monotonic() + duration if duration > 0 else None
+        while not stop_event.is_set():
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+            r, _, _ = select.select([s], [], [], 0.2)
+            if not r:
+                continue
+            chunk = s.recv(1024)
+            if not chunk:
+                print("🔌 RFCOMM EOF", flush=True)
+                break
+            print(f"[RFCOMM RAW] {chunk.hex(' ')}", flush=True)
+            raw_buf.extend(chunk)
+            for pkt in parse_packets(raw_buf):
+                print(f"[RFCOMM PKT] payload={pkt[3:-3].hex(' ')}", flush=True)
+            for ev, val in parser.feed(chunk, has_avrcp=False):
+                print(f"[RFCOMM MAPPED] event={ev} val={val!r}", flush=True)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stop_event.set()
+        if avrcp is not None:
+            avrcp.reopen_all()
         s.close()
     return 0
 
@@ -85,12 +147,31 @@ def cmd_doctor(cfg) -> int:
     print(f"ℹ️  {'AVRCP Input Devices':<24} {avrcp if avrcp else '(not attached — optional, needed for ◀/▶/Lever)'}")
 
     if not cfg["mac"]:
-        check("Bluetooth Device", False, "No paired Ditoo found — pair 'Ditoo-audio' via bluetoothctl or set DITOO_MAC / --mac")
-    elif shutil.which("bluetoothctl"):
-        res = subprocess.run(["bluetoothctl", "info", cfg["mac"]], capture_output=True, text=True, timeout=3)
-        conn_line = [ln.strip() for ln in res.stdout.splitlines() if "Connected:" in ln or "Name:" in ln]
-        bt_detail = " | ".join(conn_line) if conn_line else f"{cfg['mac']} not paired/visible"
+        check(
+            "Bluetooth Device",
+            False,
+            "No paired Ditoo found — pair 'Ditoo-audio' or 'DitooPro-Audio' via bluetoothctl or set DITOO_MAC / --mac",
+        )
+    else:
+        dev_name = detect_device_name(cfg["mac"])
+        spp_ch = resolve_spp_channel(cfg["mac"], int(cfg.get("channel", 0)), device_name=dev_name)
+        bt_detail = f"{cfg['mac']} ({dev_name or 'unknown'})"
+        if shutil.which("bluetoothctl"):
+            res = subprocess.run(["bluetoothctl", "info", cfg["mac"]], capture_output=True, text=True, timeout=3)
+            conn_line = [ln.strip() for ln in res.stdout.splitlines() if "Connected:" in ln or "Name:" in ln]
+            if conn_line:
+                bt_detail = f"{cfg['mac']} | " + " | ".join(conn_line)
+            else:
+                bt_detail = f"{cfg['mac']} not paired/visible"
         print(f"ℹ️  {'Bluetooth Device':<24} {bt_detail}")
+        print(f"ℹ️  {'RFCOMM SPP Channel':<24} Channel {spp_ch} ({'explicit' if int(cfg.get('channel', 0)) > 0 else 'auto/SDP'})")
+        if shutil.which("pactl"):
+            cards = subprocess.run(["pactl", "list", "cards", "short"], capture_output=True, text=True, timeout=3).stdout
+            card_id = f"bluez_card.{cfg['mac'].upper().replace(':', '_')}"
+            if card_id in cards:
+                print(f"✅ {'Bluetooth Audio Sink':<24} {card_id}")
+            elif "Connected: yes" in bt_detail:
+                print(f"ℹ️  {'Bluetooth Audio Sink':<24} Not attached yet (may be BLE-only; ditoo-libre auto-attaches A2DP on connect)")
 
     return 0 if ok_all else 1
 
@@ -99,6 +180,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="ditoo-libre", description="Open-source Linux RFCOMM & 16x16 Pixel Interface for Divoom Ditoo")
     parser.add_argument("--config", default=None, help="Optional path to custom config.json")
     parser.add_argument("--mac", default=None, help="Override Ditoo Bluetooth MAC address")
+    parser.add_argument("--channel", type=int, default=None, help="Override RFCOMM SPP channel (0=auto via SDP; Ditoo=1, DitooPro=2)")
     sub = parser.add_subparsers(dest="cmd", required=False)
 
     sub.add_parser("menu", help="Open interactive TrueColor TUI launcher (default)")
@@ -108,6 +190,12 @@ def main(argv=None) -> int:
     p_bruce.add_argument("--no-music", action="store_true", help="Start with C64 SID music muted")
 
     sub.add_parser("studio", help="Start 16x16 Pixel Studio & Live Simple Mirror web server (:5004)")
+
+    p_kitt = sub.add_parser("kitt", help="Start live audio-reactive Knight Rider K.I.T.T. Voice Box (:5004/kitt)")
+    p_kitt.add_argument("--source", default="bt", choices=["bt", "mic", "demo"], help="Audio source (default: bt)")
+    p_kitt.add_argument("--mode", default="dynamic", choices=["dynamic", "normal", "auto", "pursuit"], help="Cruise indicator mode")
+    p_kitt.add_argument("--gain", type=float, default=1.35, help="Audio sensitivity gain (default: 1.35)")
+
     sub.add_parser("clock", help="One-shot sync Ditoo RTC to host time (0x18) and display Clock")
 
     p_alarm = sub.add_parser("alarm", help="Open interactive 10-slot Alarm Manager or set HH:MM / 'off'")
@@ -118,15 +206,37 @@ def main(argv=None) -> int:
     p_alarm.add_argument("--tone", type=int, default=1, help="Built-in ROM tone 1..15")
     p_alarm.add_argument("--vol", type=int, default=80, help="Alarm volume 0..100")
 
-    p_up = sub.add_parser("upload", help="Upload standalone multi-frame 0x49 animation loop to Ditoo")
+    p_up = sub.add_parser("upload", help="Upload standalone multi-frame 0x49 or 0xB7 sound-reactive animation to Ditoo")
     p_up.add_argument(
         "--preset",
         default="bruce-fight",
-        choices=["dingir", "bruce", "bruce-fight", "bruce-run", "bruce-climb", "ninja", "yamo", "starfield"],
+        choices=["dingir", "bruce", "bruce-fight", "bruce-run", "bruce-climb", "ninja", "yamo", "starfield", "reactive-pulse", "kitt"],
+    )
+    p_up.add_argument(
+        "--sound-reactive",
+        action="store_true",
+        help="Upload as standalone 0xB7 sound-reactive visualizer (default slot 2 -> viz #13)",
+    )
+    p_up.add_argument(
+        "--slot",
+        type=int,
+        default=2,
+        help="Custom 0xB7 slot 1..16 (viz #12..#27, default: 2 -> viz #13)",
     )
 
     p_mode = sub.add_parser("mode", help="Switch Ditoo audio source over RFCOMM")
     p_mode.add_argument("target", choices=["bt", "sd", "sd5"])
+
+    p_btn = sub.add_parser(
+        "buttons",
+        help="Sniff raw RFCOMM + AVRCP physical button events (press Ditoo/DitooPro keys to inspect)",
+    )
+    p_btn.add_argument(
+        "--duration",
+        type=float,
+        default=0.0,
+        help="Optional auto-stop duration in seconds (0 = until Ctrl+C)",
+    )
 
     sub.add_parser("doctor", help="Verify Python AF_BLUETOOTH, Pillow, audio player & Bluetooth")
 
@@ -134,9 +244,11 @@ def main(argv=None) -> int:
     cfg = load_config(args.config)
     if args.mac:
         cfg["mac"] = args.mac
+    if args.channel is not None:
+        cfg["channel"] = int(args.channel)
 
     def _start_studio() -> None:
-        conn = DitooConnection(cfg["mac"], brightness=int(cfg["brightness"]))
+        conn = DitooConnection(cfg["mac"], brightness=int(cfg["brightness"]), channel=int(cfg.get("channel", 0)))
         hub = DitooHub(conn, host=cfg["web_host"], port=int(cfg["web_port"]), mode_name="studio")
         hub.serve_forever()
         conn.close()
@@ -162,13 +274,23 @@ def main(argv=None) -> int:
     if args.cmd == "studio":
         _start_studio()
         return 0
+    if args.cmd == "kitt":
+        conn = DitooConnection(cfg["mac"], brightness=int(cfg["brightness"]), channel=int(cfg.get("channel", 0)))
+        hub = DitooHub(conn, host=cfg["web_host"], port=int(cfg["web_port"]), mode_name="kitt")
+        hub.kitt_mode = args.mode
+        hub.audio_meter.set_config(source_mode=args.source, gain=args.gain)
+        hub.start_preset("kitt")
+        print(f"🚗 K.I.T.T. Voice Box live at http://{cfg['web_host']}:{cfg['web_port']}/kitt", flush=True)
+        hub.serve_forever()
+        conn.close()
+        return 0
     if args.cmd == "clock":
         return cmd_clock_sync(cfg)
     if args.cmd == "alarm":
         if args.time is None:
             run_alarm_cli_menu(cfg)
             return 0
-        s = connect_channel_1(cfg["mac"])
+        s, _ = connect_spp(cfg["mac"], channel=int(cfg.get("channel", 0)))
         try:
             if args.time.lower() == "off":
                 pkt = cmd_alarm(0, 0, enabled=False, slot=args.slot)
@@ -191,10 +313,15 @@ def main(argv=None) -> int:
             s.close()
         return 0
     if args.cmd == "upload":
-        upload_default_loop(cfg, preset=args.preset)
+        if args.sound_reactive or args.preset == "reactive-pulse":
+            upload_sound_reactive_loop(cfg, preset=args.preset, slot=args.slot)
+        else:
+            upload_default_loop(cfg, preset=args.preset)
         return 0
     if args.cmd == "mode":
         return cmd_mode(cfg, args.target)
+    if args.cmd == "buttons":
+        return cmd_buttons(cfg, duration=args.duration)
     if args.cmd == "doctor":
         return cmd_doctor(cfg)
     return 1

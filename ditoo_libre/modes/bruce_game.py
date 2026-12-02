@@ -566,7 +566,7 @@ def run_bruce_game(cfg: Optional[Dict[str, Any]] = None, enable_music: bool = Tr
     audio = SidAudioEngine(sid_wav, enabled=enable_music)
     game = BruceLeeGame(audio)
 
-    conn = DitooConnection(mac, brightness=int(cfg["brightness"]))
+    conn = DitooConnection(mac, brightness=int(cfg["brightness"]), channel=int(cfg.get("channel", 0)))
     conn.connect(ensure_bt_if_no_avrcp=True, has_avrcp_fn=lambda: bool(find_ditoo_avrcp_devices(mac)))
 
     # Lock Ditoo hardware volume to the middle (8/15) and auto-recenter after every +/- press

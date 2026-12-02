@@ -18,8 +18,10 @@ from ..core.protocol import (
     cmd_channel,
     cmd_clock,
     cmd_get_alarms,
+    cmd_keyboard,
     cmd_lamp,
     cmd_scoreboard,
+    cmd_scoreboard_tool,
     cmd_set_datetime,
     cmd_sleep_sound,
     cmd_visualizer,
@@ -246,8 +248,8 @@ def run_alarm_cli_menu(cfg: Optional[Dict[str, Any]] = None) -> None:
     """Standalone launcher for the Alarm & ROM Sound Manager."""
     cfg = cfg or load_config()
     mac = cfg["mac"]
-    conn = DitooConnection(mac, brightness=int(cfg["brightness"]))
-    print(f"{CYAN}📡 Connecting RFCOMM Channel 1 ({mac})...{RST}", flush=True)
+    conn = DitooConnection(mac, brightness=int(cfg["brightness"]), channel=int(cfg.get("channel", 0)))
+    print(f"{CYAN}📡 Connecting RFCOMM SPP ({mac})...{RST}", flush=True)
     conn.connect(ensure_bt_if_no_avrcp=True, has_avrcp_fn=lambda: bool(find_ditoo_avrcp_devices(mac)))
     try:
         run_alarm_submenu(conn)
@@ -374,7 +376,7 @@ def _render_explorer_banner() -> None:
         f"  {v}  ╷ ╷ ╷ ╷  {RST}  {BOLD}{c}█▀▀ █ █ █▀█ █   █▀█ █▀█ █▀▀ █▀█{RST}",
         f"  {t}╭─┴─┴─┴─┴─╮{RST}  {BOLD}{t}█▀▀ ▄▀▄ █▀▀ █   █ █ █▀▄ █▀▀ █▀▄{RST}",
         f"  {t}│{m} 0x45 ∿▲ {t}│{RST}  {BOLD}{m}▀▀▀ ▀ ▀ ▀   ▀▀▀ ▀▀▀ ▀ ▀ ▀▀▀ ▀ ▀{RST}",
-        f"  {t}╰─┬─┬─┬─┬─╯{RST}  {BOLD}{v}RFCOMM CH.1 · HARDWARE HEX LAB{RST}  {s}NO APP{RST}",
+        f"  {t}╰─┬─┬─┬─┬─╯{RST}  {BOLD}{v}RFCOMM SPP · HARDWARE HEX LAB{RST}  {s}NO APP{RST}",
         f"  {v}  ╵ ╵ ╵ ╵  {RST}  {s}Direct Divoom protocol: Clock · Lamp · Viz · Alarm{RST}",
     ]
     for ln in lines:
@@ -386,8 +388,8 @@ def run_explorer(cfg: Optional[Dict[str, Any]] = None) -> None:
     cfg = cfg or load_config()
     mac = cfg["mac"]
 
-    conn = DitooConnection(mac, brightness=int(cfg["brightness"]))
-    print(f"{CYAN}📡 Connecting RFCOMM Channel 1 ({mac})...{RST}", flush=True)
+    conn = DitooConnection(mac, brightness=int(cfg["brightness"]), channel=int(cfg.get("channel", 0)))
+    print(f"{CYAN}📡 Connecting RFCOMM SPP ({mac})...{RST}", flush=True)
     conn.connect(ensure_bt_if_no_avrcp=True, has_avrcp_fn=lambda: bool(find_ditoo_avrcp_devices(mac)))
 
     st = {
@@ -418,13 +420,14 @@ def run_explorer(cfg: Optional[Dict[str, Any]] = None) -> None:
             print(f"{TEAL}║{RST}   {BOLD}{VIOLET}[s]{RST} 🏆 {WHITE}Set Scoreboard (Red vs Blue){RST} {SLATE}({st['red']}:{st['blue']}, 0x45 06){RST}")
             print(f"{TEAL}║{RST}   {BOLD}{CYAN}[w]{RST} 🌡️  {WHITE}Push Weather & Temperature{RST} {SLATE}(0x5F){RST}")
             print(f"{TEAL}║{RST}   {BOLD}{MINT}[a]{RST} ⏰ {WHITE}Set / Disable Hardware Alarm{RST} {SLATE}(0x43, slots 0..9){RST}")
+            print(f"{TEAL}║{RST}   {BOLD}{CYAN}[k]/[o]{RST} ⌨️  {WHITE}Keyboard LEDs Next / Toggle{RST} {SLATE}(0x23){RST}")
             print(f"{TEAL}╠{'═' * w}{RST}")
             print(f"{TEAL}║{RST}   {BOLD}{CYAN}[+]/[-]{RST} 🔊 Volume ({st['vol']}/16)    {BOLD}{MINT}[u]/[d]{RST} ☀️  Brightness ({st['bright']}%)")
             print(f"{TEAL}║{RST}   {BOLD}{VIOLET}[x]{RST}     🧪 Send Raw Hex Payload   {BOLD}{RED}[q]{RST}     ✖  Quit")
             print(f"{TEAL}╠{'═' * w}{RST}")
             print(f"{TEAL}║{RST} {CYAN}Last:{RST} {WHITE}{st['last'][:59]}{RST}")
             print(f"{TEAL}╚{'═' * w}{RST}")
-            print(f"\n  {BOLD}{CYAN}▶ Press key [t, c, v, j, l, s, w, a, +, -, u, d, x, q]:{RST} ", end="", flush=True)
+            print(f"\n  {BOLD}{CYAN}▶ Press key [t, c, v, j, l, s, w, a, k, o, +, -, u, d, x, q]:{RST} ", end="", flush=True)
 
             k = _read_key()
             print(k)
@@ -457,7 +460,10 @@ def run_explorer(cfg: Optional[Dict[str, Any]] = None) -> None:
                     parts = raw.split()
                     if len(parts) == 2:
                         st["red"], st["blue"] = int(parts[0]), int(parts[1])
-                        st["last"] = f"Score {st['red']}:{st['blue']}: " + _send_and_peek(conn, cmd_scoreboard(st["red"], st["blue"]))
+                        r1 = _send_and_peek(conn, cmd_scoreboard(st["red"], st["blue"]))
+                        time.sleep(0.05)
+                        r2 = _send_and_peek(conn, cmd_scoreboard_tool(st["red"], st["blue"]))
+                        st["last"] = f"Score {st['red']}:{st['blue']}: {r2 or r1}"
                 except Exception as exc:
                     st["last"] = f"Invalid score: {exc}"
             elif k == "w":
@@ -474,6 +480,10 @@ def run_explorer(cfg: Optional[Dict[str, Any]] = None) -> None:
             elif k == "a":
                 run_alarm_submenu(conn)
                 st["last"] = "Returned from Alarm & ROM Sound Manager."
+            elif k == "k":
+                st["last"] = "Keyboard LED Next: " + _send_and_peek(conn, cmd_keyboard("next"))
+            elif k == "o":
+                st["last"] = "Keyboard LED Toggle: " + _send_and_peek(conn, cmd_keyboard("toggle"))
             elif k == "+":
                 st["vol"] = min(16, st["vol"] + 1)
                 st["last"] = f"Volume {st['vol']}/16: " + _send_and_peek(conn, cmd_volume(st["vol"]))

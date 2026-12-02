@@ -1,5 +1,6 @@
 {
   "mac": "",
+  "channel": 0,
   "brightness": 95,
   "web_host": "127.0.0.1",
   "web_port": 5004
