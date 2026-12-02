@@ -259,8 +259,8 @@ class AndroidAudioMeter(private val context: Context) {
             vis = created
             val range = Visualizer.getCaptureSizeRange()
             val capSize = range[0].coerceIn(128, 1024)
-            created.captureSize = capSize
-            created.enabled = true
+            created.setCaptureSize(capSize)
+            created.setEnabled(true)
             val wave = ByteArray(capSize)
             activeSource = "android_output_mix"
             while (running.get() && !restartRequested.get() && !Thread.currentThread().isInterrupted) {
@@ -277,7 +277,7 @@ class AndroidAudioMeter(private val context: Context) {
             false
         } finally {
             try {
-                vis?.enabled = false
+                vis?.setEnabled(false)
             } catch (_: Throwable) {
             }
             try {

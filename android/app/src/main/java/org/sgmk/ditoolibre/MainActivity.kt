@@ -288,7 +288,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !bt.hasConnectPermission()) {
-            permLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            pendingAutoConnect = true
+            permLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT))
             return
         }
         connectSelectedDevice(silent = false)
