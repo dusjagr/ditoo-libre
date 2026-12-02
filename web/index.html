@@ -172,10 +172,10 @@
     <section class="panel">
       <div class="tab-bar">
         <div class="tabs">
-          <button id="tabPremade" class="tab-btn active" onclick="switchTab('premade', true)">📡 Streamed Visuals (13)</button>
+          <button id="tabPremade" class="tab-btn active" onclick="switchTab('premade', true)">📡 Streamed Visuals (18)</button>
           <button id="tabViz" class="tab-btn" onclick="switchTab('viz', true)">🎵 Audio-Reactive Visuals (28)</button>
         </div>
-        <div class="hint" id="tabHint">Our own 16×16 visuals streamed over BT (K.I.T.T. is live audio-reactive!) · ☼ Sun or ◀/▶ cycles (+ Clock)</div>
+        <div class="hint" id="tabHint">Our own 16×16 visuals streamed over BT (6 live audio-reactive!) · ☼ Sun or ◀/▶ cycles (+ Clock)</div>
       </div>
 
       <div id="premadeGrid" class="presets"></div>
@@ -218,7 +218,12 @@ const PRESET_LABELS = {
   hal9000: "HAL 9000",
   bruce: "Bruce Lee C64",
   starfield: "C64 Starfield",
-  kitt: "K.I.T.T. (Audio)"
+  kitt: "K.I.T.T. (Audio)",
+  oscilloscope: "Oscilloscope (Audio)",
+  hal_eye: "HAL Iris (Audio)",
+  biolab_cell: "Biolab Mitosis (Audio)",
+  tape_vu: "Tape VU (Audio)",
+  outrun_sun: "Outrun Sun (Audio)"
 };
 const PRESET_KEYS = Object.keys(PRESET_LABELS);
 
@@ -372,6 +377,82 @@ const CUSTOM_PALETTES = [
 ];
 for (let slot = 1; slot <= CUSTOM_MAX_SLOT; slot++) {
   const id = 11 + slot;
+  if (slot >= 2 && slot <= 7) {
+    const slotIcons = {
+      2: { name: 'K.I.T.T. (0xB7)', draw: (p) => {
+        for (const [y0, col] of [[1, '#e6be14'], [4, '#e6be14'], [7, '#eb161c'], [10, '#eb161c'], [13, '#eb161c']]) {
+          for (const dy of [0, 1]) for (const x of [1, 2, 13, 14]) p(x, y0 + dy, col);
+        }
+        for (let y = 0; y <= 10; y++) {
+          const d = Math.abs(y - 5);
+          p(5, y, d <= 2 ? (d === 0 ? '#ff412d' : '#ff000a') : '#100002');
+          p(10, y, d <= 2 ? (d === 0 ? '#ff412d' : '#ff000a') : '#100002');
+          const cc = d === 0 ? '#ff6e3c' : (d <= 3 ? '#ff000a' : (d === 4 ? '#a5000a' : '#100002'));
+          p(7, y, cc); p(8, y, cc);
+        }
+        for (const y of [12, 13]) { p(5, y, '#b9d223'); for (let x = 7; x <= 10; x++) p(x, y, '#23e63c'); }
+        for (const y of [14, 15]) { p(5, y, '#141612'); for (let x = 7; x <= 10; x++) p(x, y, '#141214'); }
+      }},
+      3: { name: 'Oscilloscope (0xB7)', draw: (p) => {
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          if (x === 7 || y === 7) p(x, y, '#0a2e12'); else p(x, y, '#020b05');
+        }
+        for (let x = 0; x < 16; x++) {
+          const y = Math.round(7.5 + 4.8 * Math.sin(x * 0.62 + 1.5));
+          p(x, y - 1, '#0c5222'); p(x, y + 1, '#0c5222');
+          p(x, y, (y <= 3 || y >= 12) ? '#d2ffb0' : '#37ff73');
+        }
+        p(13, 0, '#ff371e'); p(14, 0, '#ff6038');
+      }},
+      4: { name: 'HAL 9000 Iris (0xB7)', draw: (p) => {
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          const r = Math.hypot(x - 7.5, y - 7.5);
+          if (r > 7.5) continue;
+          if (r > 5.85) p(x, y, '#8a929e');
+          else if (r > 4.4) p(x, y, '#4a0608');
+          else if (r > 2.6) p(x, y, '#e61812');
+          else if (r > 1.4) p(x, y, '#ff7818');
+          else p(x, y, '#fff0a8');
+        }
+        p(5, 5, '#ffd8d0'); p(5, 6, '#e8a8a8'); p(6, 5, '#e8a8a8');
+      }},
+      5: { name: 'Biolab Mitosis (0xB7)', draw: (p) => {
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          p(x, y, '#02050e');
+          for (const cx of [4.2, 10.8]) {
+            const d = Math.hypot(x - cx, y - 7.5);
+            if (Math.abs(d - 3.1) < 0.7) p(x, y, '#00f0be');
+            else if (d < 1.3) p(x, y, '#ff38c2');
+            else if (d < 3.1) p(x, y, '#105848');
+          }
+        }
+        p(2, 2, '#5ae8be'); p(13, 2, '#5ae8be'); p(2, 13, '#5ae8be'); p(13, 13, '#5ae8be');
+      }},
+      6: { name: 'Analog Tape VU (0xB7)', draw: (p) => {
+        for (let y = 1; y <= 10; y++) for (let x = 1; x <= 14; x++) p(x, y, '#4a320e');
+        for (let y = 11; y <= 14; y++) for (let x = 1; x <= 14; x++) p(x, y, '#12111a');
+        for (const [x, y] of [[2,6],[3,5],[4,5],[5,4],[6,4],[7,4],[8,4],[9,4]]) p(x, y, '#d79623');
+        for (const [x, y] of [[10,4],[11,5],[12,5],[13,6]]) p(x, y, '#eb1c22');
+        for (const [x, y] of [[8,11],[9,10],[10,9],[11,8]]) p(x, y, '#ff5f23');
+        p(12, 7, '#fff0d0'); p(7, 12, '#b0b5c4'); p(8, 12, '#b0b5c4'); p(7, 13, '#b0b5c4'); p(8, 13, '#b0b5c4');
+        p(13, 13, '#ff1e24');
+      }},
+      7: { name: 'Outrun Horizon (0xB7)', draw: (p) => {
+        for (let y = 0; y < 10; y++) for (let x = 0; x < 16; x++) {
+          const d = Math.hypot(x - 7.5, y - 6.0);
+          p(x, y, (d <= 4.3 && !(y > 6 && (y === 8 || y === 9))) ? (y < 5 ? '#ffe890' : (y < 7 ? '#ff7a14' : '#e61482')) : '#0b041c');
+        }
+        p(2, 1, '#9cd8ff'); p(13, 2, '#9cd8ff'); p(4, 3, '#9cd8ff');
+        for (let x = 0; x < 16; x++) p(x, 10, '#28f5ff');
+        for (let y = 11; y < 16; y++) for (let x = 0; x < 16; x++) {
+          p(x, y, (y % 2 === 1 || Math.abs(x - 7.5) % 3 < 0.8) ? '#c81cd8' : '#0c0318');
+        }
+      }},
+    };
+    const spec = slotIcons[slot];
+    VIZ_LIST.push({ id, slot, name: spec.name, draw: spec.draw });
+    continue;
+  }
   const pal = CUSTOM_PALETTES[(slot - 1) % CUSTOM_PALETTES.length];
   VIZ_LIST.push({
     id,
@@ -499,6 +580,7 @@ for (const [kind, label] of Object.entries(PRESET_LABELS)) {
 
 // Build Music Visualizers grid
 const vizGrid = document.getElementById('vizGrid');
+document.getElementById('tabPremade').textContent = `📡 Streamed Visuals (${PRESET_KEYS.length})`;
 document.getElementById('tabViz').textContent = `🎵 Audio-Reactive Visuals (${VIZ_LIST.length})`;
 for (let idx = 0; idx < VIZ_LIST.length; idx++) {
   const v = VIZ_LIST[idx];
@@ -536,7 +618,7 @@ function switchTab(tab, triggerOnDitoo = false) {
   document.getElementById('toneToolbar')?.classList.toggle('hidden', tab !== 'viz');
   document.getElementById('uploadBtn').classList.toggle('hidden', tab !== 'premade');
   document.getElementById('tabHint').textContent = tab === 'premade'
-    ? 'Our own 16×16 visuals streamed over BT (K.I.T.T. is live audio-reactive!) · ☼ Sun or ◀/▶ cycles (+ Clock)'
+    ? 'Our own 16×16 visuals streamed over BT (6 live audio-reactive!) · ☼ Sun or ◀/▶ cycles (+ Clock)'
     : 'Built-in ROM (#0–#11) + Custom 0xB7 flash slots (#12–#27, audio-reactive) · ☼ Sun or ◀/▶ cycles (+ Clock)';
   if (tab === 'viz') refreshCustomSlots();
   if (triggerOnDitoo) {
@@ -738,15 +820,17 @@ async function uploadSoundReactiveTest() {
   }
 }
 
+const NATIVE_REACTIVE_PRESETS = new Set(['kitt', 'oscilloscope', 'hal_eye', 'biolab_cell', 'tape_vu', 'outrun_sun']);
+
 async function uploadSelectedSoundReactive() {
   const kind = selectedKind || 'dingir';
   const label = PRESET_LABELS[kind] || kind;
   const slot = Number(document.getElementById('reactiveSlotSelect')?.value || 2);
   try {
     let bodyObj;
-    if (kind === 'kitt') {
-      document.getElementById('liveMeta').textContent = `Uploading supercharged K.I.T.T. to Slot ${slot} (0xB7)…`;
-      bodyObj = { preset: 'kitt', slot, label: 'K.I.T.T.' };
+    if (NATIVE_REACTIVE_PRESETS.has(kind)) {
+      document.getElementById('liveMeta').textContent = `Uploading 16-level ${label} to Slot ${slot} (0xB7)…`;
+      bodyObj = { preset: kind, slot };
     } else {
       document.getElementById('liveMeta').textContent = `Capturing 16 frames of ${label} for Slot ${slot} (0xB7)…`;
       const frames = [];

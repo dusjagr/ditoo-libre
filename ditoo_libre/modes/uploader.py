@@ -3,11 +3,21 @@ from __future__ import annotations
 
 import math
 import random
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..config import load_config, save_custom_viz_slot
 from ..core.protocol import DitooConnection, Pixel
-from ..visuals import frame_c64_starfield, frame_dingir, frame_kitt, load_sprite_frames
+from ..visuals import (
+    frame_biolab_cell,
+    frame_c64_starfield,
+    frame_dingir,
+    frame_hal_eye,
+    frame_kitt,
+    frame_oscilloscope,
+    frame_outrun_sun,
+    frame_tape_vu,
+    load_sprite_frames,
+)
 
 
 def build_dingir_boot_frames() -> List[Tuple[List[Pixel], int]]:
@@ -284,6 +294,26 @@ def build_kitt_reactive_frames() -> List[Tuple[List[Pixel], int]]:
     return frames
 
 
+def build_level_reactive_frames(render_fn: Callable[[float, Optional[float]], List[Pixel]]) -> List[Tuple[List[Pixel], int]]:
+    """Build 16 balanced 0xB7 audio-level frames from any frame_<name>(t, level=...) renderer."""
+    out: List[Tuple[List[Pixel], int]] = []
+    for i in range(16):
+        lv = 0.0 if i == 0 else min(1.0, (i / 14.5) ** 0.80)
+        out.append((render_fn(0.0, level=lv), 500))
+    return out
+
+
+SOUND_REACTIVE_PRESETS: Dict[str, Tuple[str, Callable[[], List[Tuple[List[Pixel], int]]]]] = {
+    "reactive-pulse": ("Reactive Pulse", build_sound_reactive_test_frames),
+    "kitt": ("K.I.T.T.", build_kitt_reactive_frames),
+    "oscilloscope": ("CRT Oscilloscope", lambda: build_level_reactive_frames(frame_oscilloscope)),
+    "hal_eye": ("HAL 9000 Iris", lambda: build_level_reactive_frames(frame_hal_eye)),
+    "biolab_cell": ("Biolab Mitosis", lambda: build_level_reactive_frames(frame_biolab_cell)),
+    "tape_vu": ("Analog Tape VU", lambda: build_level_reactive_frames(frame_tape_vu)),
+    "outrun_sun": ("Outrun Horizon", lambda: build_level_reactive_frames(frame_outrun_sun)),
+}
+
+
 def build_preset_frames(preset: str = "dingir") -> List[Tuple[List[Pixel], int]]:
     """Build standalone 0x49 / 0xB7 animation frames for a named preset."""
     p = preset.lower()
@@ -291,10 +321,8 @@ def build_preset_frames(preset: str = "dingir") -> List[Tuple[List[Pixel], int]]
         return build_dingir_boot_frames()
     if p == "bruce-fight":
         return build_bruce_fight_frames()
-    if p == "reactive-pulse":
-        return build_sound_reactive_test_frames()
-    if p == "kitt":
-        return build_kitt_reactive_frames()
+    if p in SOUND_REACTIVE_PRESETS:
+        return SOUND_REACTIVE_PRESETS[p][1]()
     if p == "starfield":
         return [(frame_c64_starfield(i * 0.14), 100) for i in range(24)]
     if p in SPRITE_PRESETS:
@@ -320,6 +348,7 @@ def upload_sound_reactive_loop(
     slot: int = 2,
 ) -> None:
     cfg = cfg or load_config()
+    p_low = preset.lower()
     raw_frames = build_preset_frames(preset)
     if len(raw_frames) != 16:
         frames = [(raw_frames[(i * len(raw_frames)) // 16][0], 500) for i in range(16)]
@@ -329,7 +358,7 @@ def upload_sound_reactive_loop(
     conn = DitooConnection(cfg["mac"], brightness=int(cfg["brightness"]), channel=int(cfg.get("channel", 0)))
     try:
         total = conn.upload_sound_reactive(frames, slot=slot, activate_viz_id=viz_id)
-        label = "K.I.T.T." if preset.lower() == "kitt" else ("Reactive Pulse" if preset.lower() == "reactive-pulse" else preset)
+        label = SOUND_REACTIVE_PRESETS[p_low][0] if p_low in SOUND_REACTIVE_PRESETS else preset
         save_custom_viz_slot(viz_id, slot, label, frames[min(len(frames) - 1, 10)][0])
         print(
             f"✅ Uploaded sound-reactive '{preset}' ({len(frames)} frames, {total} bytes) via 0xB7 (viz #{viz_id})!",

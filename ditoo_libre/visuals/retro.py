@@ -415,3 +415,294 @@ def frame_kitt(
             buf[y * 16 + x] = (20, 18, 20)
 
     return buf
+
+
+def _clamp8(v: float) -> int:
+    return max(0, min(255, int(round(v))))
+
+
+def _demo_level(t: float) -> float:
+    return max(0.0, min(1.0, 0.5 + 0.45 * math.sin(t * 2.4)))
+
+
+def frame_oscilloscope(t: float, level: Optional[float] = None) -> List[Pixel]:
+    """CRT Phosphor Oscilloscope: graticule, flowing multi-harmonic waveform & Overload LED."""
+    lv = _demo_level(t) if level is None else max(0.0, min(1.0, float(level)))
+    buf: List[Pixel] = []
+    for y in range(16):
+        for x in range(16):
+            r, g, b = 2, 11, 5
+            if x == 7 or y == 7:
+                r, g, b = 6, 36, 14
+                if (x == 7 and y % 4 == 3) or (y == 7 and x % 4 == 3):
+                    r, g, b = 12, 58, 22
+            buf.append((r, g, b))
+
+    amp = lv * 6.3
+    phase = lv * 2.6 + t * 2.4
+    ys: List[float] = []
+    for x in range(16):
+        if lv <= 0.02:
+            ys.append(7.5)
+        else:
+            w = math.sin(x * 0.62 + phase) + (0.45 * lv) * math.sin(x * 1.45 - phase * 1.55)
+            norm = max(-1.0, min(1.0, w / (1.0 + 0.35 * lv)))
+            ys.append(max(1.0, min(14.0, 7.5 + amp * norm)))
+
+    def put_blend(x: int, y: int, col: Pixel) -> None:
+        if 0 <= x < 16 and 0 <= y < 16:
+            idx = y * 16 + x
+            pr, pg, pb = buf[idx]
+            buf[idx] = (max(pr, col[0]), max(pg, col[1]), max(pb, col[2]))
+
+    for x in range(16):
+        y_cur = ys[x]
+        y_prev = ys[x - 1] if x > 0 else y_cur
+        y_lo = int(round(min(y_cur, y_prev)))
+        y_hi = int(round(max(y_cur, y_prev)))
+        y_center = int(round(y_cur))
+        for y in range(y_lo, y_hi + 1):
+            if lv >= 0.72 and (y <= 2 or y >= 13):
+                col = (255, 200, 50)
+            elif lv >= 0.72 and y == y_center:
+                col = (210, 255, 175)
+            elif y == y_center:
+                col = (55, 255, 115) if lv > 0.02 else (40, 205, 85)
+            else:
+                col = (20, 195, 75)
+            put_blend(x, y, col)
+        halo = (10, 82, 34) if lv > 0.1 else (8, 48, 22)
+        put_blend(x, y_center - 1, halo)
+        put_blend(x, y_center + 1, halo)
+
+    if lv >= 0.85:
+        buf[13], buf[14] = (255, 55, 30), (255, 95, 55)
+    elif lv >= 0.60:
+        buf[13], buf[14] = (210, 130, 18), (255, 185, 30)
+    else:
+        buf[13], buf[14] = (24, 10, 5), (34, 12, 6)
+    return buf
+
+
+def frame_hal_eye(t: float, level: Optional[float] = None) -> List[Pixel]:
+    """HAL 9000 Voice Iris: metallic bezel + expanding crimson-to-white reactive eye."""
+    lv = _demo_level(t) if level is None else max(0.0, min(1.0, float(level)))
+    buf: List[Pixel] = []
+    iris_r = 1.3 + lv * 4.25
+    power = 0.28 + 0.92 * lv
+
+    for y in range(16):
+        for x in range(16):
+            dx = x - 7.5
+            dy = y - 7.5
+            r = math.hypot(dx, dy)
+            if r > 7.55:
+                rc, gc, bc = 3, 3, 6
+            elif r > 5.85:
+                shine = max(0.0, (-dx - dy) / 10.2)
+                v = int(62 + 125 * shine)
+                glare = int(65 * max(0.0, lv - 0.65) / 0.35) if r < 6.45 else 0
+                rc = min(255, v + glare)
+                gc = v
+                bc = min(255, v + 14)
+            elif r > 5.35:
+                glare = int(50 * max(0.0, lv - 0.65) / 0.35)
+                rc, gc, bc = 16 + glare, 4, 5
+            else:
+                if lv <= 0.02:
+                    if r < 1.15:
+                        rc, gc, bc = 140, 8, 10
+                    elif r < 2.2:
+                        rc, gc, bc = 42, 2, 4
+                    else:
+                        rc, gc, bc = 8, 2, 3
+                elif r <= iris_r:
+                    norm = r / max(0.5, iris_r)
+                    core_r = 0.8 + lv * 1.15
+                    if r < core_r:
+                        rc = 255
+                        gc = _clamp8(120 + 125 * (lv ** 1.1))
+                        bc = _clamp8(35 + 150 * max(0.0, (lv - 0.45) / 0.55))
+                    elif norm < 0.55:
+                        rc = 255
+                        gc = _clamp8(40 + 115 * power * (1.0 - norm))
+                        bc = _clamp8(12 * lv)
+                    else:
+                        fall = max(0.15, 1.0 - (norm - 0.55) / 0.45)
+                        rc = _clamp8(255 * fall * (0.65 + 0.35 * lv))
+                        gc = _clamp8(15 * lv * fall)
+                        bc = 4
+                else:
+                    edge_dist = r - iris_r
+                    bloom = max(0.0, 1.0 - edge_dist / 1.4) * (0.25 + 0.5 * lv)
+                    rc, gc, bc = _clamp8(10 + 90 * bloom), 2, 4
+
+                if -3.6 <= dx <= -1.5 and -3.6 <= dy <= -1.5 and abs(r - 3.2) < 0.72:
+                    rc = min(255, rc + 68)
+                    gc = min(255, gc + 62)
+                    bc = min(255, bc + 68)
+            buf.append((rc, gc, bc))
+    return buf
+
+
+def frame_biolab_cell(t: float, level: Optional[float] = None) -> List[Pixel]:
+    """Hackteria Bioluminescent Mitosis: single microbe -> pinch -> twin daughter cells + spores."""
+    lv = _demo_level(t) if level is None else max(0.0, min(1.0, float(level)))
+    buf: List[Pixel] = []
+    if lv < 0.48:
+        sep = 0.0
+        radius = 2.4 + lv * 3.1
+        stretch_x = 1.0 + lv * 0.75
+    else:
+        sep = ((lv - 0.48) / 0.52) * 3.9
+        radius = 3.6 - 0.55 * ((lv - 0.48) / 0.52)
+        stretch_x = 1.15 - 0.15 * ((lv - 0.48) / 0.52)
+
+    cx1, cx2 = 7.5 - sep, 7.5 + sep
+    cy = 7.5
+    centers = (cx1,) if sep == 0.0 else (cx1, cx2)
+
+    for y in range(16):
+        for x in range(16):
+            rc, gc, bc = 2, 5, 14
+            if lv >= 0.78:
+                if (x in (2, 13) and y in (2, 13)) or (lv > 0.92 and x in (7, 8) and y in (1, 14)):
+                    rc, gc, bc = 90, 235, 190
+
+            for cx in centers:
+                dx = (x - cx) / stretch_x
+                dy = y - cy
+                d = math.hypot(dx, dy)
+                if d <= radius + 1.0:
+                    ring_d = abs(d - radius)
+                    if ring_d < 0.78:
+                        m_int = (1.0 - ring_d / 0.78) * (0.45 + 0.55 * lv)
+                        rc = max(rc, _clamp8(20 * m_int + (90 if lv >= 0.85 else 0)))
+                        gc = max(gc, _clamp8(255 * m_int))
+                        bc = max(bc, _clamp8(215 * m_int))
+                    if d < radius:
+                        cyto = max(0.0, 1.0 - d / radius)
+                        rc = max(rc, _clamp8(12 + 35 * lv * cyto))
+                        gc = max(gc, _clamp8((45 + 115 * lv) * cyto))
+                        bc = max(bc, _clamp8((65 + 110 * lv) * cyto))
+                    nuc_r = 1.15 + 0.55 * lv
+                    if d <= nuc_r:
+                        nf = max(0.25, 1.0 - d / max(0.5, nuc_r))
+                        rc = max(rc, _clamp8(165 + 90 * lv))
+                        gc = max(gc, _clamp8(25 + (175 * nf if lv >= 0.82 else 25 * lv)))
+                        bc = max(bc, _clamp8(145 + 95 * lv))
+            buf.append((rc, gc, bc))
+    return buf
+
+
+def frame_tape_vu(t: float, level: Optional[float] = None) -> List[Pixel]:
+    """Analog Tape-Deck VU Meter: warm backlit dial, +3 dB red arc, needle sweep & Peak LED."""
+    lv = _demo_level(t) if level is None else max(0.0, min(1.0, float(level)))
+    buf: List[List[int]] = [[12, 11, 18] for _ in range(256)]
+
+    dial_bright = 0.72 + 0.28 * lv
+    for y in range(1, 11):
+        for x in range(1, 15):
+            vign = 1.0 - 0.18 * (abs(x - 7.5) / 7.0)
+            buf[y * 16 + x] = [
+                _clamp8(72 * dial_bright * vign),
+                _clamp8(48 * dial_bright * vign),
+                _clamp8(14 * dial_bright * vign),
+            ]
+
+    px0, py0 = 7.5, 13.0
+    for step in range(45):
+        ang = math.radians(-42.0 + (step / 44.0) * 84.0)
+        sx = int(round(px0 + 9.2 * math.sin(ang)))
+        sy = int(round(py0 - 9.2 * math.cos(ang)))
+        if 1 <= sx <= 14 and 1 <= sy <= 10:
+            buf[sy * 16 + sx] = [235, 28, 34] if ang >= math.radians(14.0) else [215, 150, 35]
+
+    needle_ang = math.radians(-42.0 + lv * 84.0)
+    dx = math.sin(needle_ang)
+    dy = -math.cos(needle_ang)
+    for s in range(20, 88, 4):
+        rr = s / 10.0
+        nx = int(round(px0 + rr * dx))
+        ny = int(round(py0 + rr * dy))
+        if 1 <= nx <= 14 and 1 <= ny <= 10:
+            buf[ny * 16 + nx] = [255, 250, 225] if rr >= 6.8 else [255, 95, 35]
+
+    for y in range(11, 15):
+        for x in range(1, 15):
+            buf[y * 16 + x] = [18, 17, 26]
+    for y in (12, 13):
+        for x in (7, 8):
+            buf[y * 16 + x] = [175, 180, 195]
+
+    buf[13 * 16 + 2] = [95, 70, 28]
+    buf[13 * 16 + 3] = [95, 70, 28]
+    if lv >= 0.78:
+        buf[13 * 16 + 13] = [255, 30, 35]
+        buf[13 * 16 + 12] = [190, 20, 25]
+        buf[12 * 16 + 13] = [140, 16, 20]
+    else:
+        buf[13 * 16 + 13] = [42, 8, 12]
+
+    return [(r, g, b) for r, g, b in buf]
+
+
+def frame_outrun_sun(t: float, level: Optional[float] = None) -> List[Pixel]:
+    """Synthwave Outrun Horizon: striped rising sunset orb over neon laser perspective grid."""
+    lv = _demo_level(t) if level is None else max(0.0, min(1.0, float(level)))
+    buf: List[Pixel] = []
+    sun_cy = 11.2 - lv * 5.6
+    sun_r = 3.25 + lv * 1.35
+    horizon_y = 10
+    stars = {(2, 1), (13, 2), (4, 3), (11, 1), (1, 5), (14, 5)}
+
+    for y in range(16):
+        for x in range(16):
+            if y < horizon_y:
+                sky_t = y / float(horizon_y)
+                rc = _clamp8(8 + 38 * (sky_t ** 1.6) * (0.4 + 0.6 * lv))
+                gc = _clamp8(3 + 8 * sky_t)
+                bc = _clamp8(26 + 48 * sky_t * (0.5 + 0.5 * lv))
+
+                if (x, y) in stars:
+                    tw = 0.35 + 0.65 * lv
+                    rc = max(rc, _clamp8(120 * tw))
+                    gc = max(gc, _clamp8(210 * tw))
+                    bc = max(bc, _clamp8(255 * tw))
+
+                d = math.hypot(x - 7.5, y - sun_cy)
+                if d <= sun_r:
+                    stripe_cut = y > sun_cy + 0.2 and y in (6, 8, 9)
+                    if not stripe_cut:
+                        frac = max(0.0, min(1.0, (y - (sun_cy - sun_r)) / max(1.0, 2.0 * sun_r)))
+                        if frac < 0.32 and lv > 0.45:
+                            rc, gc, bc = 255, _clamp8(215 + 35 * lv), _clamp8(95 + 115 * lv)
+                        elif frac < 0.65:
+                            rc = 255
+                            gc = _clamp8((165 - 110 * ((frac - 0.32) / 0.33)) * (0.45 + 0.55 * lv))
+                            bc = _clamp8(18 + 35 * frac)
+                        else:
+                            rc = _clamp8(245 * (0.4 + 0.6 * lv))
+                            gc = _clamp8(18 * lv)
+                            bc = _clamp8(135 * (0.45 + 0.55 * lv))
+            elif y == horizon_y:
+                if lv >= 0.82:
+                    rc, gc, bc = 40, 245, 255
+                elif lv >= 0.42:
+                    rc, gc, bc = 255, 65, 200
+                else:
+                    rc, gc, bc = 125, 22, 115
+            else:
+                depth = (y - horizon_y) / 5.0
+                grid_bright = 0.25 + 0.75 * lv
+                is_h = y in (11, 13, 15)
+                ray_offset = (x - 7.5) / (0.65 + depth * 1.45)
+                is_v = abs(ray_offset - round(ray_offset / 2.2) * 2.2) < 0.38
+                if is_h or is_v:
+                    rc = _clamp8((165 + 90 * lv) * grid_bright)
+                    gc = _clamp8((20 + 125 * (1.0 - depth) * lv) * grid_bright)
+                    bc = _clamp8((215 + 40 * lv) * grid_bright)
+                else:
+                    rc, gc, bc = 12, 3, 24
+            buf.append((rc, gc, bc))
+    return buf

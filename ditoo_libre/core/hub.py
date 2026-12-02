@@ -14,8 +14,9 @@ import urllib.parse
 from ..config import ALBUM_DIR, AUDIO_DIR, JINGLES_DIR, SPRITES_DIR, WEB_DIR, load_custom_viz_slots, save_custom_viz_slot
 from .audio_meter import AudioLevelMonitor
 from .inputs import AvrcpWatcher, RfcommButtonParser
-from ..modes.uploader import build_kitt_reactive_frames, build_sound_reactive_test_frames
+from ..modes.uploader import SOUND_REACTIVE_PRESETS
 from ..visuals import (
+    frame_biolab_cell,
     frame_c64_starfield,
     frame_cancel,
     frame_checkmark,
@@ -23,14 +24,18 @@ from ..visuals import (
     frame_enki_tablet,
     frame_fire_pit,
     frame_hal9000,
+    frame_hal_eye,
     frame_inanna_star,
     frame_kitt,
+    frame_oscilloscope,
+    frame_outrun_sun,
     frame_petri_life,
     frame_plankton,
     frame_plasma_palette,
     frame_rec_hal,
     frame_scroll,
     frame_storm_dingir,
+    frame_tape_vu,
     load_sprite_frames,
 )
 from .protocol import (
@@ -65,8 +70,20 @@ def _get_bruce_frames():
     return _BRUCE_CACHE
 
 
+_LEVEL_AUDIO_RENDERERS = {
+    "oscilloscope": frame_oscilloscope,
+    "hal_eye": frame_hal_eye,
+    "biolab_cell": frame_biolab_cell,
+    "tape_vu": frame_tape_vu,
+    "outrun_sun": frame_outrun_sun,
+}
+LIVE_AUDIO_KINDS = ("kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun")
+
+
 def _render_exact_kind(kind: str, t: float):
-    if kind == "dingir":
+    if kind in _LEVEL_AUDIO_RENDERERS:
+        px = _LEVEL_AUDIO_RENDERERS[kind](t)
+    elif kind == "dingir":
         px = frame_dingir(t)
     elif kind == "storm_dingir":
         px = frame_storm_dingir(t)
@@ -110,7 +127,8 @@ def _render_exact_kind(kind: str, t: float):
 
 _ALL_PREVIEW_KINDS = (
     "dingir", "storm_dingir", "petri", "fire", "plankton",
-    "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield", "kitt",
+    "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield",
+    "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
 )
 
 
@@ -223,9 +241,12 @@ class DitooHub:
                     self._stream_stop.wait(0.1)
                     continue
                 t = time.monotonic()
-                if kind == "kitt":
+                if kind in LIVE_AUDIO_KINDS:
                     c, l, r = self.audio_meter.get_levels(t)
-                    px_raw = frame_kitt(t, level=c, left=l, right=r, cruise_mode=self.kitt_mode)
+                    if kind == "kitt":
+                        px_raw = frame_kitt(t, level=c, left=l, right=r, cruise_mode=self.kitt_mode)
+                    else:
+                        px_raw = _LEVEL_AUDIO_RENDERERS[kind](t, level=c)
                     px_list = [[int(r0), int(g0), int(b0)] for r0, g0, b0 in px_raw]
                     wait_s = 0.06
                 else:
@@ -253,7 +274,7 @@ class DitooHub:
     def start_preset(self, kind: str) -> None:
         self.active_preset = kind
         self.last_preset = kind
-        if kind == "kitt":
+        if kind in LIVE_AUDIO_KINDS:
             self.audio_meter.start()
         else:
             self.audio_meter.stop()
@@ -619,15 +640,14 @@ class DitooHub:
 
                 if path == "/api/sound_reactive":
                     preset = str(data.get("preset", "")).strip()
+                    p_low = preset.lower()
                     slot = max(1, min(CUSTOM_VIZ_MAX_SLOT, int(data.get("slot", 2))))
                     dur_ms = int(data.get("duration_ms", 500))
                     label = str(data.get("label", "")).strip()
-                    if preset == "reactive-pulse":
-                        frames = build_sound_reactive_test_frames()
-                        label = label or "Reactive Pulse"
-                    elif preset == "kitt":
-                        frames = build_kitt_reactive_frames()
-                        label = label or "K.I.T.T."
+                    if p_low in SOUND_REACTIVE_PRESETS:
+                        default_lbl, builder = SOUND_REACTIVE_PRESETS[p_low]
+                        frames = builder()
+                        label = label or default_lbl
                     else:
                         frames_in = data.get("frames", [])
                         if not frames_in:

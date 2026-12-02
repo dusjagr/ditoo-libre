@@ -97,6 +97,10 @@ class DitooProtocolTest {
             assertEquals("Expected 256 pixels for $kind", 256, px.size)
         }
         assertTrue("kitt should be in ALL_PREVIEW_KINDS", "kitt" in ProceduralVisuals.ALL_PREVIEW_KINDS)
+        for kind in listOf("oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun") {
+            assertTrue("$kind should be in ALL_PREVIEW_KINDS", kind in ProceduralVisuals.ALL_PREVIEW_KINDS)
+            assertTrue("$kind should be in LIVE_AUDIO_KINDS", kind in ProceduralVisuals.LIVE_AUDIO_KINDS)
+        }
     }
 
     @Test
@@ -145,6 +149,15 @@ class DitooProtocolTest {
         val loud = ShortArray(320) { idx -> if (idx % 2 == 0) 12000 else -12000 }
         val (mc, ml, mr) = AndroidAudioMeter.computePcm16Levels(loud, gain = 1.2)
         assertTrue(mc > 0.5 && ml > 0.5 && mr > 0.5)
+
+        val allNamed = listOf("reactive-pulse", "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun")
+        for (preset in allNamed) {
+            val pair = ProceduralVisuals.buildNamedSoundReactiveFrames(preset)
+            assertTrue("Expected named preset $preset", pair != null)
+            val frames = pair!!.second
+            assertEquals(16, frames.size)
+            assertTrue(frames.all { it.first.size == 256 && it.second == 500 })
+        }
 
         val silentWave = ByteArray(128) { 128.toByte() }
         assertEquals(Triple(0.0, 0.0, 0.0), AndroidAudioMeter.computeUnsigned8WaveLevels(silentWave))

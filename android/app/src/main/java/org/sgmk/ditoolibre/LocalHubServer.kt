@@ -94,9 +94,10 @@ class LocalHubServer(
                     continue
                 }
                 val t = (System.nanoTime() - t0) / 1_000_000_000.0
-                val px = if (kind == "kitt") {
+                val isLiveAudio = kind in ProceduralVisuals.LIVE_AUDIO_KINDS
+                val px = if (isLiveAudio) {
                     val (c, l, r) = audioMeter.getLevels(t)
-                    ProceduralVisuals.frameKitt(t, level = c, left = l, right = r, cruiseMode = kittMode)
+                    ProceduralVisuals.renderLiveAudioKind(kind, t, c, l, r, kittMode = kittMode)
                 } else {
                     ProceduralVisuals.renderKind(kind, t)
                 }
@@ -113,7 +114,7 @@ class LocalHubServer(
                     }
                 }
                 try {
-                    Thread.sleep(if (kind == "kitt") 60L else 140L)
+                    Thread.sleep(if (isLiveAudio) 60L else 140L)
                 } catch (_: InterruptedException) {
                     break
                 }
@@ -129,7 +130,7 @@ class LocalHubServer(
     private fun startPreset(kind: String) {
         activePreset = kind
         lastPreset = kind
-        if (kind == "kitt") audioMeter.start() else audioMeter.stop()
+        if (kind in ProceduralVisuals.LIVE_AUDIO_KINDS) audioMeter.start() else audioMeter.stop()
         overrideActive = false
         ensureStreamThread()
     }
@@ -446,28 +447,22 @@ class LocalHubServer(
                 val slot = data.optInt("slot", 2).coerceIn(1, CUSTOM_VIZ_MAX_SLOT)
                 val durMs = data.optInt("duration_ms", 500)
                 var label = data.optString("label", "").trim()
-                val frames: List<Pair<IntArray, Int>> = when (preset) {
-                    "reactive-pulse" -> {
-                        if (label.isEmpty()) label = "Reactive Pulse"
-                        ProceduralVisuals.buildSoundReactiveTestFrames()
+                val named = ProceduralVisuals.buildNamedSoundReactiveFrames(preset)
+                val frames: List<Pair<IntArray, Int>> = if (named != null) {
+                    if (label.isEmpty()) label = named.first
+                    named.second
+                } else {
+                    val framesIn = data.optJSONArray("frames")
+                    if (framesIn == null || framesIn.length() == 0) {
+                        sendJson(out, 400, JSONObject().put("ok", false).put("error", "No frames or preset provided"))
+                        return
                     }
-                    "kitt" -> {
-                        if (label.isEmpty()) label = "K.I.T.T."
-                        ProceduralVisuals.buildKittReactiveFrames()
+                    if (label.isEmpty()) label = "Custom"
+                    val parsed = ArrayList<Pair<IntArray, Int>>(framesIn.length())
+                    for (i in 0 until framesIn.length()) {
+                        parsed.add(jsonArrayToPixels(framesIn.getJSONArray(i)) to durMs)
                     }
-                    else -> {
-                        val framesIn = data.optJSONArray("frames")
-                        if (framesIn == null || framesIn.length() == 0) {
-                            sendJson(out, 400, JSONObject().put("ok", false).put("error", "No frames or preset provided"))
-                            return
-                        }
-                        if (label.isEmpty()) label = "Custom"
-                        val parsed = ArrayList<Pair<IntArray, Int>>(framesIn.length())
-                        for (i in 0 until framesIn.length()) {
-                            parsed.add(jsonArrayToPixels(framesIn.getJSONArray(i)) to durMs)
-                        }
-                        parsed
-                    }
+                    parsed
                 }
                 stopPreset()
                 overrideActive = true

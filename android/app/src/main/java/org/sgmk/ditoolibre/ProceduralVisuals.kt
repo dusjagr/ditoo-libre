@@ -1,5 +1,6 @@
 package org.sgmk.ditoolibre
 
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -15,8 +16,17 @@ object ProceduralVisuals {
 
     val ALL_PREVIEW_KINDS: List<String> = listOf(
         "dingir", "storm_dingir", "petri", "fire", "plankton",
-        "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield", "kitt",
+        "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield",
+        "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
     )
+
+    val LIVE_AUDIO_KINDS: Set<String> = setOf(
+        "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
+    )
+
+    private fun clamp8(v: Double): Int = v.roundToInt().coerceIn(0, 255)
+    private fun demoLevel(t: Double): Double = (0.5 + 0.45 * sin(t * 2.4)).coerceIn(0.0, 1.0)
+    private fun degToRad(deg: Double): Double = deg * PI / 180.0
 
     private fun rgb(r: Int, g: Int, b: Int): Int =
         ((r.coerceIn(0, 255)) shl 16) or ((g.coerceIn(0, 255)) shl 8) or b.coerceIn(0, 255)
@@ -94,7 +104,29 @@ object ProceduralVisuals {
         "bruce" -> frameBruce(t)
         "starfield" -> frameC64Starfield(t)
         "kitt" -> frameKitt(t)
+        "oscilloscope" -> frameOscilloscope(t)
+        "hal_eye" -> frameHalEye(t)
+        "biolab_cell" -> frameBiolabCell(t)
+        "tape_vu" -> frameTapeVu(t)
+        "outrun_sun" -> frameOutrunSun(t)
         else -> frameDingir(t)
+    }
+
+    fun renderLiveAudioKind(
+        kind: String,
+        t: Double,
+        c: Double,
+        l: Double,
+        r: Double,
+        kittMode: String = "dynamic",
+    ): IntArray = when (kind) {
+        "kitt" -> frameKitt(t, level = c, left = l, right = r, cruiseMode = kittMode)
+        "oscilloscope" -> frameOscilloscope(t, level = c)
+        "hal_eye" -> frameHalEye(t, level = c)
+        "biolab_cell" -> frameBiolabCell(t, level = c)
+        "tape_vu" -> frameTapeVu(t, level = c)
+        "outrun_sun" -> frameOutrunSun(t, level = c)
+        else -> renderKind(kind, t)
     }
 
     fun framePlasmaPalette(t: Double, cosmic: Boolean = true): IntArray {
@@ -564,4 +596,300 @@ object ProceduralVisuals {
         }
         return frames
     }
+
+    fun frameOscilloscope(t: Double, level: Double? = null): IntArray {
+        val lv = level?.coerceIn(0.0, 1.0) ?: demoLevel(t)
+        val buf = IntArray(256)
+        for (y in 0 until 16) {
+            for (x in 0 until 16) {
+                var r = 2; var g = 11; var b = 5
+                if (x == 7 || y == 7) {
+                    r = 6; g = 36; b = 14
+                    if ((x == 7 && y % 4 == 3) || (y == 7 && x % 4 == 3)) {
+                        r = 12; g = 58; b = 22
+                    }
+                }
+                buf[y * 16 + x] = rgb(r, g, b)
+            }
+        }
+        val amp = lv * 6.3
+        val phase = lv * 2.6 + t * 2.4
+        val ys = DoubleArray(16)
+        for (x in 0 until 16) {
+            ys[x] = if (lv <= 0.02) {
+                7.5
+            } else {
+                val w = sin(x * 0.62 + phase) + (0.45 * lv) * sin(x * 1.45 - phase * 1.55)
+                val norm = (w / (1.0 + 0.35 * lv)).coerceIn(-1.0, 1.0)
+                (7.5 + amp * norm).coerceIn(1.0, 14.0)
+            }
+        }
+        fun putBlend(x: Int, y: Int, col: Int) {
+            if (x in 0..15 && y in 0..15) {
+                val idx = y * 16 + x
+                val p = buf[idx]
+                buf[idx] = rgb(max(rOf(p), rOf(col)), max(gOf(p), gOf(col)), max(bOf(p), bOf(col)))
+            }
+        }
+        for (x in 0 until 16) {
+            val yCur = ys[x]
+            val yPrev = if (x > 0) ys[x - 1] else yCur
+            val yLo = min(yCur, yPrev).roundToInt()
+            val yHi = max(yCur, yPrev).roundToInt()
+            val yCenter = yCur.roundToInt()
+            for (y in yLo..yHi) {
+                val col = when {
+                    lv >= 0.72 && (y <= 2 || y >= 13) -> rgb(255, 200, 50)
+                    lv >= 0.72 && y == yCenter -> rgb(210, 255, 175)
+                    y == yCenter -> if (lv > 0.02) rgb(55, 255, 115) else rgb(40, 205, 85)
+                    else -> rgb(20, 195, 75)
+                }
+                putBlend(x, y, col)
+            }
+            val halo = if (lv > 0.1) rgb(10, 82, 34) else rgb(8, 48, 22)
+            putBlend(x, yCenter - 1, halo)
+            putBlend(x, yCenter + 1, halo)
+        }
+        when {
+            lv >= 0.85 -> { buf[13] = rgb(255, 55, 30); buf[14] = rgb(255, 95, 55) }
+            lv >= 0.60 -> { buf[13] = rgb(210, 130, 18); buf[14] = rgb(255, 185, 30) }
+            else -> { buf[13] = rgb(24, 10, 5); buf[14] = rgb(34, 12, 6) }
+        }
+        return buf
+    }
+
+    fun frameHalEye(t: Double, level: Double? = null): IntArray {
+        val lv = level?.coerceIn(0.0, 1.0) ?: demoLevel(t)
+        val buf = IntArray(256)
+        val irisR = 1.3 + lv * 4.25
+        val power = 0.28 + 0.92 * lv
+        for (y in 0 until 16) {
+            for (x in 0 until 16) {
+                val dx = x - 7.5
+                val dy = y - 7.5
+                val r = hypot(dx, dy)
+                var rc: Int; var gc: Int; var bc: Int
+                if (r > 7.55) {
+                    rc = 3; gc = 3; bc = 6
+                } else if (r > 5.85) {
+                    val shine = max(0.0, (-dx - dy) / 10.2)
+                    val v = (62 + 125 * shine).toInt()
+                    val glare = if (r < 6.45) (65 * max(0.0, lv - 0.65) / 0.35).toInt() else 0
+                    rc = min(255, v + glare); gc = v; bc = min(255, v + 14)
+                } else if (r > 5.35) {
+                    val glare = (50 * max(0.0, lv - 0.65) / 0.35).toInt()
+                    rc = 16 + glare; gc = 4; bc = 5
+                } else {
+                    if (lv <= 0.02) {
+                        if (r < 1.15) { rc = 140; gc = 8; bc = 10 }
+                        else if (r < 2.2) { rc = 42; gc = 2; bc = 4 }
+                        else { rc = 8; gc = 2; bc = 3 }
+                    } else if (r <= irisR) {
+                        val norm = r / max(0.5, irisR)
+                        val coreR = 0.8 + lv * 1.15
+                        if (r < coreR) {
+                            rc = 255
+                            gc = clamp8(120 + 125 * lv.pow(1.1))
+                            bc = clamp8(35 + 150 * max(0.0, (lv - 0.45) / 0.55))
+                        } else if (norm < 0.55) {
+                            rc = 255
+                            gc = clamp8(40 + 115 * power * (1.0 - norm))
+                            bc = clamp8(12 * lv)
+                        } else {
+                            val fall = max(0.15, 1.0 - (norm - 0.55) / 0.45)
+                            rc = clamp8(255 * fall * (0.65 + 0.35 * lv))
+                            gc = clamp8(15 * lv * fall)
+                            bc = 4
+                        }
+                    } else {
+                        val edgeDist = r - irisR
+                        val bloom = max(0.0, 1.0 - edgeDist / 1.4) * (0.25 + 0.5 * lv)
+                        rc = clamp8(10 + 90 * bloom); gc = 2; bc = 4
+                    }
+                    if (dx in -3.6..-1.5 && dy in -3.6..-1.5 && abs(r - 3.2) < 0.72) {
+                        rc = min(255, rc + 68); gc = min(255, gc + 62); bc = min(255, bc + 68)
+                    }
+                }
+                buf[y * 16 + x] = rgb(rc, gc, bc)
+            }
+        }
+        return buf
+    }
+
+    fun frameBiolabCell(t: Double, level: Double? = null): IntArray {
+        val lv = level?.coerceIn(0.0, 1.0) ?: demoLevel(t)
+        val buf = IntArray(256)
+        val sep: Double; val radius: Double; val stretchX: Double
+        if (lv < 0.48) {
+            sep = 0.0; radius = 2.4 + lv * 3.1; stretchX = 1.0 + lv * 0.75
+        } else {
+            val frac = (lv - 0.48) / 0.52
+            sep = frac * 3.9; radius = 3.6 - 0.55 * frac; stretchX = 1.15 - 0.15 * frac
+        }
+        val centers = if (sep == 0.0) doubleArrayOf(7.5) else doubleArrayOf(7.5 - sep, 7.5 + sep)
+        for (y in 0 until 16) {
+            for (x in 0 until 16) {
+                var rc = 2; var gc = 5; var bc = 14
+                if (lv >= 0.78 && ((x in intArrayOf(2, 13) && y in intArrayOf(2, 13)) ||
+                        (lv > 0.92 && x in intArrayOf(7, 8) && y in intArrayOf(1, 14)))) {
+                    rc = 90; gc = 235; bc = 190
+                }
+                for (cx in centers) {
+                    val d = hypot((x - cx) / stretchX, y - 7.5)
+                    if (d <= radius + 1.0) {
+                        val ringD = abs(d - radius)
+                        if (ringD < 0.78) {
+                            val mInt = (1.0 - ringD / 0.78) * (0.45 + 0.55 * lv)
+                            rc = max(rc, clamp8(20 * mInt + (if (lv >= 0.85) 90.0 else 0.0)))
+                            gc = max(gc, clamp8(255 * mInt))
+                            bc = max(bc, clamp8(215 * mInt))
+                        }
+                        if (d < radius) {
+                            val cyto = max(0.0, 1.0 - d / radius)
+                            rc = max(rc, clamp8(12 + 35 * lv * cyto))
+                            gc = max(gc, clamp8((45 + 115 * lv) * cyto))
+                            bc = max(bc, clamp8((65 + 110 * lv) * cyto))
+                        }
+                        val nucR = 1.15 + 0.55 * lv
+                        if (d <= nucR) {
+                            val nf = max(0.25, 1.0 - d / max(0.5, nucR))
+                            rc = max(rc, clamp8(165 + 90 * lv))
+                            gc = max(gc, clamp8(25 + (if (lv >= 0.82) 175 * nf else 25 * lv)))
+                            bc = max(bc, clamp8(145 + 95 * lv))
+                        }
+                    }
+                }
+                buf[y * 16 + x] = rgb(rc, gc, bc)
+            }
+        }
+        return buf
+    }
+
+    fun frameTapeVu(t: Double, level: Double? = null): IntArray {
+        val lv = level?.coerceIn(0.0, 1.0) ?: demoLevel(t)
+        val buf = IntArray(256) { rgb(12, 11, 18) }
+        val dialBright = 0.72 + 0.28 * lv
+        for (y in 1..10) {
+            for (x in 1..14) {
+                val vign = 1.0 - 0.18 * (abs(x - 7.5) / 7.0)
+                buf[y * 16 + x] = rgb(
+                    clamp8(72 * dialBright * vign),
+                    clamp8(48 * dialBright * vign),
+                    clamp8(14 * dialBright * vign),
+                )
+            }
+        }
+        val px0 = 7.5; val py0 = 13.0
+        for (step in 0 until 45) {
+            val ang = degToRad(-42.0 + (step / 44.0) * 84.0)
+            val sx = (px0 + 9.2 * sin(ang)).roundToInt()
+            val sy = (py0 - 9.2 * cos(ang)).roundToInt()
+            if (sx in 1..14 && sy in 1..10) {
+                buf[sy * 16 + sx] = if (ang >= degToRad(14.0)) rgb(235, 28, 34) else rgb(215, 150, 35)
+            }
+        }
+        val needleAng = degToRad(-42.0 + lv * 84.0)
+        val dx = sin(needleAng); val dy = -cos(needleAng)
+        for (s in 20 until 88 step 4) {
+            val rr = s / 10.0
+            val nx = (px0 + rr * dx).roundToInt()
+            val ny = (py0 + rr * dy).roundToInt()
+            if (nx in 1..14 && ny in 1..10) {
+                buf[ny * 16 + nx] = if (rr >= 6.8) rgb(255, 250, 225) else rgb(255, 95, 35)
+            }
+        }
+        for (y in 11..14) for (x in 1..14) buf[y * 16 + x] = rgb(18, 17, 26)
+        for (y in 12..13) for (x in 7..8) buf[y * 16 + x] = rgb(175, 180, 195)
+        buf[13 * 16 + 2] = rgb(95, 70, 28); buf[13 * 16 + 3] = rgb(95, 70, 28)
+        if (lv >= 0.78) {
+            buf[13 * 16 + 13] = rgb(255, 30, 35)
+            buf[13 * 16 + 12] = rgb(190, 20, 25)
+            buf[12 * 16 + 13] = rgb(140, 16, 20)
+        } else {
+            buf[13 * 16 + 13] = rgb(42, 8, 12)
+        }
+        return buf
+    }
+
+    fun frameOutrunSun(t: Double, level: Double? = null): IntArray {
+        val lv = level?.coerceIn(0.0, 1.0) ?: demoLevel(t)
+        val buf = IntArray(256)
+        val sunCy = 11.2 - lv * 5.6
+        val sunR = 3.25 + lv * 1.35
+        val horizonY = 10
+        val starSet = setOf(2 to 1, 13 to 2, 4 to 3, 11 to 1, 1 to 5, 14 to 5)
+        for (y in 0 until 16) {
+            for (x in 0 until 16) {
+                var rc: Int; var gc: Int; var bc: Int
+                if (y < horizonY) {
+                    val skyT = y / horizonY.toDouble()
+                    rc = clamp8(8 + 38 * skyT.pow(1.6) * (0.4 + 0.6 * lv))
+                    gc = clamp8(3 + 8 * skyT)
+                    bc = clamp8(26 + 48 * skyT * (0.5 + 0.5 * lv))
+                    if ((x to y) in starSet) {
+                        val tw = 0.35 + 0.65 * lv
+                        rc = max(rc, clamp8(120 * tw))
+                        gc = max(gc, clamp8(210 * tw))
+                        bc = max(bc, clamp8(255 * tw))
+                    }
+                    val d = hypot(x - 7.5, y - sunCy)
+                    if (d <= sunR && !(y > sunCy + 0.2 && y in intArrayOf(6, 8, 9))) {
+                        val frac = ((y - (sunCy - sunR)) / max(1.0, 2.0 * sunR)).coerceIn(0.0, 1.0)
+                        if (frac < 0.32 && lv > 0.45) {
+                            rc = 255; gc = clamp8(215 + 35 * lv); bc = clamp8(95 + 115 * lv)
+                        } else if (frac < 0.65) {
+                            rc = 255
+                            gc = clamp8((165 - 110 * ((frac - 0.32) / 0.33)) * (0.45 + 0.55 * lv))
+                            bc = clamp8(18 + 35 * frac)
+                        } else {
+                            rc = clamp8(245 * (0.4 + 0.6 * lv))
+                            gc = clamp8(18 * lv)
+                            bc = clamp8(135 * (0.45 + 0.55 * lv))
+                        }
+                    }
+                } else if (y == horizonY) {
+                    if (lv >= 0.82) { rc = 40; gc = 245; bc = 255 }
+                    else if (lv >= 0.42) { rc = 255; gc = 65; bc = 200 }
+                    else { rc = 125; gc = 22; bc = 115 }
+                } else {
+                    val depth = (y - horizonY) / 5.0
+                    val gridBright = 0.25 + 0.75 * lv
+                    val isH = y in intArrayOf(11, 13, 15)
+                    val rayOffset = (x - 7.5) / (0.65 + depth * 1.45)
+                    val nearest = (rayOffset / 2.2).roundToInt() * 2.2
+                    val isV = abs(rayOffset - nearest) < 0.38
+                    if (isH || isV) {
+                        rc = clamp8((165 + 90 * lv) * gridBright)
+                        gc = clamp8((20 + 125 * (1.0 - depth) * lv) * gridBright)
+                        bc = clamp8((215 + 40 * lv) * gridBright)
+                    } else {
+                        rc = 12; gc = 3; bc = 24
+                    }
+                }
+                buf[y * 16 + x] = rgb(rc, gc, bc)
+            }
+        }
+        return buf
+    }
+
+    fun buildLevelReactiveFrames(render: (Double) -> IntArray): List<Pair<IntArray, Int>> {
+        val frames = ArrayList<Pair<IntArray, Int>>(16)
+        for (i in 0 until 16) {
+            val lv = if (i == 0) 0.0 else min(1.0, (i / 14.5).pow(0.80))
+            frames.add(render(lv) to 500)
+        }
+        return frames
+    }
+
+    fun buildNamedSoundReactiveFrames(preset: String): Pair<String, List<Pair<IntArray, Int>>>? =
+        when (preset.trim().lowercase()) {
+            "reactive-pulse" -> "Reactive Pulse" to buildSoundReactiveTestFrames()
+            "kitt" -> "K.I.T.T." to buildKittReactiveFrames()
+            "oscilloscope" -> "CRT Oscilloscope" to buildLevelReactiveFrames { lv -> frameOscilloscope(0.0, level = lv) }
+            "hal_eye" -> "HAL 9000 Iris" to buildLevelReactiveFrames { lv -> frameHalEye(0.0, level = lv) }
+            "biolab_cell" -> "Biolab Mitosis" to buildLevelReactiveFrames { lv -> frameBiolabCell(0.0, level = lv) }
+            "tape_vu" -> "Analog Tape VU" to buildLevelReactiveFrames { lv -> frameTapeVu(0.0, level = lv) }
+            "outrun_sun" -> "Outrun Horizon" to buildLevelReactiveFrames { lv -> frameOutrunSun(0.0, level = lv) }
+            else -> null
+        }
 }

@@ -210,7 +210,11 @@ def main(argv=None) -> int:
     p_up.add_argument(
         "--preset",
         default="bruce-fight",
-        choices=["dingir", "bruce", "bruce-fight", "bruce-run", "bruce-climb", "ninja", "yamo", "starfield", "reactive-pulse", "kitt"],
+        choices=[
+            "dingir", "bruce", "bruce-fight", "bruce-run", "bruce-climb", "ninja", "yamo",
+            "starfield", "reactive-pulse", "kitt",
+            "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
+        ],
     )
     p_up.add_argument(
         "--sound-reactive",

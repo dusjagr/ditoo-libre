@@ -39,15 +39,25 @@ from ditoo_libre.core.protocol import (
     parse_packets,
     parse_sdptool_channel,
 )
-from ditoo_libre.modes.uploader import build_kitt_reactive_frames, build_sound_reactive_test_frames
+from ditoo_libre.modes.uploader import (
+    SOUND_REACTIVE_PRESETS,
+    build_kitt_reactive_frames,
+    build_preset_frames,
+    build_sound_reactive_test_frames,
+)
 from ditoo_libre.visuals import (
+    frame_biolab_cell,
     frame_c64_starfield,
     frame_dingir,
     frame_fire_pit,
     frame_hal9000,
+    frame_hal_eye,
     frame_kitt,
+    frame_oscilloscope,
+    frame_outrun_sun,
     frame_petri_life,
     frame_plasma_palette,
+    frame_tape_vu,
 )
 
 
@@ -211,6 +221,20 @@ Protocol Descriptor List:
         for slot_idx in (1, 3):
             _, s_pkts = build_sound_reactive_chunks(kitt_frames, slot=slot_idx)
             self.assertEqual(s_pkts[0][3:-3][1], slot_idx)
+
+        for fn in (frame_oscilloscope, frame_hal_eye, frame_biolab_cell, frame_tape_vu, frame_outrun_sun):
+            for lvl in (None, 0.0, 0.5, 1.0):
+                px = fn(0.25, level=lvl)
+                self.assertEqual(len(px), 256)
+                self.assertTrue(all(0 <= c <= 255 for rgb in px for c in rgb))
+
+        for preset_name in SOUND_REACTIVE_PRESETS:
+            pframes = build_preset_frames(preset_name)
+            self.assertEqual(len(pframes), 16)
+            self.assertTrue(all(len(f[0]) == 256 and f[1] == 500 for f in pframes))
+            total_len, pkts = build_sound_reactive_chunks(pframes, slot=3)
+            self.assertGreater(total_len, 100)
+            self.assertEqual(pkts[0][3:-3][1], 3)
 
         silence = b"\x00" * 640
         self.assertEqual(compute_pcm_levels(silence), (0.0, 0.0, 0.0))
