@@ -173,7 +173,7 @@ class DitooProtocolTest {
             it[it.size - 2] = (it[it.size - 2].toInt() xor 0xFF).toByte()
         }
         val noisy = mutableListOf<Byte>()
-        noisy.addAll(listOf(0x99.toByte(), 0x01.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x01.toByte()))
+        noisy.addAll(listOf(0x99.toByte(), 0x01.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x55.toByte()))
         noisy.addAll(badCrc.toList())
         noisy.addAll(valid.toList())
         val recovered = DitooProtocol.parsePackets(noisy)

@@ -183,6 +183,13 @@ Protocol Descriptor List:
             "bluez_output.AA_BB_CC_DD_EE_02.1",
         )
         self.assertEqual(parse_bluez_sink_from_pactl(pactl_out, "AA:BB:CC:DD:EE:01"), "")
+        try:
+            import dbus  # type: ignore
+
+            self.assertTrue(bool(dbus.Boolean(1)))
+            self.assertFalse(bool(dbus.Boolean(0)))
+        except ImportError:
+            pass
 
     def test_kitt_voice_box_and_audio_meter(self):
         for mode in ("normal", "auto", "pursuit", "dynamic"):

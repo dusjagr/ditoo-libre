@@ -246,7 +246,7 @@ class AndroidAudioMeter(private val context: Context) {
                 continue
             }
 
-            var captured = false
+            val captured: Boolean
             if (mode == "bt") {
                 val okVis = runVisualizerCapture(gen)
                 if (!isCurrentSession(gen)) break

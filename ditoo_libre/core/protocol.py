@@ -449,39 +449,71 @@ def ensure_classic_audio_profile(
     """Attach Classic BT A2DP/AVRCP via BlueZ D-Bus and optionally promote PipeWire default sink."""
     if not mac or not mac.strip():
         return False
-    if find_bluez_sink(mac):
+    norm_mac = mac.strip().upper()
+    if find_bluez_sink(norm_mac):
         if set_default_sink:
-            activate_bluez_audio_sink(mac)
+            activate_bluez_audio_sink(norm_mac)
         return True
+    bus = None
     try:
         import dbus  # type: ignore
 
-        bus = dbus.SystemBus()
-        dev_path = f"/org/bluez/hci0/dev_{mac.strip().upper().replace(':', '_')}"
+        bus = dbus.SystemBus(private=True)
+        bus.set_exit_on_disconnect(False)
+        mac_us = norm_mac.replace(":", "_")
+        dev_path = f"/org/bluez/hci0/dev_{mac_us}"
         dev = dbus.Interface(bus.get_object("org.bluez", dev_path), "org.bluez.Device1")
         try:
             dev.ConnectProfile(A2DP_SINK_UUID)
         except Exception:
-            if not retry_on_ble:
-                return False
+            time.sleep(0.7)
             try:
-                dev.Disconnect()
+                dev.ConnectProfile(A2DP_SINK_UUID)
             except Exception:
-                pass
-            time.sleep(1.2)
-            dev.ConnectProfile(A2DP_SINK_UUID)
+                if not retry_on_ble:
+                    return False
+                try:
+                    dev.Disconnect()
+                except Exception:
+                    pass
+                time.sleep(1.2)
+                dev.ConnectProfile(A2DP_SINK_UUID)
     except Exception:
         return False
+    finally:
+        if bus is not None:
+            try:
+                bus.close()
+            except Exception:
+                pass
 
     if not shutil.which("pactl"):
         return True
+    mac_us = norm_mac.replace(":", "_")
+    tried_profile = False
     deadline = time.monotonic() + max(0.0, float(wait_s))
     while True:
-        sink = find_bluez_sink(mac)
+        sink = find_bluez_sink(norm_mac)
         if sink:
             if set_default_sink:
-                activate_bluez_audio_sink(mac)
+                activate_bluez_audio_sink(norm_mac)
             return True
+        if not tried_profile and _has_bluez_audio_card(norm_mac):
+            tried_profile = True
+            try:
+                subprocess.run(
+                    ["pactl", "set-card-profile", f"bluez_card.{mac_us}", "a2dp-sink"],
+                    capture_output=True,
+                    text=True,
+                    timeout=2.0,
+                )
+            except Exception:
+                pass
+            sink = find_bluez_sink(norm_mac)
+            if sink:
+                if set_default_sink:
+                    activate_bluez_audio_sink(norm_mac)
+                return True
         if time.monotonic() >= deadline:
             return False
         time.sleep(0.25)

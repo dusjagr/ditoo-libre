@@ -79,6 +79,7 @@ def cmd_audio(cfg, watch: bool = False) -> int:
     import dbus.mainloop.glib  # type: ignore
     from gi.repository import GLib  # type: ignore
 
+    dbus.mainloop.glib.threads_init()
     dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
     bus = dbus.SystemBus()
     cooldown_lock = threading.Lock()
@@ -88,10 +89,10 @@ def cmd_audio(cfg, watch: bool = False) -> int:
         label = f"{props.get('Name', '')} {props.get('Alias', '')}".lower()
         return ("ditoo" in label and "ditoo-light" not in label) or bool(target_mac and dev_mac == target_mac)
 
-    def _trigger_async(dev_mac: str, delay_s: float = 1.0) -> None:
+    def _trigger_async(dev_mac: str, delay_s: float = 0.25) -> None:
         now = time.monotonic()
         with cooldown_lock:
-            if now - last_attempt.get(dev_mac, 0.0) < 10.0:
+            if now - last_attempt.get(dev_mac, 0.0) < 4.0:
                 return
             last_attempt[dev_mac] = now
 
@@ -102,10 +103,22 @@ def cmd_audio(cfg, watch: bool = False) -> int:
 
         threading.Thread(target=_worker, daemon=True).start()
 
+    def _mac_from_path(obj_path: str) -> str:
+        tail = obj_path.rsplit("/", 1)[-1]
+        if tail.startswith("dev_") and len(tail) == 21:
+            return tail[4:].replace("_", ":").upper()
+        return ""
+
     def _on_props_changed(interface, changed, _invalidated, path=None):
-        if interface != "org.bluez.Device1":
+        if interface != "org.bluez.Device1" or not path:
             return
-        if changed.get("Connected") is not True or not path:
+        if "Connected" in changed and not bool(changed["Connected"]):
+            disc_mac = _mac_from_path(str(path))
+            if disc_mac:
+                with cooldown_lock:
+                    last_attempt.pop(disc_mac, None)
+            return
+        if not bool(changed.get("Connected")) and not bool(changed.get("ServicesResolved")):
             return
         try:
             props_iface = dbus.Interface(bus.get_object("org.bluez", path), "org.freedesktop.DBus.Properties")
@@ -115,8 +128,11 @@ def cmd_audio(cfg, watch: bool = False) -> int:
         dev_mac = str(props.get("Address", "")).strip().upper()
         if not dev_mac or not _is_ditoo_device(props, dev_mac):
             return
+        if bool(changed.get("ServicesResolved")) and not bool(changed.get("Connected")) and find_bluez_sink(dev_mac):
+            activate_bluez_audio_sink(dev_mac)
+            return
         print(f"📡 Ditoo connected ({dev_mac}) — verifying A2DP audio sink…", flush=True)
-        _trigger_async(dev_mac, delay_s=1.0)
+        _trigger_async(dev_mac, delay_s=0.25)
 
     bus.add_signal_receiver(
         _on_props_changed,
@@ -130,11 +146,11 @@ def cmd_audio(cfg, watch: bool = False) -> int:
         mgr = dbus.Interface(bus.get_object("org.bluez", "/"), "org.freedesktop.DBus.ObjectManager")
         for _obj_path, ifaces in mgr.GetManagedObjects().items():
             props = ifaces.get("org.bluez.Device1")
-            if not props or props.get("Connected") is not True:
+            if not props or not bool(props.get("Connected")):
                 continue
             dev_mac = str(props.get("Address", "")).strip().upper()
             if dev_mac and _is_ditoo_device(props, dev_mac) and not find_bluez_sink(dev_mac):
-                _trigger_async(dev_mac, delay_s=0.3)
+                _trigger_async(dev_mac, delay_s=0.25)
     except Exception:
         pass
 
