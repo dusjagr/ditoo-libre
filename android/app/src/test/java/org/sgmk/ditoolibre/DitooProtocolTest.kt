@@ -97,7 +97,7 @@ class DitooProtocolTest {
             assertEquals("Expected 256 pixels for $kind", 256, px.size)
         }
         assertTrue("kitt should be in ALL_PREVIEW_KINDS", "kitt" in ProceduralVisuals.ALL_PREVIEW_KINDS)
-        for kind in listOf("oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun") {
+        for (kind in listOf("oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun")) {
             assertTrue("$kind should be in ALL_PREVIEW_KINDS", kind in ProceduralVisuals.ALL_PREVIEW_KINDS)
             assertTrue("$kind should be in LIVE_AUDIO_KINDS", kind in ProceduralVisuals.LIVE_AUDIO_KINDS)
         }
