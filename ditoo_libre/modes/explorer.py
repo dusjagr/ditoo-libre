@@ -8,7 +8,7 @@ import time
 import tty
 from typing import Any, Dict, Optional, Tuple
 
-from ..config import load_config
+from ..config import load_config, load_custom_viz_slots
 from ..core.inputs import find_ditoo_avrcp_devices
 from ..core.protocol import (
     DitooConnection,
@@ -25,6 +25,7 @@ from ..core.protocol import (
     cmd_set_datetime,
     cmd_sleep_sound,
     cmd_visualizer,
+    cmd_visualizer_ext,
     cmd_vj_effect,
     cmd_volume,
     cmd_weather,
@@ -71,6 +72,57 @@ WEATHER_TYPES = [
     (8, "Snow"),
     (9, "Fog"),
 ]
+
+BUILTIN_VIZ_NAMES = (
+    "Grey EQ",
+    "Duck Face",
+    "Center Rainbow EQ",
+    "Funky Afro",
+    "Matrix Rain",
+    "Froggy",
+    "Side Rainbow EQ",
+    "Robot Face",
+    "Falling Blocks",
+    "Pixel Dancer",
+    "Diamonds",
+    "Forest Bitch Dance",
+)
+
+DEFAULT_CUSTOM_VIZ_NAMES: Dict[int, str] = {
+    12: "Reactive Pulse (0xB7)",
+    13: "K.I.T.T. (0xB7)",
+    14: "CRT Oscilloscope (0xB7)",
+    15: "HAL 9000 Iris (0xB7)",
+    16: "Biolab Mitosis (0xB7)",
+    17: "Analog Tape VU (0xB7)",
+    18: "Outrun Horizon (0xB7)",
+}
+
+
+def build_visualizer_cycle_list(
+    custom_slots: Optional[Dict[int, Dict[str, Any]]] = None,
+) -> list[Tuple[int, str]]:
+    """Build ordered (viz_id, label) cycle covering #0..#11 ROM + #12..#27 0xB7 slots."""
+    items: list[Tuple[int, str]] = [(idx, name) for idx, name in enumerate(BUILTIN_VIZ_NAMES)]
+    saved = load_custom_viz_slots() if custom_slots is None else custom_slots
+    custom_map: Dict[int, str] = dict(DEFAULT_CUSTOM_VIZ_NAMES)
+    for raw_vid, entry in saved.items():
+        vid = int(raw_vid)
+        if not (12 <= vid <= 27):
+            continue
+        label = str((entry or {}).get("label") or "").strip() if isinstance(entry, dict) else ""
+        if label:
+            custom_map[vid] = label if "(0xB7)" in label else f"{label} (0xB7)"
+        elif vid not in custom_map:
+            custom_map[vid] = f"Custom Slot {vid - 11} (0xB7)"
+    for vid in sorted(custom_map):
+        items.append((vid, custom_map[vid]))
+    return items
+
+
+def cmd_visualizer_for_id(vid: int) -> bytes:
+    """Use extended 0x45 0x04 packet for custom 0xB7 slots (#12..#27)."""
+    return cmd_visualizer_ext(vid) if int(vid) >= 12 else cmd_visualizer(vid)
 
 
 WEEK_PRESETS = [
@@ -270,6 +322,7 @@ LAMP_TYPES = [
 
 def run_effects_submenu(conn: DitooConnection, brightness: int = 95) -> None:
     """Interactive submenu to test Ditoo 0x45 channels, Lamp Effects (0..4) & Visualizers."""
+    viz_list = build_visualizer_cycle_list()
     color_i = 0
     viz_i = 0
     lamp_t = 0
@@ -282,6 +335,7 @@ def run_effects_submenu(conn: DitooConnection, brightness: int = 95) -> None:
         if sys.stdout.isatty():
             print("\033[2J\033[H", end="")
         cname, rgb = LAMP_PRESETS[color_i]
+        next_vid, next_vname = viz_list[viz_i % len(viz_list)]
         print(f"{GOLD}╔{'═' * w}╗{RST}")
         print(f"{GOLD}║{RST} {BOLD}{MAGENTA}✨  D I T O O   D I S P L A Y   &   L A M P   E F F E C T S   (0x45){RST}")
         print(f"{GOLD}╠{'═' * w}╣{RST}")
@@ -293,7 +347,7 @@ def run_effects_submenu(conn: DitooConnection, brightness: int = 95) -> None:
         print(f"{GOLD}╠{'═' * w}╣{RST}")
         print(f"{GOLD}║{RST} {BOLD}{WHITE}Other Native 0x45 Channels:{RST}")
         print(f"{GOLD}║{RST}   {BOLD}{GREEN}[f]{RST} 🎞️  Saved Custom 0x49 Animation {SLATE}(0x45 0x05){RST}")
-        print(f"{GOLD}║{RST}   {BOLD}{MAGENTA}[v]{RST} 🎵 Cycle Music Visualizer       {SLATE}(next: #{viz_i}, 0x45 0x04){RST}")
+        print(f"{GOLD}║{RST}   {BOLD}{MAGENTA}[v]{RST} 🎵 Cycle Music Visualizer       {SLATE}(next: #{next_vid} {next_vname}, 0x45 0x04){RST}")
         print(f"{GOLD}║{RST}   {BOLD}{CYAN}[k]{RST} ☁️  Cloud Channel                {SLATE}(0x45 0x02){RST}")
         print(f"{GOLD}║{RST}   {BOLD}{GOLD}[p]{RST} 🧪 Send Probe 0x45 {probe_ch:02x} {probe_sub:02x}       {SLATE}([n]/[m] cycle ch/sub){RST}")
         print(f"{GOLD}║{RST}   {BOLD}{SLATE}[b]{RST} ↩  Back to Explorer")
@@ -319,9 +373,10 @@ def run_effects_submenu(conn: DitooConnection, brightness: int = 95) -> None:
         elif k == "k":
             status = "Cloud Channel (45 02): " + _send_and_peek(conn, build_packet(bytes([0x45, 0x02])))
         elif k == "v":
-            vid = viz_i
-            viz_i = (viz_i + 1) % 12
-            status = f"Visualizer #{vid}: " + _send_and_peek(conn, cmd_visualizer(vid))
+            viz_list = build_visualizer_cycle_list()
+            vid, vname = viz_list[viz_i % len(viz_list)]
+            viz_i = (viz_i + 1) % len(viz_list)
+            status = f"Visualizer #{vid} ({vname}): " + _send_and_peek(conn, cmd_visualizer_for_id(vid))
         elif k == "n":
             probe_ch = (probe_ch + 1) % 12
             status = f"Probe channel -> 0x45 0x{probe_ch:02x} 0x{probe_sub:02x} (press [p] to send)"
@@ -392,6 +447,7 @@ def run_explorer(cfg: Optional[Dict[str, Any]] = None) -> None:
     print(f"{CYAN}📡 Connecting RFCOMM SPP ({mac})...{RST}", flush=True)
     conn.connect(ensure_bt_if_no_avrcp=True, has_avrcp_fn=lambda: bool(find_ditoo_avrcp_devices(mac)))
 
+    viz_list = build_visualizer_cycle_list()
     st = {
         "clock_i": 0,
         "viz_i": 0,
@@ -410,11 +466,12 @@ def run_explorer(cfg: Optional[Dict[str, Any]] = None) -> None:
             if sys.stdout.isatty():
                 print("\033[2J\033[H", end="")
             now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            next_vid, next_vname = viz_list[st["viz_i"] % len(viz_list)]
             _render_explorer_banner()
             print(f"{TEAL}╔{'═' * w}{RST}")
             print(f"{TEAL}║{RST}   {BOLD}{MINT}[t]{RST} 🕒 {BOLD}{WHITE}Sync Ditoo Clock to Host Time{RST} {SLATE}({now_str}, 0x18){RST}")
             print(f"{TEAL}║{RST}   {BOLD}{CYAN}[c]{RST} 🕰️  {WHITE}Cycle Clock Style{RST} {SLATE}(next: {CLOCK_STYLES[st['clock_i']][1]}, 0x45 00){RST}")
-            print(f"{TEAL}║{RST}   {BOLD}{VIOLET}[v]{RST} 🎵 {WHITE}Cycle Native Music Visualizer{RST} {SLATE}(#{st['viz_i']}, 0x45 04){RST}")
+            print(f"{TEAL}║{RST}   {BOLD}{VIOLET}[v]{RST} 🎵 {WHITE}Cycle Native Music Visualizer{RST} {SLATE}(#{next_vid} {next_vname}, 0x45 04){RST}")
             print(f"{TEAL}║{RST}   {BOLD}{CYAN}[j]{RST} ✨ {WHITE}Display & Lamp Effects Submenu{RST} {SLATE}(0x45 Lamp 0..4 / Probe){RST}")
             print(f"{TEAL}║{RST}   {BOLD}{MINT}[l]{RST} 💡 {WHITE}Quick Cycle RGB Mood Lamp{RST} {SLATE}(next: {LAMP_PRESETS[st['lamp_i']][0]}, 0x45 01){RST}")
             print(f"{TEAL}║{RST}   {BOLD}{VIOLET}[s]{RST} 🏆 {WHITE}Set Scoreboard (Red vs Blue){RST} {SLATE}({st['red']}:{st['blue']}, 0x45 06){RST}")
@@ -444,9 +501,10 @@ def run_explorer(cfg: Optional[Dict[str, Any]] = None) -> None:
                 st["clock_i"] = (st["clock_i"] + 1) % len(CLOCK_STYLES)
                 st["last"] = f"Clock -> {cname}: " + _send_and_peek(conn, cmd_clock(clock_type=cid, show_time=True, show_temp=False))
             elif k == "v":
-                vid = st["viz_i"]
-                st["viz_i"] = (st["viz_i"] + 1) % 12
-                st["last"] = f"Visualizer #{vid}: " + _send_and_peek(conn, cmd_visualizer(vid))
+                viz_list = build_visualizer_cycle_list()
+                vid, vname = viz_list[st["viz_i"] % len(viz_list)]
+                st["viz_i"] = (st["viz_i"] + 1) % len(viz_list)
+                st["last"] = f"Visualizer #{vid} ({vname}): " + _send_and_peek(conn, cmd_visualizer_for_id(vid))
             elif k == "j":
                 run_effects_submenu(conn, brightness=st["bright"])
                 st["last"] = "Returned from Display & Lamp Effects Submenu."

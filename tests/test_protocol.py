@@ -16,6 +16,7 @@ from ditoo_libre.config import (
 )
 from ditoo_libre.core.audio_meter import compute_pcm_levels
 from ditoo_libre.core.inputs import AvrcpWatcher, RfcommButtonParser
+from ditoo_libre.modes.explorer import build_visualizer_cycle_list, cmd_visualizer_for_id
 from ditoo_libre.core.protocol import (
     build_packet,
     build_sound_reactive_chunks,
@@ -262,6 +263,22 @@ Protocol Descriptor List:
         self.assertGreater(c, 0.5)
         self.assertGreater(l, 0.5)
         self.assertGreater(r, 0.5)
+
+    def test_explorer_visualizer_cycle(self):
+        default_cycle = build_visualizer_cycle_list({})
+        self.assertEqual(len(default_cycle), 19)
+        self.assertEqual([vid for vid, _ in default_cycle], list(range(19)))
+        self.assertIn("Outrun Horizon (0xB7)", default_cycle[-1][1])
+
+        custom_cycle = build_visualizer_cycle_list({
+            13: {"label": "K.I.T.T."},
+            19: {"label": "Test Slot"},
+        })
+        self.assertEqual([vid for vid, _ in custom_cycle], list(range(20)))
+        self.assertEqual(dict(custom_cycle)[13], "K.I.T.T. (0xB7)")
+        self.assertEqual(dict(custom_cycle)[19], "Test Slot (0xB7)")
+        self.assertEqual(cmd_visualizer_for_id(3), cmd_visualizer(3))
+        self.assertEqual(cmd_visualizer_for_id(14), cmd_visualizer_ext(14))
 
 
 if __name__ == "__main__":
