@@ -57,6 +57,7 @@ from .protocol import (
     cmd_volume,
     cmd_weather,
     encode_16x16_frame,
+    ensure_classic_audio_profile,
     parse_alarms_response,
 )
 
@@ -181,6 +182,15 @@ class DitooHub:
             out = list(self._button_events)
             self._button_events.clear()
             return out
+
+    def _ensure_audio_async(self, wait_s: float = 2.5) -> None:
+        mac = getattr(self.conn, "mac", "") or ""
+        if mac:
+            threading.Thread(
+                target=ensure_classic_audio_profile,
+                kwargs={"mac": mac, "set_default_sink": True, "wait_s": wait_s},
+                daemon=True,
+            ).start()
 
     def _start_avrcp(self) -> None:
         if self._avrcp is None:
@@ -586,7 +596,10 @@ class DitooHub:
                         elif action == "volume":
                             pkt = cmd_volume(int(data.get("level", 12)))
                         elif action == "channel":
-                            pkt = cmd_channel(str(data.get("mode", "bt")))
+                            mode_arg = str(data.get("mode", "bt"))
+                            pkt = cmd_channel(mode_arg)
+                            if mode_arg.strip().lower() == "bt":
+                                hub._ensure_audio_async(wait_s=2.0)
                         else:
                             self._send_json(400, {"ok": False, "error": f"Unknown action: {action}"})
                             return
@@ -713,6 +726,7 @@ class DitooHub:
             allow_reuse_address = True
 
         self._start_avrcp()
+        self._ensure_audio_async(wait_s=2.5)
         self.httpd = _Server((self.host, self.port), self._make_handler())
         print(f"🎨 Ditoo Hub running at http://{self.host}:{self.port}/ (Studio: /studio)", flush=True)
         th = threading.Thread(target=self.httpd.serve_forever, daemon=True)
@@ -724,6 +738,7 @@ class DitooHub:
             allow_reuse_address = True
 
         self._start_avrcp()
+        self._ensure_audio_async(wait_s=2.5)
         self.httpd = _Server((self.host, self.port), self._make_handler())
         print(f"🎨 Ditoo Studio & Guide Hub running at http://{self.host}:{self.port}/ (Studio: /studio)", flush=True)
         try:

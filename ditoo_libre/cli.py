@@ -15,6 +15,7 @@ from .core.hub import DitooHub
 from .core.inputs import AVRCP_KEYCODES, AvrcpWatcher, RfcommButtonParser, find_ditoo_avrcp_devices
 from .core.protocol import (
     DitooConnection,
+    activate_bluez_audio_sink,
     cmd_alarm,
     cmd_brightness,
     cmd_channel,
@@ -22,6 +23,8 @@ from .core.protocol import (
     cmd_set_datetime,
     cmd_volume,
     connect_spp,
+    ensure_classic_audio_profile,
+    find_bluez_sink,
     parse_packets,
     resolve_spp_channel,
 )
@@ -45,6 +48,102 @@ def cmd_mode(cfg, target: str) -> int:
             print(f"Ditoo replied: {s.recv(256).hex(' ')}", flush=True)
     finally:
         s.close()
+    return 0
+
+
+def cmd_audio(cfg, watch: bool = False) -> int:
+    """Attach Classic BT A2DP Sink for DitooPro, or watch BlueZ for BLE-only connects."""
+    target_mac = str(cfg.get("mac") or "").strip().upper()
+
+    def _promote_audio(mac: str, retry_on_ble: bool = False) -> bool:
+        existing = find_bluez_sink(mac)
+        if existing:
+            activate_bluez_audio_sink(mac)
+            print(f"🔊 BT audio active & default sink: {existing}", flush=True)
+            return True
+        ok = ensure_classic_audio_profile(mac, set_default_sink=True, wait_s=3.0, retry_on_ble=retry_on_ble)
+        sink = find_bluez_sink(mac)
+        if ok and sink:
+            print(f"🔊 Attached & activated BT audio sink: {sink}", flush=True)
+            return True
+        print(f"⚠️  A2DP audio not ready for {mac} (held by another host or speaker sleeping)", flush=True)
+        return False
+
+    if not watch:
+        if not target_mac:
+            print("❌ No Ditoo Bluetooth MAC found — pass --mac or pair DitooPro-Audio first", file=sys.stderr)
+            return 1
+        return 0 if _promote_audio(target_mac, retry_on_ble=True) else 1
+
+    import dbus  # type: ignore
+    import dbus.mainloop.glib  # type: ignore
+    from gi.repository import GLib  # type: ignore
+
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus = dbus.SystemBus()
+    cooldown_lock = threading.Lock()
+    last_attempt: dict[str, float] = {}
+
+    def _is_ditoo_device(props: dict, dev_mac: str) -> bool:
+        label = f"{props.get('Name', '')} {props.get('Alias', '')}".lower()
+        return ("ditoo" in label and "ditoo-light" not in label) or bool(target_mac and dev_mac == target_mac)
+
+    def _trigger_async(dev_mac: str, delay_s: float = 1.0) -> None:
+        now = time.monotonic()
+        with cooldown_lock:
+            if now - last_attempt.get(dev_mac, 0.0) < 10.0:
+                return
+            last_attempt[dev_mac] = now
+
+        def _worker() -> None:
+            if delay_s > 0:
+                time.sleep(delay_s)
+            _promote_audio(dev_mac, retry_on_ble=False)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_props_changed(interface, changed, _invalidated, path=None):
+        if interface != "org.bluez.Device1":
+            return
+        if changed.get("Connected") is not True or not path:
+            return
+        try:
+            props_iface = dbus.Interface(bus.get_object("org.bluez", path), "org.freedesktop.DBus.Properties")
+            props = props_iface.GetAll("org.bluez.Device1")
+        except Exception:
+            return
+        dev_mac = str(props.get("Address", "")).strip().upper()
+        if not dev_mac or not _is_ditoo_device(props, dev_mac):
+            return
+        print(f"📡 Ditoo connected ({dev_mac}) — verifying A2DP audio sink…", flush=True)
+        _trigger_async(dev_mac, delay_s=1.0)
+
+    bus.add_signal_receiver(
+        _on_props_changed,
+        dbus_interface="org.freedesktop.DBus.Properties",
+        signal_name="PropertiesChanged",
+        bus_name="org.bluez",
+        path_keyword="path",
+    )
+
+    try:
+        mgr = dbus.Interface(bus.get_object("org.bluez", "/"), "org.freedesktop.DBus.ObjectManager")
+        for _obj_path, ifaces in mgr.GetManagedObjects().items():
+            props = ifaces.get("org.bluez.Device1")
+            if not props or props.get("Connected") is not True:
+                continue
+            dev_mac = str(props.get("Address", "")).strip().upper()
+            if dev_mac and _is_ditoo_device(props, dev_mac) and not find_bluez_sink(dev_mac):
+                _trigger_async(dev_mac, delay_s=0.3)
+    except Exception:
+        pass
+
+    print("🎧 Watching BlueZ for Ditoo / DitooPro BLE-only connects (auto-attaching A2DP audio)…", flush=True)
+    loop = GLib.MainLoop()
+    try:
+        loop.run()
+    except KeyboardInterrupt:
+        pass
     return 0
 
 
@@ -231,6 +330,16 @@ def main(argv=None) -> int:
     p_mode = sub.add_parser("mode", help="Switch Ditoo audio source over RFCOMM")
     p_mode.add_argument("target", choices=["bt", "sd", "sd5"])
 
+    p_audio = sub.add_parser(
+        "audio",
+        help="Attach Classic BT A2DP Sink for DitooPro & set default PipeWire sink",
+    )
+    p_audio.add_argument(
+        "--watch",
+        action="store_true",
+        help="Run D-Bus watcher that auto-attaches A2DP audio whenever DitooPro connects over BLE-only",
+    )
+
     p_btn = sub.add_parser(
         "buttons",
         help="Sniff raw RFCOMM + AVRCP physical button events (press Ditoo/DitooPro keys to inspect)",
@@ -324,6 +433,8 @@ def main(argv=None) -> int:
         return 0
     if args.cmd == "mode":
         return cmd_mode(cfg, args.target)
+    if args.cmd == "audio":
+        return cmd_audio(cfg, watch=args.watch)
     if args.cmd == "buttons":
         return cmd_buttons(cfg, duration=args.duration)
     if args.cmd == "doctor":

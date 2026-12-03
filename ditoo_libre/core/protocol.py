@@ -393,20 +393,98 @@ def resolve_spp_channel(mac: str, explicit_channel: int = 0, device_name: str = 
     return ch
 
 
-def ensure_classic_audio_profile(mac: str) -> bool:
-    """Attach Classic BT A2DP/AVRCP via BlueZ D-Bus if device only connected over BLE."""
+def parse_bluez_sink_from_pactl(output: str, mac: str) -> str:
+    """Return PipeWire/PulseAudio BlueZ sink name matching `mac`, or '' if absent."""
+    card_key = (mac or "").strip().upper().replace(":", "_")
+    if not card_key:
+        return ""
+    token = f"bluez_output.{card_key}"
+    for line in output.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1].startswith(token):
+            return parts[1]
+    return ""
+
+
+def find_bluez_sink(mac: str) -> str:
+    """Query `pactl list sinks short` for an active `bluez_output.<MAC>` sink."""
+    if not mac or not shutil.which("pactl"):
+        return ""
+    try:
+        res = subprocess.run(["pactl", "list", "sinks", "short"], capture_output=True, text=True, timeout=2.0)
+        return parse_bluez_sink_from_pactl(res.stdout, mac)
+    except Exception:
+        return ""
+
+
+def activate_bluez_audio_sink(mac: str, move_streams: bool = True) -> str:
+    """Set `bluez_output.<MAC>` as default PipeWire sink and move active streams to it."""
+    sink = find_bluez_sink(mac)
+    if not sink:
+        return ""
+    try:
+        subprocess.run(["pactl", "set-default-sink", sink], capture_output=True, text=True, timeout=2.0)
+        if move_streams:
+            res = subprocess.run(["pactl", "list", "sink-inputs", "short"], capture_output=True, text=True, timeout=2.0)
+            for line in res.stdout.splitlines():
+                parts = line.split()
+                if parts and parts[0].isdigit():
+                    subprocess.run(
+                        ["pactl", "move-sink-input", parts[0], sink],
+                        capture_output=True,
+                        text=True,
+                        timeout=2.0,
+                    )
+    except Exception:
+        pass
+    return sink
+
+
+def ensure_classic_audio_profile(
+    mac: str,
+    set_default_sink: bool = True,
+    wait_s: float = 2.5,
+    retry_on_ble: bool = False,
+) -> bool:
+    """Attach Classic BT A2DP/AVRCP via BlueZ D-Bus and optionally promote PipeWire default sink."""
     if not mac or not mac.strip():
         return False
+    if find_bluez_sink(mac):
+        if set_default_sink:
+            activate_bluez_audio_sink(mac)
+        return True
     try:
         import dbus  # type: ignore
 
         bus = dbus.SystemBus()
         dev_path = f"/org/bluez/hci0/dev_{mac.strip().upper().replace(':', '_')}"
         dev = dbus.Interface(bus.get_object("org.bluez", dev_path), "org.bluez.Device1")
-        dev.ConnectProfile(A2DP_SINK_UUID)
-        return True
+        try:
+            dev.ConnectProfile(A2DP_SINK_UUID)
+        except Exception:
+            if not retry_on_ble:
+                return False
+            try:
+                dev.Disconnect()
+            except Exception:
+                pass
+            time.sleep(1.2)
+            dev.ConnectProfile(A2DP_SINK_UUID)
     except Exception:
         return False
+
+    if not shutil.which("pactl"):
+        return True
+    deadline = time.monotonic() + max(0.0, float(wait_s))
+    while True:
+        sink = find_bluez_sink(mac)
+        if sink:
+            if set_default_sink:
+                activate_bluez_audio_sink(mac)
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.25)
 
 
 def _has_bluez_audio_card(mac: str) -> bool:
@@ -465,8 +543,7 @@ def connect_spp(
 
     ch = resolve_spp_channel(mac, explicit_channel=channel)
     if not _has_bluez_audio_card(mac):
-        if ensure_classic_audio_profile(mac):
-            time.sleep(0.6)
+        ensure_classic_audio_profile(mac, set_default_sink=True, wait_s=2.0)
     last_err: Optional[Exception] = None
     for attempt in range(retries):
         s = None

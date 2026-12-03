@@ -377,8 +377,21 @@ const CUSTOM_PALETTES = [
 ];
 for (let slot = 1; slot <= CUSTOM_MAX_SLOT; slot++) {
   const id = 11 + slot;
-  if (slot >= 2 && slot <= 7) {
+  if (slot >= 1 && slot <= 7) {
     const slotIcons = {
+      1: { name: 'Reactive Pulse (0xB7)', draw: (p) => {
+        for (let x = 0; x <= 11; x++) p(x, 0, x === 11 ? '#ffffff' : '#005f82');
+        for (let x = 0; x < 16; x++) {
+          const h = Math.max(2, Math.round(12 - Math.abs(x - 7.5) * 1.25));
+          for (let step = 0; step < h; step++) {
+            const y = 15 - step;
+            if (y <= 1) continue;
+            const c = step < 3 ? '#ff2341' : (step < 6 ? '#ff9b14' : (step < 9 ? '#23f582' : '#00ebff'));
+            p(x, y, c);
+          }
+        }
+        p(7, 4, '#fff5be'); p(8, 4, '#fff5be');
+      }},
       2: { name: 'K.I.T.T. (0xB7)', draw: (p) => {
         for (const [y0, col] of [[1, '#e6be14'], [4, '#e6be14'], [7, '#eb161c'], [10, '#eb161c'], [13, '#eb161c']]) {
           for (const dy of [0, 1]) for (const x of [1, 2, 13, 14]) p(x, y0 + dy, col);
@@ -522,7 +535,7 @@ function getVizDisplayName(vizObj) {
 function populateSlotSelect() {
   const sel = document.getElementById('reactiveSlotSelect');
   if (!sel) return;
-  const prevVal = sel.value || '2';
+  const prevVal = sel.value || '8';
   sel.innerHTML = '';
   for (let slot = 1; slot <= CUSTOM_MAX_SLOT; slot++) {
     const vid = 11 + slot;
@@ -792,7 +805,7 @@ function cacheCustomUpload(uj) {
 }
 
 async function uploadSoundReactiveTest() {
-  const slot = Number(document.getElementById('reactiveSlotSelect')?.value || 2);
+  const slot = Number(document.getElementById('reactiveSlotSelect')?.value || 8);
   document.getElementById('liveMeta').textContent = `Uploading 16-frame Reactive Pulse to Slot ${slot} (0xB7)…`;
   try {
     const up = await fetch('/api/sound_reactive', {
@@ -825,7 +838,7 @@ const NATIVE_REACTIVE_PRESETS = new Set(['kitt', 'oscilloscope', 'hal_eye', 'bio
 async function uploadSelectedSoundReactive() {
   const kind = selectedKind || 'dingir';
   const label = PRESET_LABELS[kind] || kind;
-  const slot = Number(document.getElementById('reactiveSlotSelect')?.value || 2);
+  const slot = Number(document.getElementById('reactiveSlotSelect')?.value || 8);
   try {
     let bodyObj;
     if (NATIVE_REACTIVE_PRESETS.has(kind)) {

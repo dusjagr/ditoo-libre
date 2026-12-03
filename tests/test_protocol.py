@@ -36,6 +36,7 @@ from ditoo_libre.core.protocol import (
     encode_16x16_frame,
     encode_anim_frame_block,
     parse_alarms_response,
+    parse_bluez_sink_from_pactl,
     parse_packets,
     parse_sdptool_channel,
 )
@@ -172,6 +173,16 @@ Protocol Descriptor List:
 """
         self.assertEqual(parse_sdptool_channel(sdp_out), 2)
         self.assertIsNone(parse_sdptool_channel("No service found"))
+
+        pactl_out = (
+            "71058\talsa_output.pci-0000_00_1f.3.analog-stereo\tPipeWire\ts24le 2ch 48000Hz\tIDLE\n"
+            "72603\tbluez_output.AA_BB_CC_DD_EE_02.1\tPipeWire\ts16le 2ch 48000Hz\tRUNNING\n"
+        )
+        self.assertEqual(
+            parse_bluez_sink_from_pactl(pactl_out, "aa:bb:cc:dd:ee:02"),
+            "bluez_output.AA_BB_CC_DD_EE_02.1",
+        )
+        self.assertEqual(parse_bluez_sink_from_pactl(pactl_out, "AA:BB:CC:DD:EE:01"), "")
 
     def test_kitt_voice_box_and_audio_meter(self):
         for mode in ("normal", "auto", "pursuit", "dynamic"):
