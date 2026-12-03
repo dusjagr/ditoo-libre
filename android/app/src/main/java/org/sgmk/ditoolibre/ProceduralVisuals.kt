@@ -24,7 +24,10 @@ object ProceduralVisuals {
         "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
     )
 
-    private fun clamp8(v: Double): Int = v.roundToInt().coerceIn(0, 255)
+    private fun clamp8(v: Double): Int {
+        if (!v.isFinite()) return 0
+        return v.roundToInt().coerceIn(0, 255)
+    }
     private fun demoLevel(t: Double): Double = (0.5 + 0.45 * sin(t * 2.4)).coerceIn(0.0, 1.0)
     private fun degToRad(deg: Double): Double = deg * PI / 180.0
 
@@ -433,7 +436,8 @@ object ProceduralVisuals {
         }
         val speed = 0.52
         for (st in stars) {
-            val z = 1.0 - ((t * speed + st.phase) % 0.94)
+            val phase = (((t * speed + st.phase) % 0.94) + 0.94) % 0.94
+            val z = 1.0 - phase
             if (z < 0.06) continue
             val invZ = 1.0 / (z * 1.15)
             val ix = (7.5 + st.sx * invZ * 2.1).roundToInt()
@@ -730,8 +734,8 @@ object ProceduralVisuals {
         for (y in 0 until 16) {
             for (x in 0 until 16) {
                 var rc = 2; var gc = 5; var bc = 14
-                if (lv >= 0.78 && ((x in intArrayOf(2, 13) && y in intArrayOf(2, 13)) ||
-                        (lv > 0.92 && x in intArrayOf(7, 8) && y in intArrayOf(1, 14)))) {
+                if (lv >= 0.78 && (((x == 2 || x == 13) && (y == 2 || y == 13)) ||
+                        (lv > 0.92 && (x == 7 || x == 8) && (y == 1 || y == 14)))) {
                     rc = 90; gc = 235; bc = 190
                 }
                 for (cx in centers) {
@@ -817,7 +821,6 @@ object ProceduralVisuals {
         val sunCy = 11.2 - lv * 5.6
         val sunR = 3.25 + lv * 1.35
         val horizonY = 10
-        val starSet = setOf(2 to 1, 13 to 2, 4 to 3, 11 to 1, 1 to 5, 14 to 5)
         for (y in 0 until 16) {
             for (x in 0 until 16) {
                 var rc: Int; var gc: Int; var bc: Int
@@ -826,14 +829,16 @@ object ProceduralVisuals {
                     rc = clamp8(8 + 38 * skyT.pow(1.6) * (0.4 + 0.6 * lv))
                     gc = clamp8(3 + 8 * skyT)
                     bc = clamp8(26 + 48 * skyT * (0.5 + 0.5 * lv))
-                    if ((x to y) in starSet) {
+                    val isStar = (x == 2 && y == 1) || (x == 13 && y == 2) || (x == 4 && y == 3) ||
+                        (x == 11 && y == 1) || (x == 1 && y == 5) || (x == 14 && y == 5)
+                    if (isStar) {
                         val tw = 0.35 + 0.65 * lv
                         rc = max(rc, clamp8(120 * tw))
                         gc = max(gc, clamp8(210 * tw))
                         bc = max(bc, clamp8(255 * tw))
                     }
                     val d = hypot(x - 7.5, y - sunCy)
-                    if (d <= sunR && !(y > sunCy + 0.2 && y in intArrayOf(6, 8, 9))) {
+                    if (d <= sunR && !(y > sunCy + 0.2 && (y == 6 || y == 8 || y == 9))) {
                         val frac = ((y - (sunCy - sunR)) / max(1.0, 2.0 * sunR)).coerceIn(0.0, 1.0)
                         if (frac < 0.32 && lv > 0.45) {
                             rc = 255; gc = clamp8(215 + 35 * lv); bc = clamp8(95 + 115 * lv)
@@ -854,7 +859,7 @@ object ProceduralVisuals {
                 } else {
                     val depth = (y - horizonY) / 5.0
                     val gridBright = 0.25 + 0.75 * lv
-                    val isH = y in intArrayOf(11, 13, 15)
+                    val isH = y == 11 || y == 13 || y == 15
                     val rayOffset = (x - 7.5) / (0.65 + depth * 1.45)
                     val nearest = (rayOffset / 2.2).roundToInt() * 2.2
                     val isV = abs(rayOffset - nearest) < 0.38

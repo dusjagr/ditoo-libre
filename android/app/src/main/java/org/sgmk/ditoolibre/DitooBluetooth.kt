@@ -10,12 +10,15 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicLong
 
 data class PairedDitoo(val name: String, val mac: String)
 
@@ -24,15 +27,29 @@ class DitooBluetooth(private val context: Context) {
     companion object {
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         private const val MID_VOL = 12
+        private const val MAX_RX_BUF = 4096
+        private const val MAX_CONNECT_DRAIN_BYTES = 4096
     }
 
-    private val lock = Any()
-    private var socket: BluetoothSocket? = null
-    private var outStream: OutputStream? = null
-    private var inStream: InputStream? = null
-    private var rxThread: Thread? = null
+    private class ActiveConn(
+        val socket: BluetoothSocket,
+        val outStream: OutputStream,
+        val inStream: InputStream,
+        val gen: Long,
+        @Volatile var open: Boolean = true,
+    )
 
-    @Volatile private var queryingAlarms: Boolean = false
+    private val connectLock = Any()
+    private val txLock = Any()
+    private val connGen = AtomicLong(0L)
+
+    @Volatile private var activeConn: ActiveConn? = null
+    @Volatile private var pendingSocket: BluetoothSocket? = null
+    @Volatile private var rxThread: Thread? = null
+
+    @Volatile private var lastConnectFailNanos: Long = 0L
+    @Volatile private var suppressSunUntilNanos: Long = 0L
+    @Volatile private var pendingAlarmFuture: CompletableFuture<List<AlarmSlot>>? = null
     @Volatile private var lastVol: Int? = null
     private val buttonEvents = ConcurrentLinkedQueue<String>()
 
@@ -56,7 +73,13 @@ class DitooBluetooth(private val context: Context) {
     var brightness: Int = 95
 
     val isConnected: Boolean
-        get() = synchronized(lock) { socket?.isConnected == true }
+        get() = activeConn?.let { it.open && it.socket.isConnected } == true
+
+    fun isReconnectCoolingDown(cooldownMs: Long = 3000L): Boolean {
+        val fail = lastConnectFailNanos
+        if (fail == 0L) return false
+        return (System.nanoTime() - fail) < cooldownMs * 1_000_000L
+    }
 
     fun hasConnectPermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -76,30 +99,29 @@ class DitooBluetooth(private val context: Context) {
     fun listPairedDitoos(): List<PairedDitoo> {
         if (!hasConnectPermission()) return emptyList()
         val bt = adapter() ?: return emptyList()
-        val bonded = try {
-            bt.bondedDevices ?: emptySet()
-        } catch (_: SecurityException) {
-            emptySet()
-        }
+        return try {
+            val bonded = bt.bondedDevices ?: emptySet()
+            val audioFirst = mutableListOf<PairedDitoo>()
+            val otherDitoos = mutableListOf<PairedDitoo>()
+            val classicOthers = mutableListOf<PairedDitoo>()
 
-        val audioFirst = mutableListOf<PairedDitoo>()
-        val otherDitoos = mutableListOf<PairedDitoo>()
-        val classicOthers = mutableListOf<PairedDitoo>()
+            for (dev in bonded) {
+                val name = dev.name ?: dev.address
+                val low = name.lowercase()
+                if ("ditoo-light" in low || "ditoopro-light" in low) continue
+                if (dev.type == BluetoothDevice.DEVICE_TYPE_LE) continue
 
-        for (dev in bonded) {
-            val name = dev.name ?: dev.address
-            val low = name.lowercase()
-            if ("ditoo-light" in low) continue
-            if (dev.type == BluetoothDevice.DEVICE_TYPE_LE) continue
-
-            val item = PairedDitoo(name = name, mac = dev.address)
-            when {
-                "ditoo-audio" in low || "ditoopro-audio" in low -> audioFirst.add(item)
-                "ditoo" in low -> otherDitoos.add(item)
-                else -> classicOthers.add(item)
+                val item = PairedDitoo(name = name, mac = dev.address)
+                when {
+                    "ditoo-audio" in low || "ditoopro-audio" in low -> audioFirst.add(item)
+                    "ditoo" in low -> otherDitoos.add(item)
+                    else -> classicOthers.add(item)
+                }
             }
+            audioFirst + otherDitoos + classicOthers
+        } catch (_: SecurityException) {
+            emptyList()
         }
-        return audioFirst + otherDitoos + classicOthers
     }
 
     @SuppressLint("MissingPermission")
@@ -111,134 +133,170 @@ class DitooBluetooth(private val context: Context) {
         if (!bt.isEnabled) {
             throw IllegalStateException("Bluetooth is turned off — enable Bluetooth first")
         }
-        val targetMac = mac?.takeIf { it.isNotBlank() }
+        val rawMac = mac?.takeIf { it.isNotBlank() }
             ?: selectedMac?.takeIf { it.isNotBlank() }
             ?: listPairedDitoos().firstOrNull { "ditoo" in it.name.lowercase() }?.mac
             ?: listPairedDitoos().firstOrNull()?.mac
             ?: throw IllegalStateException("No paired Ditoo found — pair Ditoo-audio or DitooPro-Audio in Android Bluetooth settings")
 
-        synchronized(lock) {
-            closeUnlocked()
+        val targetMac = rawMac.trim().uppercase()
+        require(BluetoothAdapter.checkBluetoothAddress(targetMac)) { "Invalid Bluetooth MAC: $targetMac" }
+
+        synchronized(connectLock) {
+            if (isConnected && (mac == null || targetMac == selectedMac?.uppercase())) {
+                return
+            }
+            closeCurrentConn()
+            val myGen = connGen.incrementAndGet()
             selectedMac = targetMac
+
             val device = bt.getRemoteDevice(targetMac)
-            try {
-                bt.cancelDiscovery()
-            } catch (_: SecurityException) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                try {
+                    bt.cancelDiscovery()
+                } catch (_: SecurityException) {
+                }
             }
 
             var sock: BluetoothSocket? = null
             var lastErr: Exception? = null
             for (insecure in listOf(false, true)) {
+                if (connGen.get() != myGen) {
+                    throw IOException("Connection cancelled")
+                }
                 try {
-                    sock = if (insecure) {
+                    val candidate = if (insecure) {
                         device.createInsecureRfcommSocketToServiceRecord(SPP_UUID)
                     } else {
                         device.createRfcommSocketToServiceRecord(SPP_UUID)
                     }
-                    sock.connect()
+                    pendingSocket = candidate
+                    try {
+                        candidate.connect()
+                    } finally {
+                        if (pendingSocket === candidate) pendingSocket = null
+                    }
+                    if (connGen.get() != myGen) {
+                        closeSocketQuietly(candidate)
+                        throw IOException("Connection cancelled")
+                    }
+                    sock = candidate
                     break
                 } catch (e: Exception) {
                     lastErr = e
-                    try {
-                        sock?.close()
-                    } catch (_: IOException) {
-                    }
+                    closeSocketQuietly(pendingSocket)
+                    pendingSocket = null
                     sock = null
                 }
             }
             if (sock == null) {
+                lastConnectFailNanos = System.nanoTime()
                 throw IOException("Could not connect to $targetMac over SPP: ${lastErr?.message}", lastErr)
             }
 
-            socket = sock
-            outStream = sock.outputStream
-            inStream = sock.inputStream
-            lastVol = null
+            val conn: ActiveConn
             try {
+                val out = sock.outputStream
+                val ins = sock.inputStream
                 // DitooPro drops commands sent immediately after RFCOMM connect
                 Thread.sleep(550)
-                outStream?.write(DitooProtocol.cmdBrightness(brightness))
-                outStream?.flush()
+                suppressSunUntilNanos = System.nanoTime() + 750_000_000L
+                out.write(DitooProtocol.cmdBrightness(brightness))
+                out.flush()
                 // Drain initial brightness status reply (e.g. DitooPro 04 46 55) before RxThread starts
                 Thread.sleep(150)
-                val ins = inStream
-                if (ins != null) {
+                val tmp = ByteArray(256)
+                var drained = 0
+                while (drained < MAX_CONNECT_DRAIN_BYTES) {
                     val avail = ins.available()
-                    if (avail > 0) {
-                        val discard = ByteArray(avail)
-                        ins.read(discard, 0, avail)
-                    }
+                    if (avail <= 0) break
+                    val n = ins.read(tmp, 0, minOf(avail, tmp.size))
+                    if (n <= 0) break
+                    drained += n
                 }
-            } catch (e: IOException) {
-                closeUnlocked()
-                throw e
-            } catch (_: InterruptedException) {
+                if (connGen.get() != myGen) {
+                    closeSocketQuietly(sock)
+                    throw IOException("Connection cancelled")
+                }
+                conn = ActiveConn(sock, out, ins, myGen)
+                activeConn = conn
+                lastVol = null
+                lastConnectFailNanos = 0L
+            } catch (e: InterruptedException) {
+                closeSocketQuietly(sock)
+                lastConnectFailNanos = System.nanoTime()
+                Thread.currentThread().interrupt()
+                throw IOException("Connection interrupted", e)
+            } catch (e: Exception) {
+                closeSocketQuietly(sock)
+                lastConnectFailNanos = System.nanoTime()
+                throw (e as? IOException ?: IOException("Could not initialize RFCOMM stream: ${e.message}", e))
             }
-            startRxThreadUnlocked(sock)
+            startRxThread(conn)
         }
     }
 
-    private fun startRxThreadUnlocked(sock: BluetoothSocket) {
+    private fun startRxThread(conn: ActiveConn) {
         rxThread?.interrupt()
         val th = Thread {
             val rxBuf = mutableListOf<Byte>()
             val tmp = ByteArray(256)
-            var suppressMidUntil = 0L
-            while (!Thread.currentThread().isInterrupted && sock.isConnected) {
-                if (queryingAlarms) {
-                    try {
-                        Thread.sleep(30)
-                    } catch (_: InterruptedException) {
-                        break
+            var suppressMidUntilNanos = 0L
+            try {
+                while (!Thread.currentThread().isInterrupted && conn.open && conn.socket.isConnected) {
+                    val n = conn.inStream.read(tmp)
+                    if (n < 0) break
+                    if (n == 0) continue
+
+                    if (rxBuf.size + n > MAX_RX_BUF) {
+                        val drop = minOf(rxBuf.size, (rxBuf.size + n) - MAX_RX_BUF)
+                        if (drop > 0) rxBuf.subList(0, drop).clear()
                     }
-                    continue
-                }
-                val n = try {
-                    val ins = sock.inputStream
-                    val avail = ins.available()
-                    if (avail > 0) ins.read(tmp, 0, minOf(avail, tmp.size)) else 0
-                } catch (_: IOException) {
-                    break
-                }
-                if (n <= 0) {
-                    try {
-                        Thread.sleep(25)
-                    } catch (_: InterruptedException) {
-                        break
-                    }
-                    continue
-                }
-                for (i in 0 until n) rxBuf.add(tmp[i])
-                for (pkt in DitooProtocol.parsePackets(rxBuf)) {
-                    if (pkt.size < 6) continue
-                    val payload = pkt.copyOfRange(3, pkt.size - 3)
-                    if (payload.size >= 3 &&
-                        (payload[0].toInt() and 0xFF) == 0x04 &&
-                        (payload[2].toInt() and 0xFF) == 0x55
-                    ) {
-                        val cmd = payload[1].toInt() and 0xFF
-                        when (cmd) {
-                            0x09 -> if (payload.size >= 4) {
-                                val vol = payload[3].toInt() and 0xFF
-                                val prev = lastVol
-                                lastVol = vol
-                                val now = System.currentTimeMillis()
-                                if (prev != null && now >= suppressMidUntil) {
-                                    if (vol > prev || (vol == 16 && prev == 16)) {
-                                        pushButtonEvent("vol_up")
-                                    } else if (vol < prev || (vol == 0 && prev == 0)) {
-                                        pushButtonEvent("vol_down")
+                    for (i in 0 until n) rxBuf.add(tmp[i])
+
+                    for (pkt in DitooProtocol.parsePackets(rxBuf)) {
+                        if (pkt.size < 6) continue
+                        val payload = pkt.copyOfRange(3, pkt.size - 3)
+                        if (payload.size >= 3 &&
+                            (payload[0].toInt() and 0xFF) == 0x04 &&
+                            (payload[2].toInt() and 0xFF) == 0x55
+                        ) {
+                            val cmd = payload[1].toInt() and 0xFF
+                            when (cmd) {
+                                0x42 -> {
+                                    pendingAlarmFuture?.complete(DitooProtocol.parseAlarmsResponse(pkt))
+                                }
+                                0x09 -> if (payload.size >= 4) {
+                                    val vol = payload[3].toInt() and 0xFF
+                                    val prev = lastVol
+                                    lastVol = vol
+                                    val nowNs = System.nanoTime()
+                                    if (prev != null && nowNs >= suppressMidUntilNanos) {
+                                        if (vol > prev || (vol == 16 && prev == 16)) {
+                                            pushButtonEvent("vol_up")
+                                        } else if (vol < prev || (vol == 0 && prev == 0)) {
+                                            pushButtonEvent("vol_down")
+                                        }
+                                        if (vol <= 2 || vol >= 14) {
+                                            suppressMidUntilNanos = nowNs + 450_000_000L
+                                            lastVol = MID_VOL
+                                            sendPacketOn(conn, DitooProtocol.cmdVolume(MID_VOL))
+                                        }
                                     }
-                                    if (vol <= 2 || vol >= 14) {
-                                        suppressMidUntil = now + 450L
-                                        lastVol = MID_VOL
-                                        sendPacket(DitooProtocol.cmdVolume(MID_VOL))
+                                }
+                                0x46 -> {
+                                    if (System.nanoTime() >= suppressSunUntilNanos) {
+                                        pushButtonEvent("sun")
                                     }
                                 }
                             }
-                            0x46 -> pushButtonEvent("sun")
                         }
                     }
+                }
+            } catch (_: Exception) {
+            } finally {
+                if (activeConn === conn) {
+                    closeConn(conn)
                 }
             }
         }.apply {
@@ -249,40 +307,75 @@ class DitooBluetooth(private val context: Context) {
         rxThread = th
     }
 
-    fun sendPacket(pkt: ByteArray): Boolean {
-        synchronized(lock) {
-            val out = outStream ?: return false
+    private fun noteTxOpcode(pkt: ByteArray) {
+        if (pkt.size >= 4 && (pkt[3].toInt() and 0xFF) == 0x74) {
+            suppressSunUntilNanos = System.nanoTime() + 600_000_000L
+        }
+    }
+
+    private fun sendPacketOn(conn: ActiveConn, pkt: ByteArray): Boolean {
+        synchronized(txLock) {
+            if (!conn.open || !conn.socket.isConnected || activeConn !== conn) return false
             return try {
-                out.write(pkt)
-                out.flush()
+                noteTxOpcode(pkt)
+                conn.outStream.write(pkt)
+                conn.outStream.flush()
                 true
-            } catch (_: IOException) {
-                closeUnlocked()
+            } catch (_: Exception) {
+                closeConn(conn)
                 false
             }
         }
     }
 
+    fun sendPacket(pkt: ByteArray): Boolean {
+        val conn = activeConn ?: return false
+        return sendPacketOn(conn, pkt)
+    }
+
     fun sendPacketWithReconnect(pkt: ByteArray) {
-        if (!isConnected) {
-            connect()
-        }
+        if (isConnected && sendPacket(pkt)) return
+        connect()
         if (!sendPacket(pkt)) {
-            connect()
-            if (!sendPacket(pkt)) {
-                throw IOException("Failed to send packet to Ditoo")
-            }
+            throw IOException("Failed to send packet to Ditoo")
         }
     }
 
     fun sendFrame(pixels: IntArray): Boolean = sendPacket(DitooProtocol.encode16x16Frame(pixels))
 
+    private fun sendChunkSequenceOnce(packets: List<ByteArray>, delayMs: Long, postTailDelayMs: Long, tailPkt: ByteArray? = null): Boolean {
+        val conn = activeConn ?: return false
+        synchronized(txLock) {
+            if (!conn.open || !conn.socket.isConnected || activeConn !== conn) return false
+            try {
+                for (pkt in packets) {
+                    noteTxOpcode(pkt)
+                    conn.outStream.write(pkt)
+                    conn.outStream.flush()
+                    if (delayMs > 0) Thread.sleep(delayMs)
+                }
+                if (tailPkt != null) {
+                    if (postTailDelayMs > 0) Thread.sleep(postTailDelayMs)
+                    noteTxOpcode(tailPkt)
+                    conn.outStream.write(tailPkt)
+                    conn.outStream.flush()
+                }
+                return true
+            } catch (_: Exception) {
+                closeConn(conn)
+                return false
+            }
+        }
+    }
+
     fun uploadAnim(frames: List<Pair<IntArray, Int>>, delayMs: Long = 50L): Int {
-        if (!isConnected) connect()
         val (totalLen, packets) = DitooProtocol.buildAnimChunks(frames)
-        for (pkt in packets) {
-            sendPacketWithReconnect(pkt)
-            if (delayMs > 0) Thread.sleep(delayMs)
+        if (!isConnected) connect()
+        if (!sendChunkSequenceOnce(packets, delayMs, 0L)) {
+            connect()
+            if (!sendChunkSequenceOnce(packets, delayMs, 0L)) {
+                throw IOException("Failed to upload animation to Ditoo")
+            }
         }
         Thread.sleep(350L)
         return totalLen
@@ -294,79 +387,78 @@ class DitooBluetooth(private val context: Context) {
         activateVizId: Int = 11 + slot,
         delayMs: Long = 50L,
     ): Int {
-        if (!isConnected) connect()
         val (totalLen, packets) = DitooProtocol.buildSoundReactiveChunks(frames, slot = slot)
-        for (pkt in packets) {
-            sendPacketWithReconnect(pkt)
-            if (delayMs > 0) Thread.sleep(delayMs)
+        val activatePkt = DitooProtocol.cmdVisualizerExt(activateVizId)
+        if (!isConnected) connect()
+        if (!sendChunkSequenceOnce(packets, delayMs, 150L, tailPkt = activatePkt)) {
+            connect()
+            if (!sendChunkSequenceOnce(packets, delayMs, 150L, tailPkt = activatePkt)) {
+                throw IOException("Failed to upload sound-reactive visualizer to Ditoo")
+            }
         }
-        Thread.sleep(150L)
-        sendPacketWithReconnect(DitooProtocol.cmdVisualizerExt(activateVizId))
         Thread.sleep(350L)
         return totalLen
     }
 
-    fun queryAlarms(timeoutMs: Long = 1200L): List<AlarmSlot> {
+    fun queryAlarms(timeoutMs: Long = 1500L): List<AlarmSlot> {
         if (!isConnected) connect()
-        queryingAlarms = true
-        try {
-            Thread.sleep(40)
-            synchronized(lock) {
-                val ins = inStream ?: throw IOException("Not connected")
-                // Drain any stale buffered bytes first
-                while (ins.available() > 0) {
-                    ins.skip(ins.available().toLong())
-                }
-                val out = outStream ?: throw IOException("Not connected")
-                out.write(DitooProtocol.cmdGetAlarms())
-                out.flush()
-
-                val deadline = System.currentTimeMillis() + timeoutMs
-                val buf = ByteArrayOutputStream()
-                val tmp = ByteArray(1024)
-                while (System.currentTimeMillis() < deadline) {
-                    val avail = ins.available()
-                    if (avail > 0) {
-                        val n = ins.read(tmp, 0, minOf(avail, tmp.size))
-                        if (n > 0) {
-                            buf.write(tmp, 0, n)
-                            val alarms = DitooProtocol.parseAlarmsResponse(buf.toByteArray())
-                            if (alarms.isNotEmpty()) return alarms
-                        }
-                    } else {
-                        Thread.sleep(40)
-                    }
-                }
-                return DitooProtocol.parseAlarmsResponse(buf.toByteArray())
+        val fut = CompletableFuture<List<AlarmSlot>>()
+        pendingAlarmFuture = fut
+        return try {
+            sendPacketWithReconnect(DitooProtocol.cmdGetAlarms())
+            try {
+                fut.get(timeoutMs, TimeUnit.MILLISECONDS)
+            } catch (_: TimeoutException) {
+                emptyList()
             }
         } finally {
-            queryingAlarms = false
+            if (pendingAlarmFuture === fut) pendingAlarmFuture = null
         }
     }
 
-    private fun closeUnlocked() {
-        rxThread?.interrupt()
+    private fun closeSocketQuietly(sock: BluetoothSocket?) {
+        if (sock == null) return
+        try {
+            sock.close()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun closeConn(conn: ActiveConn?) {
+        if (conn == null) return
+        conn.open = false
+        if (activeConn === conn) {
+            activeConn = null
+        }
+        if (Thread.currentThread() !== rxThread) {
+            rxThread?.interrupt()
+        }
+        try {
+            conn.inStream.close()
+        } catch (_: Exception) {
+        }
+        try {
+            conn.outStream.close()
+        } catch (_: Exception) {
+        }
+        closeSocketQuietly(conn.socket)
+    }
+
+    private fun closeCurrentConn() {
+        val pend = pendingSocket
+        pendingSocket = null
+        closeSocketQuietly(pend)
+
+        val cur = activeConn
+        activeConn = null
+        closeConn(cur)
         rxThread = null
-        try {
-            inStream?.close()
-        } catch (_: IOException) {
-        }
-        try {
-            outStream?.close()
-        } catch (_: IOException) {
-        }
-        try {
-            socket?.close()
-        } catch (_: IOException) {
-        }
-        inStream = null
-        outStream = null
-        socket = null
     }
 
     fun close() {
-        synchronized(lock) {
-            closeUnlocked()
-        }
+        connGen.incrementAndGet()
+        pendingAlarmFuture?.complete(emptyList())
+        pendingAlarmFuture = null
+        closeCurrentConn()
     }
 }

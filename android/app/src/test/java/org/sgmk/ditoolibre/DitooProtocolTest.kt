@@ -165,4 +165,28 @@ class DitooProtocolTest {
         val (wc, wl, wr) = AndroidAudioMeter.computeUnsigned8WaveLevels(loudWave, gain = 1.2)
         assertTrue(wc > 0.5 && wl > 0.5 && wr > 0.5)
     }
+
+    @Test
+    fun parsePacketsResilienceAndParity() {
+        val valid = DitooProtocol.buildPacket(byteArrayOf(0x74, 88))
+        val badCrc = DitooProtocol.buildPacket(byteArrayOf(0x74, 77)).copyOf().also {
+            it[it.size - 2] = (it[it.size - 2].toInt() xor 0xFF).toByte()
+        }
+        val noisy = mutableListOf<Byte>()
+        noisy.addAll(listOf(0x99.toByte(), 0x01.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x01.toByte()))
+        noisy.addAll(badCrc.toList())
+        noisy.addAll(valid.toList())
+        val recovered = DitooProtocol.parsePackets(noisy)
+        assertEquals(1, recovered.size)
+        assertArrayEquals(valid, recovered[0])
+        assertEquals(0, noisy.size)
+
+        val singlePx = IntArray(256) { DitooProtocol.rgb(10, 200, 120) }
+        val (srLen, srPkts) = DitooProtocol.buildSoundReactiveChunks(listOf(singlePx to 250), slot = 3)
+        assertTrue(srLen > 20 && srPkts.isNotEmpty())
+        assertEquals(17, DitooProtocol.cmdSleepSound(tone = 2, enabled = true, volume = 75, minutes = 15).size)
+
+        val starNeg = ProceduralVisuals.frameC64Starfield(-5.0)
+        assertEquals(256, starNeg.size)
+    }
 }

@@ -12,10 +12,13 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
@@ -28,13 +31,15 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var bt: DitooBluetooth
     private lateinit var server: LocalHubServer
-    private lateinit var webView: WebView
+    private lateinit var rootLayout: LinearLayout
+    private var webView: WebView? = null
     private lateinit var deviceSpinner: Spinner
     private lateinit var connectBtn: Button
     private lateinit var refreshBtn: Button
@@ -43,6 +48,8 @@ class MainActivity : AppCompatActivity() {
 
     private val bgExec = Executors.newSingleThreadExecutor()
     private var pairedDevices: List<PairedDitoo> = emptyList()
+    private var hubPort: Int = 0
+    private var askedRecordAudio: Boolean = false
     @Volatile private var pendingAutoConnect: Boolean = true
 
     private val permLauncher = registerForActivityResult(
@@ -55,13 +62,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         bt = DitooBluetooth(applicationContext)
         server = LocalHubServer(applicationContext, assets, bt)
-        val port = server.start()
+        hubPort = server.start()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -71,6 +77,7 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
         }
+        rootLayout = root
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -92,10 +99,20 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = dp(6)
             }
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    val mac = pairedDevices.getOrNull(position)?.mac
+                    if (!mac.isNullOrBlank()) {
+                        bt.selectedMac = mac
+                    }
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
         }
 
         refreshBtn = styledButton("↻", "#1B1736", "#EAE6F7").apply {
-            setOnClickListener { ensureBtPermissionThenRefresh(autoConnect = false) }
+            setOnClickListener { ensureBtPermissionThenRefresh(autoConnect = false, askMic = false) }
         }
 
         connectBtn = styledButton("Connect", "#00C4B4", "#051618").apply {
@@ -113,7 +130,52 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(refreshBtn)
         topBar.addView(connectBtn)
 
-        webView = WebView(this).apply {
+        root.addView(topBar)
+        attachNewWebView(hubPort)
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        setContentView(root)
+        WindowInsetsControllerCompat(window, root).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    val wv = webView
+                    if (wv != null && wv.canGoBack()) wv.goBack() else finish()
+                }
+            },
+        )
+
+        setupMediaSession()
+        ensureBtPermissionThenRefresh(autoConnect = true, askMic = true)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun attachNewWebView(port: Int) {
+        val old = webView
+        if (old != null) {
+            try {
+                old.stopLoading()
+                (old.parent as? ViewGroup)?.removeView(old)
+                old.destroy()
+            } catch (_: Exception) {
+            }
+            webView = null
+        }
+
+        val wv = WebView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 0,
@@ -123,31 +185,22 @@ class MainActivity : AppCompatActivity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                    if (isFinishing || isDestroyed) return true
+                    rootLayout.post {
+                        if (!isFinishing && !isDestroyed && hubPort > 0) {
+                            attachNewWebView(hubPort)
+                        }
+                    }
+                    return true
+                }
+            }
             webChromeClient = WebChromeClient()
         }
-
-        root.addView(topBar)
-        root.addView(webView)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
-        setContentView(root)
-
-        onBackPressedDispatcher.addCallback(
-            this,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    if (webView.canGoBack()) webView.goBack() else finish()
-                }
-            },
-        )
-
-        webView.loadUrl("http://127.0.0.1:$port/")
-        setupMediaSession()
-        ensureBtPermissionThenRefresh(autoConnect = true)
+        webView = wv
+        rootLayout.addView(wv)
+        wv.loadUrl("http://127.0.0.1:$port/")
     }
 
     private fun setupMediaSession() {
@@ -243,12 +296,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun ensureBtPermissionThenRefresh(autoConnect: Boolean) {
+    private fun ensureBtPermissionThenRefresh(autoConnect: Boolean, askMic: Boolean) {
         val needed = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !bt.hasConnectPermission()) {
             needed.add(Manifest.permission.BLUETOOTH_CONNECT)
         }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if (askMic && !askedRecordAudio &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askedRecordAudio = true
             needed.add(Manifest.permission.RECORD_AUDIO)
         }
         if (needed.isNotEmpty()) {
@@ -260,31 +316,39 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshPairedDevices(autoConnect: Boolean) {
-        pairedDevices = bt.listPairedDitoos()
-        val labels = if (pairedDevices.isEmpty()) {
-            listOf("Pair Ditoo-audio / DitooPro-Audio in BT Settings")
-        } else {
-            pairedDevices.map { "${it.name} (${it.mac})" }
-        }
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        deviceSpinner.adapter = adapter
+        bgExec.execute {
+            val found = bt.listPairedDitoos()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                pairedDevices = found
+                val labels = if (found.isEmpty()) {
+                    listOf("Pair Ditoo-audio / DitooPro-Audio in BT Settings")
+                } else {
+                    found.map { "${it.name} (${it.mac})" }
+                }
+                val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).apply {
+                    setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                }
+                deviceSpinner.adapter = adapter
 
-        if (pairedDevices.isNotEmpty()) {
-            bt.selectedMac = pairedDevices.first().mac
-            if (autoConnect && "ditoo" in pairedDevices.first().name.lowercase()) {
-                connectSelectedDevice(silent = true)
+                if (found.isNotEmpty()) {
+                    bt.selectedMac = found.first().mac
+                    if (autoConnect && "ditoo" in found.first().name.lowercase()) {
+                        connectSelectedDevice(silent = true)
+                    }
+                } else {
+                    updateBtUi(connected = false, label = "No paired Ditoo")
+                }
             }
-        } else {
-            updateBtUi(connected = false, label = "No paired Ditoo")
         }
     }
 
     private fun onConnectClicked() {
         if (bt.isConnected) {
-            bt.close()
             updateBtUi(connected = false, label = "Connect")
+            bgExec.execute {
+                bt.close()
+            }
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !bt.hasConnectPermission()) {
@@ -310,10 +374,12 @@ class MainActivity : AppCompatActivity() {
             try {
                 bt.connect(dev.mac)
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     updateBtUi(connected = true, label = "Disconnect")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     updateBtUi(connected = false, label = "Connect")
                     if (!silent) {
                         Toast.makeText(this, e.message ?: "Connection failed", Toast.LENGTH_LONG).show()
@@ -331,13 +397,45 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
+    override fun onStart() {
+        super.onStart()
+        server.onAppForeground()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView?.onResume()
+        mediaSession?.isActive = true
+    }
+
+    override fun onPause() {
+        mediaSession?.isActive = false
+        webView?.onPause()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        server.onAppBackground()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         mediaSession?.isActive = false
         mediaSession?.release()
         mediaSession = null
-        server.stop()
+        val wv = webView
+        webView = null
+        if (wv != null) {
+            try {
+                wv.stopLoading()
+                (wv.parent as? ViewGroup)?.removeView(wv)
+                wv.destroy()
+            } catch (_: Exception) {
+            }
+        }
         bt.close()
+        server.stop()
         bgExec.shutdownNow()
     }
 }

@@ -8,8 +8,10 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.Visualizer
+import android.util.Log
 import androidx.core.content.ContextCompat
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -21,8 +23,11 @@ import kotlin.math.sqrt
 class AndroidAudioMeter(private val context: Context) {
 
     companion object {
+        private const val TAG = "DitooAudioMeter"
         private const val ATTACK = 0.68
         private const val DECAY = 0.38
+
+        private fun monoMs(): Long = System.nanoTime() / 1_000_000L
 
         private fun mapLevel(valRms: Double, punch: Double, gain: Double): Double {
             val scaled = max(0.0, (valRms * 2.4 + punch * 0.85) * gain)
@@ -110,7 +115,11 @@ class AndroidAudioMeter(private val context: Context) {
     private val lock = Any()
     private val running = AtomicBoolean(false)
     private val restartRequested = AtomicBoolean(false)
+    private val sessionGen = AtomicLong(0L)
     private var captureThread: Thread? = null
+
+    @Volatile private var activeVisualizer: Visualizer? = null
+    @Volatile private var activeRecord: AudioRecord? = null
 
     @Volatile var sourceMode: String = "bt"
         private set
@@ -130,6 +139,17 @@ class AndroidAudioMeter(private val context: Context) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
 
+    private fun wakeActiveHandles() {
+        try {
+            activeRecord?.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            activeVisualizer?.setEnabled(false)
+        } catch (_: Exception) {
+        }
+    }
+
     fun setConfig(sourceMode: String? = null, gain: Double? = null) {
         var needRestart = false
         synchronized(lock) {
@@ -144,23 +164,25 @@ class AndroidAudioMeter(private val context: Context) {
                     needRestart = true
                 }
             }
-            if (gain != null) {
+            if (gain != null && gain.isFinite()) {
                 this.gain = gain.coerceIn(0.2, 4.0)
             }
         }
         if (needRestart && running.get()) {
             restartRequested.set(true)
+            wakeActiveHandles()
         }
     }
 
     fun start() {
         synchronized(lock) {
             if (running.get() && captureThread?.isAlive == true) return
+            val gen = sessionGen.incrementAndGet()
             running.set(true)
             restartRequested.set(false)
-            val th = Thread { captureLoop() }.apply {
+            val th = Thread { captureLoop(gen) }.apply {
                 isDaemon = true
-                name = "DitooAudioMeter"
+                name = "DitooAudioMeter-$gen"
                 start()
             }
             captureThread = th
@@ -168,20 +190,16 @@ class AndroidAudioMeter(private val context: Context) {
     }
 
     fun stop() {
-        running.set(false)
-        restartRequested.set(true)
-        val th = synchronized(lock) {
-            val cur = captureThread
+        val th: Thread?
+        synchronized(lock) {
+            sessionGen.incrementAndGet()
+            running.set(false)
+            restartRequested.set(true)
+            th = captureThread
             captureThread = null
-            cur
         }
-        if (th != null && th.isAlive) {
-            th.interrupt()
-            try {
-                th.join(500L)
-            } catch (_: InterruptedException) {
-            }
-        }
+        wakeActiveHandles()
+        th?.interrupt()
         activeSource = "demo"
     }
 
@@ -189,9 +207,9 @@ class AndroidAudioMeter(private val context: Context) {
         if (sourceMode == "demo" || activeSource == "demo") {
             return demoKittLevels(t)
         }
-        val now = System.currentTimeMillis()
+        val now = monoMs()
         synchronized(lock) {
-            if (now - lastSampleAtMs > 1200L) {
+            if (lastSampleAtMs == 0L || (now - lastSampleAtMs) > 1200L) {
                 return demoKittLevels(t)
             }
             return Triple(smoothC, smoothL, smoothR)
@@ -204,91 +222,125 @@ class AndroidAudioMeter(private val context: Context) {
             smoothC = smoothC + (c - smoothC) * (if (c > smoothC) ATTACK else DECAY)
             smoothL = smoothL + (l - smoothL) * (if (l > smoothL) ATTACK else DECAY)
             smoothR = smoothR + (r - smoothR) * (if (r > smoothR) ATTACK else DECAY)
-            lastSampleAtMs = System.currentTimeMillis()
+            lastSampleAtMs = monoMs()
         }
     }
 
-    private fun captureLoop() {
-        while (running.get() && !Thread.currentThread().isInterrupted) {
+    private fun isCurrentSession(gen: Long): Boolean =
+        running.get() && sessionGen.get() == gen && !Thread.currentThread().isInterrupted
+
+    private fun captureLoop(gen: Long) {
+        var failStreak = 0
+        while (isCurrentSession(gen)) {
             restartRequested.set(false)
             val mode = sourceMode
             if (mode == "demo" || !hasRecordPermission()) {
-                activeSource = "demo"
+                if (gen == sessionGen.get()) activeSource = "demo"
+                failStreak = 0
                 try {
                     Thread.sleep(200L)
                 } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
                     break
                 }
                 continue
             }
 
+            var captured = false
             if (mode == "bt") {
-                val okVis = runVisualizerCapture()
-                if (!running.get() || restartRequested.get()) continue
-                if (!okVis) {
-                    val okMic = runMicCapture()
-                    if (!running.get() || restartRequested.get()) continue
-                    if (!okMic) {
-                        activeSource = "demo"
-                        try {
-                            Thread.sleep(300L)
-                        } catch (_: InterruptedException) {
-                            break
-                        }
+                val okVis = runVisualizerCapture(gen)
+                if (!isCurrentSession(gen)) break
+                if (restartRequested.get()) {
+                    failStreak = 0
+                    continue
+                }
+                if (okVis) {
+                    captured = true
+                } else {
+                    val okMic = runMicCapture(gen)
+                    if (!isCurrentSession(gen)) break
+                    if (restartRequested.get()) {
+                        failStreak = 0
+                        continue
                     }
+                    captured = okMic
                 }
             } else {
-                val okMic = runMicCapture()
-                if (!running.get() || restartRequested.get()) continue
-                if (!okMic) {
-                    activeSource = "demo"
-                    try {
-                        Thread.sleep(300L)
-                    } catch (_: InterruptedException) {
-                        break
-                    }
+                val okMic = runMicCapture(gen)
+                if (!isCurrentSession(gen)) break
+                if (restartRequested.get()) {
+                    failStreak = 0
+                    continue
+                }
+                captured = okMic
+            }
+
+            if (captured) {
+                failStreak = 0
+            } else {
+                if (gen == sessionGen.get()) activeSource = "demo"
+                val backoffMs = minOf(5000L, 500L shl minOf(failStreak, 3))
+                failStreak = minOf(failStreak + 1, 10)
+                try {
+                    Thread.sleep(backoffMs)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
                 }
             }
         }
     }
 
-    private fun runVisualizerCapture(): Boolean {
+    private fun runVisualizerCapture(gen: Long): Boolean {
         var vis: Visualizer? = null
         return try {
             val created = Visualizer(0)
             vis = created
+            activeVisualizer = created
             val range = Visualizer.getCaptureSizeRange()
-            val capSize = range[0].coerceIn(128, 1024)
-            created.setCaptureSize(capSize)
-            created.setEnabled(true)
+            if (range.size < 2 || range[1] <= 0) return false
+            val capSize = range[0].coerceIn(minOf(128, range[1]), minOf(1024, range[1]))
+            if (created.setCaptureSize(capSize) != Visualizer.SUCCESS) return false
+            if (created.setEnabled(true) != Visualizer.SUCCESS) return false
+
             val wave = ByteArray(capSize)
-            activeSource = "android_output_mix"
-            while (running.get() && !restartRequested.get() && !Thread.currentThread().isInterrupted) {
+            if (gen == sessionGen.get()) activeSource = "android_output_mix"
+            var badReads = 0
+            while (isCurrentSession(gen) && !restartRequested.get()) {
                 val rc = created.getWaveForm(wave)
                 if (rc == Visualizer.SUCCESS) {
+                    badReads = 0
                     pushRawLevels(computeUnsigned8WaveLevels(wave, gain = gain))
+                } else {
+                    badReads++
+                    if (rc == Visualizer.ERROR_DEAD_OBJECT || badReads >= 5) {
+                        return false
+                    }
                 }
                 Thread.sleep(35L)
             }
             true
         } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
             true
-        } catch (_: Throwable) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Visualizer capture unavailable: ${e.message}")
             false
         } finally {
+            if (activeVisualizer === vis) activeVisualizer = null
             try {
                 vis?.setEnabled(false)
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
             }
             try {
                 vis?.release()
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
             }
         }
     }
 
     @SuppressLint("MissingPermission")
-    private fun runMicCapture(): Boolean {
+    private fun runMicCapture(gen: Long): Boolean {
         if (!hasRecordPermission()) return false
         var rec: AudioRecord? = null
         return try {
@@ -299,7 +351,7 @@ class AndroidAudioMeter(private val context: Context) {
                 AudioFormat.ENCODING_PCM_16BIT,
             )
             if (minBuf <= 0) return false
-            val bufBytes = max(minBuf, 1024)
+            val bufBytes = max(minBuf * 2, 2048)
             val created = AudioRecord(
                 MediaRecorder.AudioSource.MIC,
                 sr,
@@ -312,30 +364,40 @@ class AndroidAudioMeter(private val context: Context) {
                 return false
             }
             rec = created
+            activeRecord = created
             created.startRecording()
+            if (created.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                return false
+            }
             val samples = ShortArray(512)
-            activeSource = "android_mic"
-            while (running.get() && !restartRequested.get() && !Thread.currentThread().isInterrupted) {
-                val n = created.read(samples, 0, samples.size)
+            if (gen == sessionGen.get()) activeSource = "android_mic"
+            while (isCurrentSession(gen) && !restartRequested.get()) {
+                val n = created.read(samples, 0, samples.size, AudioRecord.READ_NON_BLOCKING)
                 if (n > 0) {
                     pushRawLevels(computePcm16Levels(samples, count = n, gain = gain, stereo = false))
+                } else if (n == 0) {
+                    Thread.sleep(20L)
                 } else {
-                    Thread.sleep(25L)
+                    Log.w(TAG, "AudioRecord.read error code: $n")
+                    return false
                 }
             }
             true
         } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
             true
-        } catch (_: Throwable) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Mic capture unavailable: ${e.message}")
             false
         } finally {
+            if (activeRecord === rec) activeRecord = null
             try {
                 rec?.stop()
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
             }
             try {
                 rec?.release()
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
             }
         }
     }

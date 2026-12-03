@@ -19,6 +19,8 @@ data class AlarmSlot(
 
 object DitooProtocol {
 
+    private const val MAX_RX_PAYLOAD_LEN = 2048
+
     val MODE_BYTES: Map<String, Int> = mapOf(
         "bt" to 0x00,
         "sd" to 0x03,
@@ -58,19 +60,33 @@ object DitooProtocol {
                 break
             }
             if (start > 0) {
-                repeat(start) { buf.removeAt(0) }
+                buf.subList(0, start).clear()
             }
             if (buf.size < 6) break
-            val length = (buf[1].toInt() and 0xFF) or ((buf[2].toInt() and 0xFF) shl 8)
+            val lenLo = buf[1].toInt() and 0xFF
+            val lenHi = buf[2].toInt() and 0xFF
+            val length = lenLo or (lenHi shl 8)
+            if (length < 2 || length > MAX_RX_PAYLOAD_LEN) {
+                buf.removeAt(0)
+                continue
+            }
             val total = 1 + 2 + length + 1
             if (buf.size < total) break
             if (buf[total - 1] == 0x02.toByte()) {
-                val pkt = ByteArray(total) { idx -> buf[idx] }
-                packets.add(pkt)
-                repeat(total) { buf.removeAt(0) }
-            } else {
-                buf.removeAt(0)
+                var crcExp = lenLo + lenHi
+                for (i in 3 until (total - 3)) {
+                    crcExp += (buf[i].toInt() and 0xFF)
+                }
+                crcExp = crcExp and 0xFFFF
+                val crcGot = (buf[total - 3].toInt() and 0xFF) or ((buf[total - 2].toInt() and 0xFF) shl 8)
+                if (crcExp == crcGot) {
+                    val pkt = ByteArray(total) { idx -> buf[idx] }
+                    packets.add(pkt)
+                    buf.subList(0, total).clear()
+                    continue
+                }
             }
+            buf.removeAt(0)
         }
         return packets
     }
@@ -159,6 +175,7 @@ object DitooProtocol {
         chunkSize: Int = 200,
     ): Pair<Int, List<ByteArray>> {
         require(frames.isNotEmpty()) { "No frames provided for animation upload" }
+        require(chunkSize > 0) { "chunkSize must be > 0" }
         val frameList = if (frames.size == 1) listOf(frames[0], frames[0]) else frames
         val allBytesOut = ByteArrayOutputStream()
         for ((px, durMs) in frameList) {
@@ -166,6 +183,9 @@ object DitooProtocol {
         }
         val allBytes = allBytesOut.toByteArray()
         val totalLen = allBytes.size
+        require(totalLen <= 0xFFFF) { "Animation too large ($totalLen bytes > 65535)" }
+        val chunkCount = (totalLen + chunkSize - 1) / chunkSize
+        require(chunkCount <= 256) { "Animation requires $chunkCount chunks (> 256 max)" }
         val packets = mutableListOf<ByteArray>()
         var offset = 0
         var idx = 0
@@ -191,12 +211,17 @@ object DitooProtocol {
         chunkSize: Int = 200,
     ): Pair<Int, List<ByteArray>> {
         require(frames.isNotEmpty()) { "No frames provided for sound-reactive upload" }
+        require(chunkSize > 0) { "chunkSize must be > 0" }
+        val frameList = if (frames.size == 1) listOf(frames[0], frames[0]) else frames
         val allBytesOut = ByteArrayOutputStream()
-        for ((px, durMs) in frames) {
+        for ((px, durMs) in frameList) {
             allBytesOut.write(encodeAnimFrameBlock(px, durMs))
         }
         val allBytes = allBytesOut.toByteArray()
         val totalLen = allBytes.size
+        require(totalLen <= 0xFFFF) { "Sound-reactive animation too large ($totalLen bytes > 65535)" }
+        val chunkCount = (totalLen + chunkSize - 1) / chunkSize
+        require(chunkCount <= 256) { "Sound-reactive animation requires $chunkCount chunks (> 256 max)" }
         val packets = mutableListOf<ByteArray>()
         val slotByte = (slot and 0xFF).toByte()
         var offset = 0
@@ -424,6 +449,10 @@ object DitooProtocol {
             0x00,
             0x00,
             volume.coerceIn(0, 100).toByte(),
+            255.toByte(),
+            160.toByte(),
+            80.toByte(),
+            60.toByte(),
         )
     )
 }
