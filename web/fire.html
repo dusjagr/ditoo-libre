@@ -1124,9 +1124,11 @@ window.addEventListener('keydown', e => {
 
 let pollingEv = false;
 if (!IS_STATIC) setInterval(() => {
-  if (pollingEv) return;
+  if (document.hidden || pollingEv) return;
   pollingEv = true;
-  fetch('/api/events')
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 1500);
+  fetch('/api/events', { signal: ctrl.signal })
     .then(r => r.json())
     .then(j => {
       if (j && Array.isArray(j.events)) {
@@ -1146,18 +1148,21 @@ if (!IS_STATIC) setInterval(() => {
       }
     })
     .catch(() => {})
-    .finally(() => { pollingEv = false; });
-}, 120);
+    .finally(() => { clearTimeout(timer); pollingEv = false; });
+}, 280);
 
 let sending = false;
 function pushToDitoo(pixels) {
-  if (IS_STATIC || !document.getElementById('streamToggle').checked || sending) return;
+  if (document.hidden || IS_STATIC || !document.getElementById('streamToggle').checked || sending) return;
   sending = true;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 1500);
   fetch('/api/frame', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pixels })
-  }).catch(() => {}).finally(() => { sending = false; });
+    body: JSON.stringify({ pixels }),
+    signal: ctrl.signal
+  }).catch(() => {}).finally(() => { clearTimeout(timer); sending = false; });
 }
 
 // Pre-warm fire physics so first frame is already a full roaring flame
@@ -1165,11 +1170,12 @@ for (let i = 0; i < 24; i++) stepFire();
 drawCanvas(renderFirePixels());
 
 setInterval(() => {
+  if (document.hidden) return;
   stepFire();
   const pixels = renderFirePixels();
   drawCanvas(pixels);
   pushToDitoo(pixels);
-}, 105);
+}, 130);
 </script>
 </body>
 </html>

@@ -35,7 +35,7 @@ class LocalHubServer(
         private const val MAX_HEADER_LINE_LEN = 8192
         private const val MAX_HEADERS = 64
         private const val MAX_CONTENT_LENGTH = 4 * 1024 * 1024
-        private const val MODES_PREVIEW_CACHE_MS = 250L
+        private const val MODES_PREVIEW_CACHE_MS = 900L
     }
 
     private val lifecycleLock = Any()
@@ -79,13 +79,15 @@ class LocalHubServer(
             if (running.get()) return port
             val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
             val pool = ThreadPoolExecutor(
-                2,
-                12,
+                8,
+                16,
                 30L,
                 TimeUnit.SECONDS,
                 ArrayBlockingQueue(32),
                 ThreadPoolExecutor.AbortPolicy(),
-            )
+            ).apply {
+                allowCoreThreadTimeOut(true)
+            }
             serverSocket = ss
             executor = pool
             port = ss.localPort
@@ -191,21 +193,28 @@ class LocalHubServer(
                         liveState = "PLAYING"
                         liveLabel = kind
 
-                        var frameDelay = if (isLiveAudio) 60L else 140L
+                        var frameDelay = if (isLiveAudio) 95L else 150L
+                        val tSend0 = System.nanoTime()
                         val canSendBt = bt.isConnected ||
                             (bt.selectedMac != null && !bt.isReconnectCoolingDown(btBackoffMs))
                         if (canSendBt) {
                             try {
-                                if (presetGen.get() == myGen && !overrideActive) {
-                                    bt.sendPacketWithReconnect(DitooProtocol.encode16x16Frame(px))
-                                    btBackoffMs = 2000L
+                                if (!bt.isConnected) {
+                                    bt.connect()
+                                }
+                                if (bt.isConnected && presetGen.get() == myGen && !overrideActive) {
+                                    if (bt.trySendPacket(DitooProtocol.encode16x16Frame(px))) {
+                                        btBackoffMs = 2000L
+                                    }
                                 }
                             } catch (_: Exception) {
                                 btBackoffMs = minOf(10_000L, btBackoffMs * 2)
                                 frameDelay = maxOf(frameDelay, 250L)
                             }
                         }
-                        Thread.sleep(frameDelay)
+                        val sendMs = (System.nanoTime() - tSend0) / 1_000_000L
+                        val sleepMs = if (sendMs > 120L) maxOf(80L, frameDelay) else maxOf(25L, frameDelay - sendMs)
+                        Thread.sleep(sleepMs)
                     } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
                         break
@@ -600,12 +609,20 @@ class LocalHubServer(
                     liveState = fState
                     liveLabel = fLabel
                 }
-                try {
-                    bt.sendPacketWithReconnect(DitooProtocol.encode16x16Frame(pixels))
-                    sendJson(out, 200, JSONObject().put("ok", true))
-                } catch (e: Exception) {
-                    sendJson(out, 500, JSONObject().put("ok", false).put("error", e.message ?: "Send failed"))
+                if (!bt.isConnected) {
+                    if (bt.selectedMac == null || bt.isReconnectCoolingDown(4000L)) {
+                        sendJson(out, 200, JSONObject().put("ok", true).put("dropped", true))
+                        return
+                    }
+                    try {
+                        bt.connect()
+                    } catch (_: Exception) {
+                        sendJson(out, 200, JSONObject().put("ok", true).put("dropped", true))
+                        return
+                    }
                 }
+                val sent = bt.trySendPacket(DitooProtocol.encode16x16Frame(pixels))
+                sendJson(out, 200, JSONObject().put("ok", true).put("dropped", !sent))
             }
             "/api/anim" -> {
                 val framesIn = data.optJSONArray("frames")

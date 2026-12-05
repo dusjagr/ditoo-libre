@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantLock
 
 data class PairedDitoo(val name: String, val mac: String, val active: Boolean = false)
 
@@ -93,7 +94,7 @@ class DitooBluetooth(private val context: Context) {
     )
 
     private val connectLock = Any()
-    private val txLock = Any()
+    private val txLock = ReentrantLock()
     private val connGen = AtomicLong(0L)
 
     @Volatile private var activeConn: ActiveConn? = null
@@ -101,6 +102,7 @@ class DitooBluetooth(private val context: Context) {
     @Volatile private var rxThread: Thread? = null
 
     @Volatile private var lastConnectFailNanos: Long = 0L
+    @Volatile private var lastWorkingStrategy: String? = null
     @Volatile private var suppressSunUntilNanos: Long = 0L
     @Volatile private var pendingAlarmFuture: CompletableFuture<List<AlarmSlot>>? = null
     @Volatile private var lastVol: Int? = null
@@ -241,18 +243,26 @@ class DitooBluetooth(private val context: Context) {
             }
 
             val channels = if ("pro" in (device.name ?: "").lowercase()) listOf(2, 1) else listOf(1, 2)
-            val socketFactories = mutableListOf<() -> BluetoothSocket?>().apply {
-                add { device.createRfcommSocketToServiceRecord(SPP_UUID) }
-                add { device.createInsecureRfcommSocketToServiceRecord(SPP_UUID) }
+            val baseStrategies = mutableListOf<Pair<String, () -> BluetoothSocket?>>().apply {
+                add("uuid_sec" to { device.createRfcommSocketToServiceRecord(SPP_UUID) })
+                add("uuid_insec" to { device.createInsecureRfcommSocketToServiceRecord(SPP_UUID) })
                 for (ch in channels) {
-                    add { createRfcommChannelSocket(device, ch, insecure = true) }
-                    add { createRfcommChannelSocket(device, ch, insecure = false) }
+                    add("ch${ch}_insec" to { createRfcommChannelSocket(device, ch, insecure = true) })
+                    add("ch${ch}_sec" to { createRfcommChannelSocket(device, ch, insecure = false) })
                 }
+            }
+            val preferred = lastWorkingStrategy
+            val socketStrategies = if (preferred != null) {
+                val match = baseStrategies.filter { it.first == preferred }
+                val rest = baseStrategies.filter { it.first != preferred }
+                match + rest
+            } else {
+                baseStrategies
             }
 
             var sock: BluetoothSocket? = null
             var lastErr: Exception? = null
-            for (factory in socketFactories) {
+            for ((label, factory) in socketStrategies) {
                 if (connGen.get() != myGen) {
                     throw IOException("Connection cancelled")
                 }
@@ -269,6 +279,7 @@ class DitooBluetooth(private val context: Context) {
                         throw IOException("Connection cancelled")
                     }
                     sock = candidate
+                    lastWorkingStrategy = label
                     break
                 } catch (e: Exception) {
                     lastErr = e
@@ -402,18 +413,35 @@ class DitooBluetooth(private val context: Context) {
         }
     }
 
+    private fun writePacketLocked(conn: ActiveConn, pkt: ByteArray): Boolean {
+        if (!conn.open || !conn.socket.isConnected || activeConn !== conn) return false
+        return try {
+            noteTxOpcode(pkt)
+            conn.outStream.write(pkt)
+            conn.outStream.flush()
+            true
+        } catch (_: Exception) {
+            closeConn(conn)
+            false
+        }
+    }
+
     private fun sendPacketOn(conn: ActiveConn, pkt: ByteArray): Boolean {
-        synchronized(txLock) {
-            if (!conn.open || !conn.socket.isConnected || activeConn !== conn) return false
-            return try {
-                noteTxOpcode(pkt)
-                conn.outStream.write(pkt)
-                conn.outStream.flush()
-                true
-            } catch (_: Exception) {
-                closeConn(conn)
-                false
-            }
+        txLock.lock()
+        return try {
+            writePacketLocked(conn, pkt)
+        } finally {
+            txLock.unlock()
+        }
+    }
+
+    fun trySendPacket(pkt: ByteArray): Boolean {
+        val conn = activeConn ?: return false
+        if (!txLock.tryLock()) return false
+        return try {
+            writePacketLocked(conn, pkt)
+        } finally {
+            txLock.unlock()
         }
     }
 
@@ -434,7 +462,8 @@ class DitooBluetooth(private val context: Context) {
 
     private fun sendChunkSequenceOnce(packets: List<ByteArray>, delayMs: Long, postTailDelayMs: Long, tailPkt: ByteArray? = null): Boolean {
         val conn = activeConn ?: return false
-        synchronized(txLock) {
+        txLock.lock()
+        return try {
             if (!conn.open || !conn.socket.isConnected || activeConn !== conn) return false
             try {
                 for (pkt in packets) {
@@ -449,11 +478,13 @@ class DitooBluetooth(private val context: Context) {
                     conn.outStream.write(tailPkt)
                     conn.outStream.flush()
                 }
-                return true
+                true
             } catch (_: Exception) {
                 closeConn(conn)
-                return false
+                false
             }
+        } finally {
+            txLock.unlock()
         }
     }
 

@@ -1002,7 +1002,7 @@ setInterval(() => {
     })
     .catch(() => {})
     .finally(() => { pollingEv = false; });
-}, 200);
+}, 350);
 
 // Live mirror & premade thumbnails polling
 let polling = false;
@@ -1012,7 +1012,7 @@ async function poll() {
   polling = true;
   try {
     const now = performance.now();
-    const wantPreviews = activeTab === 'premade' && (now - lastPreviewFetchMs >= 450 || Object.keys(latestFrames).length === 0);
+    const wantPreviews = activeTab === 'premade' && (now - lastPreviewFetchMs >= 1100 || Object.keys(latestFrames).length === 0);
     if (wantPreviews) lastPreviewFetchMs = now;
     const [live, prev] = await Promise.all([
       fetchJsonWithTimeout('/api/live', {}, 2000),
@@ -1178,7 +1178,7 @@ if (new URLSearchParams(window.location.search).get('tab') === 'viz') {
 
 refreshCustomSlots();
 poll();
-setInterval(poll, 250);
+setInterval(poll, 350);
 </script>
 </body>
 </html>
