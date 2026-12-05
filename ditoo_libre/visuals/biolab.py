@@ -84,21 +84,13 @@ def frame_plankton(t: float) -> List[Pixel]:
 
 
 _SLUG_PINK = {
-    "body": (255, 128, 192),
-    "shine": (255, 232, 244),
-    "belly": (255, 200, 225),
-    "blush": (255, 42, 124),
+    "body": (255, 132, 196),
+    "shine": (255, 235, 246),
+    "belly": (255, 205, 230),
+    "blush": (255, 42, 126),
     "eye": (18, 10, 32),
-    "tip": (255, 240, 165),
-}
-
-_SLUG_MINT = {
-    "body": (96, 238, 192),
-    "shine": (222, 255, 245),
-    "belly": (186, 255, 228),
-    "blush": (255, 86, 162),
-    "eye": (16, 20, 38),
-    "tip": (255, 212, 242),
+    "blink": (148, 56, 108),
+    "tip": (255, 242, 155),
 }
 
 
@@ -118,73 +110,75 @@ def _blend_px(buf: List[Pixel], x: int, y: int, c: Pixel, alpha: float) -> None:
         )
 
 
-def _draw_kawaii_slug(
+def _draw_hero_slug(
     buf: List[Pixel],
     x0: int,
     base_y: int,
     facing_right: bool,
     squish: bool,
     happy: bool,
-    pal: dict,
+    blinking: bool,
     wiggle: int,
 ) -> None:
-    """Draw a plump 6x5 kawaii slug resting on base_y (y=9..13)."""
+    """Draw a plump 7x5 hero kawaii slug resting on base_y."""
+    pal = _SLUG_PINK
+
     def put(dx: int, dy: int, c: Pixel) -> None:
-        wx = x0 + dx if facing_right else x0 + (5 - dx)
+        wx = x0 + dx if facing_right else x0 + (6 - dx)
         _set_px(buf, wx, base_y + dy, c)
 
-    # Twin eye-stalk antennae (connected stems, open sky at dx=4)
+    # Twin connected eye-stalk antennae (open sky at dx=5)
     tip_dy_l = -5 if wiggle == 1 else -4
     tip_dy_r = -5 if wiggle == 2 else -4
-    put(3, -3, pal["body"])
+    put(4, -3, pal["body"])
     if tip_dy_l == -5:
-        put(3, -4, pal["body"])
-    put(3, tip_dy_l, pal["tip"])
-    put(5, -3, pal["body"])
+        put(4, -4, pal["body"])
+    put(4, tip_dy_l, pal["tip"])
+    put(6, -3, pal["body"])
     if tip_dy_r == -5:
-        put(5, -4, pal["body"])
-    put(5, tip_dy_r, pal["tip"])
+        put(6, -4, pal["body"])
+    put(6, tip_dy_r, pal["tip"])
 
-    # Plump rounded forehead & shiny back (dy = -2 -> y=11)
+    # Arched squishy back & glossy highlight (dy = -3 / -2)
     if squish:
         put(2, -3, pal["shine"])
-        put(1, -2, pal["body"])
-        put(2, -2, pal["body"])
+        put(3, -3, pal["shine"])
+        for dx in range(1, 7):
+            put(dx, -2, pal["body"])
     else:
-        put(1, -2, pal["body"])
-        put(2, -2, pal["shine"])
-    put(3, -2, pal["body"])
-    put(4, -2, pal["body"])
-    put(5, -2, pal["body"])
+        put(2, -2, pal["body"])
+        put(3, -2, pal["shine"])
+        for dx in range(4, 7):
+            put(dx, -2, pal["body"])
 
-    # Kawaii face row (dy = -1 -> y=12): rosy blush at dx=3, crisp enclosed eye at dx=4
+    # Kawaii face & chubby body row (dy = -1)
     if not squish:
         put(0, -1, pal["body"])
-    put(1, -1, pal["body"])
-    put(2, -1, pal["body"])
-    put(3, -1, (255, 25, 115) if happy else pal["blush"])
-    put(4, -1, pal["eye"])
-    put(5, -1, pal["body"])
+    for dx in (1, 2, 3):
+        put(dx, -1, pal["body"])
+    put(4, -1, (255, 22, 110) if happy else pal["blush"])
+    put(5, -1, pal["blink"] if blinking else pal["eye"])
+    put(6, -1, pal["body"])
 
-    # Creamy underside belly row (dy = 0 -> y=13)
+    # Creamy belly & trailing tail tip (dy = 0)
     if not squish:
         put(0, 0, pal["body"])
-    for dx in (1, 2, 3, 4):
+    for dx in range(1, 6):
         put(dx, 0, pal["belly"])
-    put(5, 0, pal["body"])
+    put(6, 0, pal["body"])
 
 
 def frame_kawaii_slugs(t: float) -> List[Pixel]:
-    """Kawaii Slugs: two pastel bioluminescent meadow slugs inching in for a boop ♥."""
-    period = 4.8
+    """Kawaii Slug: a plump pastel meadow slug wandering over a mossy hill under a firefly sky."""
+    period = 6.4
     u = (t % period) / period
-    step = int(u * 24.0) % 24  # 24 crisp keyframes across 4.8 s
+    step = int(u * 32.0) % 32  # 32 crisp keyframes across 6.4 s
 
     buf: List[Pixel] = [(10, 8, 28)] * 256
 
     # Cozy twilight meadow sky gradient (y=0..13)
     for y in range(14):
-        sky = (10 + (y * 6) // 13, 8 + (y * 5) // 13, 26 + (y * 12) // 13)
+        sky = (10 + (y * 6) // 13, 8 + (y * 5) // 13, 26 + (y * 10) // 13)
         for x in range(16):
             buf[y * 16 + x] = sky
 
@@ -193,103 +187,111 @@ def frame_kawaii_slugs(t: float) -> List[Pixel]:
         buf[my * 16 + mx] = (255, 240, 175)
     buf[2 * 16 + 2] = (46, 40, 68)
 
-    # Twinkling pastel night stars
-    stars = (
-        (13, 1, (255, 236, 130), 0.0),
-        (10, 2, (150, 232, 255), 1.6),
-        (14, 4, (218, 170, 255), 3.1),
-        (5, 1, (255, 205, 236), 4.5),
-    )
-    for sx, sy, sc, ph in stars:
-        tw = 0.45 + 0.55 * (0.5 + 0.5 * math.sin(2.0 * math.pi * u + ph))
+    # Subtle twinkling pastel night stars
+    for sx, sy, sc, ph in (
+        (9, 1, (255, 236, 140), 0.2),
+        (13, 2, (150, 232, 255), 2.1),
+        (5, 2, (225, 175, 255), 4.0),
+    ):
+        tw = 0.40 + 0.60 * (0.5 + 0.5 * math.sin(2.0 * math.pi * u + ph))
         _blend_px(buf, sx, sy, sc, tw)
 
-    # Lush mossy meadow floor (y=14..15)
+    # Drifting golden firefly orbiting lazily in upper sky (stays cleanly above antennae & heart)
+    fx = int(round(7.0 + 3.5 * math.sin(2.0 * math.pi * (u + 0.38))))
+    fy = int(round(3.8 + 1.0 * math.sin(4.0 * math.pi * (u + 0.38))))
+    ff_pulse = 0.65 + 0.35 * math.sin(2.0 * math.pi * u * 3.0)
+    _blend_px(buf, fx + 1, fy, (190, 175, 70), 0.30 * ff_pulse)
+    _blend_px(buf, fx, fy + 1, (190, 175, 70), 0.25 * ff_pulse)
+    _blend_px(buf, fx, fy, (255, 246, 135), 0.55 + 0.45 * ff_pulse)
+
+    # Rolling mossy meadow ground (y=14..15) + gentle hill across x=5..9 (y=13)
     for x in range(16):
         buf[14 * 16 + x] = (64, 178, 86) if x % 2 == 0 else (36, 132, 62)
         buf[15 * 16 + x] = (26, 86, 42) if x % 3 == 1 else (18, 64, 30)
-    # Tiny meadow dew-blossom dots
-    buf[14 * 16 + 5] = (255, 215, 110)
-    buf[14 * 16 + 12] = (255, 160, 225)
+    for x in range(5, 10):
+        buf[13 * 16 + x] = (76, 194, 96) if 6 <= x <= 8 else (46, 154, 72)
+    # Tiny meadow blossom dot on the left flat
+    buf[14 * 16 + 2] = (255, 215, 110)
 
-    # Choreography over 24 steps:
-    # 0..7: inch inward toward center; 8..15: kawaii boop + rising heart + sparkle burst;
-    # 16..21: turn & inch back outward; 22..23: cozy wiggle facing inward to loop seamlessly
-    if step <= 7:
-        if step <= 2:
-            x_pink, x_mint = 0, 10
-        elif step <= 5:
-            x_pink, x_mint = 1, 9
-        else:
-            x_pink, x_mint = 2, 8
-        face_pink, face_mint = True, False
-        squish = step in (1, 2, 4, 5)
+    # Tiny kawaii red-and-white spotted toadstool mushroom on far right (x=13..15)
+    buf[13 * 16 + 14] = (245, 232, 200)  # cream stem
+    buf[12 * 16 + 13] = (238, 56, 88)    # red cap left
+    buf[12 * 16 + 14] = (255, 248, 242)  # white spot
+    buf[12 * 16 + 15] = (238, 56, 88)    # red cap right
+    buf[11 * 16 + 14] = (238, 56, 88)    # red cap top
+
+    # 32-step wandering choreography:
+    # 0..11: inch left -> right (x0=0..6), climbing over the mossy hill
+    # 12..16: curious mushroom sniff at x0=6 with cute blink & tiny heart ♥
+    # 17..28: turn & inch right -> left (x0=6..0), climbing back over the hill
+    # 29..31: cozy pause & turn right at x0=0 to loop seamlessly
+    if step <= 11:
+        x0 = step // 2
+        facing_right = True
+        squish = step % 2 == 1
         happy = False
-        wiggle = step % 3
-    elif step <= 15:
-        x_pink, x_mint = 2, 8
-        face_pink, face_mint = True, False
-        squish = step in (9, 12)
+        blinking = step == 7
+        wiggle = (step % 2) + 1
+    elif step <= 16:
+        x0 = 6
+        facing_right = True
+        squish = step in (13, 15)
         happy = True
+        blinking = step == 14
         wiggle = 1 if step % 2 == 0 else 2
-    elif step <= 21:
-        if step <= 17:
-            x_pink, x_mint = 2, 8
-        elif step <= 19:
-            x_pink, x_mint = 1, 9
-        else:
-            x_pink, x_mint = 0, 10
-        face_pink, face_mint = False, True
-        squish = step in (17, 19, 21)
+    elif step <= 28:
+        x0 = 6 - (step - 17) // 2
+        facing_right = False
+        squish = (step - 17) % 2 == 1
         happy = False
-        wiggle = step % 3
+        blinking = step == 24
+        wiggle = (step % 2) + 1
     else:
-        x_pink, x_mint = 0, 10
-        face_pink, face_mint = True, False
-        squish = step == 22
+        x0 = 0
+        facing_right = step >= 30
+        squish = step == 30
         happy = False
-        wiggle = step % 2 + 1
+        blinking = step == 29
+        wiggle = 1 if step == 31 else 2
 
-    # Shimmering pastel slime trail glints behind each slug on y=13
-    if 1 <= step <= 9:
-        for tx in range(x_pink):
-            fade = max(0.25, 1.0 - (x_pink - tx) * 0.3)
-            _blend_px(buf, tx, 13, (255, 195, 240), fade * 0.75)
-        for tx in range(x_mint + 6, 16):
-            fade = max(0.25, 1.0 - (tx - (x_mint + 5)) * 0.3)
-            _blend_px(buf, tx, 13, (165, 250, 235), fade * 0.75)
-    elif 17 <= step <= 22:
-        for tx in range(x_pink + 6, 8):
-            _blend_px(buf, tx, 13, (255, 195, 240), 0.5)
-        for tx in range(8, x_mint):
-            _blend_px(buf, tx, 13, (165, 250, 235), 0.5)
+    # Follow mossy hill contour cleanly so the slug climbs up & down (x=5..9 is raised hill)
+    base_y = 12 if 2 <= x0 <= 5 else 13
 
-    # Draw Mochi (pink) & Matcha (mint)
-    _draw_kawaii_slug(buf, x_pink, 13, face_pink, squish, happy, _SLUG_PINK, wiggle)
-    _draw_kawaii_slug(buf, x_mint, 13, face_mint, squish, happy, _SLUG_MINT, 3 - wiggle if wiggle else 0)
+    # Shimmering iridescent pastel slime trail behind the tail
+    if 1 <= step <= 15:
+        tail_edge = x0 + (1 if squish else 0)
+        for tx in range(max(0, tail_edge - 4), tail_edge):
+            dist = tail_edge - tx
+            fade = max(0.22, 0.85 - dist * 0.18)
+            ty = 12 if 5 <= tx <= 9 else 13
+            tint = (165, 248, 255) if tx % 2 == 0 else (255, 190, 238)
+            _blend_px(buf, tx, ty, tint, fade)
+    elif 18 <= step <= 30:
+        tail_right = x0 + (5 if squish else 6)
+        for tx in range(tail_right + 1, min(13, tail_right + 5)):
+            dist = tx - tail_right
+            fade = max(0.22, 0.85 - dist * 0.18)
+            ty = 12 if 5 <= tx <= 9 else 13
+            tint = (165, 248, 255) if tx % 2 == 0 else (255, 190, 238)
+            _blend_px(buf, tx, ty, tint, fade)
 
-    # Floating pixel heart ♥ & pastel sparkle burst during the boop (steps 8..15)
-    if 8 <= step <= 13:
-        hy = (4, 3, 2, 2, 1, 1)[step - 8]
-        hx = 5 if step % 2 == 0 else 6
-        heart_rows = (
-            (1, 3),
-            (0, 1, 2, 3, 4),
-            (1, 2, 3),
-            (2,),
-        )
-        for dy, cols in enumerate(heart_rows):
-            for dx in cols:
-                c = (255, 235, 245) if (dy == 1 and dx == 1) else ((255, 145, 190) if (dy == 1 and dx in (2, 3)) else (255, 48, 128))
-                _set_px(buf, hx + dx, hy + dy, c)
-    elif step in (14, 15):
-        alpha = 0.95 if step == 14 else 0.45
-        for sx, sy, sc in (
-            (6, 1, (255, 110, 175)),
-            (10, 1, (255, 235, 140)),
-            (7, 3, (140, 255, 225)),
-            (9, 3, (255, 170, 230)),
-        ):
-            _blend_px(buf, sx, sy, sc, alpha)
+    # Draw Mochi the wandering kawaii slug
+    _draw_hero_slug(buf, x0, base_y, facing_right, squish, happy, blinking, wiggle)
+
+    # Cute tiny 3x3 heart / sparkle over Mochi & the toadstool during mushroom sniff (steps 13..16)
+    if step in (13, 14, 15):
+        hy = 6 - (step - 13)
+        hx = 11
+        heart_c = (255, 68, 142)
+        hi_c = (255, 210, 230)
+        _set_px(buf, hx, hy, heart_c)
+        _set_px(buf, hx + 2, hy, heart_c)
+        _set_px(buf, hx, hy + 1, hi_c)
+        _set_px(buf, hx + 1, hy + 1, heart_c)
+        _set_px(buf, hx + 2, hy + 1, heart_c)
+        _set_px(buf, hx + 1, hy + 2, heart_c)
+    elif step == 16:
+        _blend_px(buf, 11, 3, (255, 145, 200), 0.7)
+        _blend_px(buf, 13, 3, (255, 235, 150), 0.7)
 
     return buf

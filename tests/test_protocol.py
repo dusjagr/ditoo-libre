@@ -156,7 +156,7 @@ class TestDitooLibre(unittest.TestCase):
             self.assertTrue(all(0 <= c <= 255 for rgb in px for c in rgb))
 
         slug_frames = build_preset_frames("kawaii-slugs")
-        self.assertEqual(len(slug_frames), 24)
+        self.assertEqual(len(slug_frames), 32)
         total_slug_bytes = 0
         for px, dur in slug_frames:
             self.assertEqual(len(px), 256)

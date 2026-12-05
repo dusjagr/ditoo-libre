@@ -326,8 +326,8 @@ SOUND_REACTIVE_PRESETS: Dict[str, Tuple[str, Callable[[], List[Tuple[List[Pixel]
 
 
 def build_kawaii_slugs_frames() -> List[Tuple[List[Pixel], int]]:
-    """Build 24 crisp standalone 0x49 frames of cute kawaii meadow slugs (4.8 s loop)."""
-    return [(frame_kawaii_slugs(i * 0.2 + 0.01), 160) for i in range(24)]
+    """Build 32 crisp standalone 0x49 frames of a wandering kawaii meadow slug (6.4 s loop)."""
+    return [(frame_kawaii_slugs(i * 0.2 + 0.01), 170) for i in range(32)]
 
 
 def build_preset_frames(preset: str = "dingir") -> List[Tuple[List[Pixel], int]]:

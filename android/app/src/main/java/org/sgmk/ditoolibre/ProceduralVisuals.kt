@@ -319,23 +319,13 @@ object ProceduralVisuals {
         return pixels
     }
 
-    // Palette indices: [body, shine, belly, blush, eye, tip]
-    private val SLUG_PINK = intArrayOf(
-        rgb(255, 128, 192),
-        rgb(255, 232, 244),
-        rgb(255, 200, 225),
-        rgb(255, 42, 124),
-        rgb(18, 10, 32),
-        rgb(255, 240, 165),
-    )
-    private val SLUG_MINT = intArrayOf(
-        rgb(96, 238, 192),
-        rgb(222, 255, 245),
-        rgb(186, 255, 228),
-        rgb(255, 86, 162),
-        rgb(16, 20, 38),
-        rgb(255, 212, 242),
-    )
+    private val SLUG_BODY = rgb(255, 132, 196)
+    private val SLUG_SHINE = rgb(255, 235, 246)
+    private val SLUG_BELLY = rgb(255, 205, 230)
+    private val SLUG_BLUSH = rgb(255, 42, 126)
+    private val SLUG_EYE = rgb(18, 10, 32)
+    private val SLUG_BLINK = rgb(148, 56, 108)
+    private val SLUG_TIP = rgb(255, 242, 155)
 
     private fun setPx(buf: IntArray, x: Int, y: Int, c: Int) {
         if (x in 0..15 && y in 0..15) buf[y * 16 + x] = c
@@ -352,68 +342,59 @@ object ProceduralVisuals {
         )
     }
 
-    private fun drawKawaiiSlug(
+    private fun drawHeroSlug(
         buf: IntArray,
         x0: Int,
         baseY: Int,
         facingRight: Boolean,
         squish: Boolean,
         happy: Boolean,
-        pal: IntArray,
+        blinking: Boolean,
         wiggle: Int,
     ) {
         fun put(dx: Int, dy: Int, c: Int) {
-            val wx = if (facingRight) x0 + dx else x0 + (5 - dx)
+            val wx = if (facingRight) x0 + dx else x0 + (6 - dx)
             setPx(buf, wx, baseY + dy, c)
         }
-        val body = pal[0]
-        val shine = pal[1]
-        val belly = pal[2]
-        val blush = pal[3]
-        val eye = pal[4]
-        val tip = pal[5]
 
         val tipDyL = if (wiggle == 1) -5 else -4
         val tipDyR = if (wiggle == 2) -5 else -4
-        put(3, -3, body)
-        if (tipDyL == -5) put(3, -4, body)
-        put(3, tipDyL, tip)
-        put(5, -3, body)
-        if (tipDyR == -5) put(5, -4, body)
-        put(5, tipDyR, tip)
+        put(4, -3, SLUG_BODY)
+        if (tipDyL == -5) put(4, -4, SLUG_BODY)
+        put(4, tipDyL, SLUG_TIP)
+        put(6, -3, SLUG_BODY)
+        if (tipDyR == -5) put(6, -4, SLUG_BODY)
+        put(6, tipDyR, SLUG_TIP)
 
         if (squish) {
-            put(2, -3, shine)
-            put(1, -2, body)
-            put(2, -2, body)
+            put(2, -3, SLUG_SHINE)
+            put(3, -3, SLUG_SHINE)
+            for (dx in 1..6) put(dx, -2, SLUG_BODY)
         } else {
-            put(1, -2, body)
-            put(2, -2, shine)
+            put(2, -2, SLUG_BODY)
+            put(3, -2, SLUG_SHINE)
+            for (dx in 4..6) put(dx, -2, SLUG_BODY)
         }
-        put(3, -2, body)
-        put(4, -2, body)
-        put(5, -2, body)
 
-        if (!squish) put(0, -1, body)
-        put(1, -1, body)
-        put(2, -1, body)
-        put(3, -1, if (happy) rgb(255, 25, 115) else blush)
-        put(4, -1, eye)
-        put(5, -1, body)
+        if (!squish) put(0, -1, SLUG_BODY)
+        for (dx in 1..3) put(dx, -1, SLUG_BODY)
+        put(4, -1, if (happy) rgb(255, 22, 110) else SLUG_BLUSH)
+        put(5, -1, if (blinking) SLUG_BLINK else SLUG_EYE)
+        put(6, -1, SLUG_BODY)
 
-        if (!squish) put(0, 0, body)
-        for (dx in 1..4) put(dx, 0, belly)
-        put(5, 0, body)
+        if (!squish) put(0, 0, SLUG_BODY)
+        for (dx in 1..5) put(dx, 0, SLUG_BELLY)
+        put(6, 0, SLUG_BODY)
     }
 
     fun frameKawaiiSlugs(t: Double): IntArray {
-        val period = 4.8
+        val period = 6.4
         val u = (((t % period) + period) % period) / period
-        val step = (u * 24.0).toInt() % 24
+        val step = (u * 32.0).toInt() % 32
         val buf = IntArray(256)
 
         for (y in 0 until 14) {
-            val sky = rgb(10 + (y * 6) / 13, 8 + (y * 5) / 13, 26 + (y * 12) / 13)
+            val sky = rgb(10 + (y * 6) / 13, 8 + (y * 5) / 13, 26 + (y * 10) / 13)
             for (x in 0 until 16) buf[y * 16 + x] = sky
         }
 
@@ -422,93 +403,297 @@ object ProceduralVisuals {
         buf[2 * 16 + 1] = moonCol; buf[2 * 16 + 2] = rgb(46, 40, 68)
         buf[3 * 16 + 1] = moonCol; buf[3 * 16 + 2] = moonCol
 
-        blendPx(buf, 13, 1, rgb(255, 236, 130), 0.45 + 0.55 * (0.5 + 0.5 * sin(2.0 * PI * u)))
-        blendPx(buf, 10, 2, rgb(150, 232, 255), 0.45 + 0.55 * (0.5 + 0.5 * sin(2.0 * PI * u + 1.6)))
-        blendPx(buf, 14, 4, rgb(218, 170, 255), 0.45 + 0.55 * (0.5 + 0.5 * sin(2.0 * PI * u + 3.1)))
-        blendPx(buf, 5, 1, rgb(255, 205, 236), 0.45 + 0.55 * (0.5 + 0.5 * sin(2.0 * PI * u + 4.5)))
+        blendPx(buf, 9, 1, rgb(255, 236, 140), 0.40 + 0.60 * (0.5 + 0.5 * sin(2.0 * PI * u + 0.2)))
+        blendPx(buf, 13, 2, rgb(150, 232, 255), 0.40 + 0.60 * (0.5 + 0.5 * sin(2.0 * PI * u + 2.1)))
+        blendPx(buf, 5, 2, rgb(225, 175, 255), 0.40 + 0.60 * (0.5 + 0.5 * sin(2.0 * PI * u + 4.0)))
+
+        val fx = (7.0 + 3.5 * sin(2.0 * PI * (u + 0.38))).roundToInt()
+        val fy = (3.8 + 1.0 * sin(4.0 * PI * (u + 0.38))).roundToInt()
+        val ffPulse = 0.65 + 0.35 * sin(2.0 * PI * u * 3.0)
+        blendPx(buf, fx + 1, fy, rgb(190, 175, 70), 0.30 * ffPulse)
+        blendPx(buf, fx, fy + 1, rgb(190, 175, 70), 0.25 * ffPulse)
+        blendPx(buf, fx, fy, rgb(255, 246, 135), 0.55 + 0.45 * ffPulse)
 
         for (x in 0 until 16) {
             buf[14 * 16 + x] = if (x % 2 == 0) rgb(64, 178, 86) else rgb(36, 132, 62)
             buf[15 * 16 + x] = if (x % 3 == 1) rgb(26, 86, 42) else rgb(18, 64, 30)
         }
-        buf[14 * 16 + 5] = rgb(255, 215, 110)
-        buf[14 * 16 + 12] = rgb(255, 160, 225)
+        for (x in 5 until 10) {
+            buf[13 * 16 + x] = if (x in 6..8) rgb(76, 194, 96) else rgb(46, 154, 72)
+        }
+        buf[14 * 16 + 2] = rgb(255, 215, 110)
 
-        val xPink: Int
-        val xMint: Int
-        val facePink: Boolean
-        val faceMint: Boolean
+        buf[13 * 16 + 14] = rgb(245, 232, 200)
+        buf[12 * 16 + 13] = rgb(238, 56, 88)
+        buf[12 * 16 + 14] = rgb(255, 248, 242)
+        buf[12 * 16 + 15] = rgb(238, 56, 88)
+        buf[11 * 16 + 14] = rgb(238, 56, 88)
+
+        val x0: Int
+        val facingRight: Boolean
         val squish: Boolean
         val happy: Boolean
+        val blinking: Boolean
         val wiggle: Int
 
-        if (step <= 7) {
-            xPink = if (step <= 2) 0 else if (step <= 5) 1 else 2
-            xMint = if (step <= 2) 10 else if (step <= 5) 9 else 8
-            facePink = true; faceMint = false
-            squish = step == 1 || step == 2 || step == 4 || step == 5
+        if (step <= 11) {
+            x0 = step / 2
+            facingRight = true
+            squish = step % 2 == 1
             happy = false
-            wiggle = step % 3
-        } else if (step <= 15) {
-            xPink = 2; xMint = 8
-            facePink = true; faceMint = false
-            squish = step == 9 || step == 12
+            blinking = step == 7
+            wiggle = (step % 2) + 1
+        } else if (step <= 16) {
+            x0 = 6
+            facingRight = true
+            squish = step == 13 || step == 15
             happy = true
+            blinking = step == 14
             wiggle = if (step % 2 == 0) 1 else 2
-        } else if (step <= 21) {
-            xPink = if (step <= 17) 2 else if (step <= 19) 1 else 0
-            xMint = if (step <= 17) 8 else if (step <= 19) 9 else 10
-            facePink = false; faceMint = true
-            squish = step == 17 || step == 19 || step == 21
+        } else if (step <= 28) {
+            x0 = 6 - (step - 17) / 2
+            facingRight = false
+            squish = (step - 17) % 2 == 1
             happy = false
-            wiggle = step % 3
+            blinking = step == 24
+            wiggle = (step % 2) + 1
         } else {
-            xPink = 0; xMint = 10
-            facePink = true; faceMint = false
-            squish = step == 22
+            x0 = 0
+            facingRight = step >= 30
+            squish = step == 30
             happy = false
-            wiggle = step % 2 + 1
+            blinking = step == 29
+            wiggle = if (step == 31) 1 else 2
         }
 
-        if (step in 1..9) {
-            for (tx in 0 until xPink) {
-                val fade = max(0.25, 1.0 - (xPink - tx) * 0.3)
-                blendPx(buf, tx, 13, rgb(255, 195, 240), fade * 0.75)
+        val baseY = if (x0 in 2..5) 12 else 13
+
+        if (step in 1..15) {
+            val tailEdge = x0 + (if (squish) 1 else 0)
+            for (tx in max(0, tailEdge - 4) until tailEdge) {
+                val dist = tailEdge - tx
+                val fade = max(0.22, 0.85 - dist * 0.18)
+                val ty = if (tx in 5..9) 12 else 13
+                val tint = if (tx % 2 == 0) rgb(165, 248, 255) else rgb(255, 190, 238)
+                blendPx(buf, tx, ty, tint, fade)
             }
-            for (tx in (xMint + 6) until 16) {
-                val fade = max(0.25, 1.0 - (tx - (xMint + 5)) * 0.3)
-                blendPx(buf, tx, 13, rgb(165, 250, 235), fade * 0.75)
+        } else if (step in 18..30) {
+            val tailRight = x0 + (if (squish) 5 else 6)
+            for (tx in (tailRight + 1) until min(13, tailRight + 5)) {
+                val dist = tx - tailRight
+                val fade = max(0.22, 0.85 - dist * 0.18)
+                val ty = if (tx in 5..9) 12 else 13
+                val tint = if (tx % 2 == 0) rgb(165, 248, 255) else rgb(255, 190, 238)
+                blendPx(buf, tx, ty, tint, fade)
             }
-        } else if (step in 17..22) {
-            for (tx in (xPink + 6) until 8) blendPx(buf, tx, 13, rgb(255, 195, 240), 0.5)
-            for (tx in 8 until xMint) blendPx(buf, tx, 13, rgb(165, 250, 235), 0.5)
         }
 
-        drawKawaiiSlug(buf, xPink, 13, facePink, squish, happy, SLUG_PINK, wiggle)
-        drawKawaiiSlug(buf, xMint, 13, faceMint, squish, happy, SLUG_MINT, if (wiggle != 0) 3 - wiggle else 0)
+        drawHeroSlug(buf, x0, baseY, facingRight, squish, happy, blinking, wiggle)
 
-        if (step in 8..13) {
-            val hy = when (step) {
-                8 -> 4
-                9 -> 3
-                10, 11 -> 2
-                else -> 1
+        if (step == 13 || step == 14 || step == 15) {
+            val hy = 6 - (step - 13)
+            val hx = 11
+            val heartC = rgb(255, 68, 142)
+            val hiC = rgb(255, 210, 230)
+            setPx(buf, hx, hy, heartC)
+            setPx(buf, hx + 2, hy, heartC)
+            setPx(buf, hx, hy + 1, hiC)
+            setPx(buf, hx + 1, hy + 1, heartC)
+            setPx(buf, hx + 2, hy + 1, heartC)
+            setPx(buf, hx + 1, hy + 2, heartC)
+        } else if (step == 16) {
+            blendPx(buf, 11, 3, rgb(255, 145, 200), 0.7)
+            blendPx(buf, 13, 3, rgb(255, 235, 150), 0.7)
+        }
+
+        return buf
+    }
+
+    private val SLUG_BODY = rgb(255, 132, 196)
+    private val SLUG_SHINE = rgb(255, 235, 246)
+    private val SLUG_BELLY = rgb(255, 205, 230)
+    private val SLUG_BLUSH = rgb(255, 42, 126)
+    private val SLUG_EYE = rgb(18, 10, 32)
+    private val SLUG_BLINK = rgb(148, 56, 108)
+    private val SLUG_TIP = rgb(255, 242, 155)
+
+    private fun setPx(buf: IntArray, x: Int, y: Int, c: Int) {
+        if (x in 0..15 && y in 0..15) buf[y * 16 + x] = c
+    }
+
+    private fun blendPx(buf: IntArray, x: Int, y: Int, c: Int, alpha: Double) {
+        if (x !in 0..15 || y !in 0..15) return
+        val a = clamp01(alpha)
+        val b = buf[y * 16 + x]
+        buf[y * 16 + x] = rgb(
+            clamp8(rOf(b) * (1.0 - a) + rOf(c) * a),
+            clamp8(gOf(b) * (1.0 - a) + gOf(c) * a),
+            clamp8(bOf(b) * (1.0 - a) + bOf(c) * a),
+        )
+    }
+
+    private fun drawHeroSlug(
+        buf: IntArray,
+        x0: Int,
+        baseY: Int,
+        facingRight: Boolean,
+        squish: Boolean,
+        happy: Boolean,
+        blinking: Boolean,
+        wiggle: Int,
+    ) {
+        fun put(dx: Int, dy: Int, c: Int) {
+            val wx = if (facingRight) x0 + dx else x0 + (6 - dx)
+            setPx(buf, wx, baseY + dy, c)
+        }
+
+        val tipDyL = if (wiggle == 1) -5 else -4
+        val tipDyR = if (wiggle == 2) -5 else -4
+        put(4, -3, SLUG_BODY)
+        if (tipDyL == -5) put(4, -4, SLUG_BODY)
+        put(4, tipDyL, SLUG_TIP)
+        put(6, -3, SLUG_BODY)
+        if (tipDyR == -5) put(6, -4, SLUG_BODY)
+        put(6, tipDyR, SLUG_TIP)
+
+        if (squish) {
+            put(2, -3, SLUG_SHINE)
+            put(3, -3, SLUG_SHINE)
+            for (dx in 1..6) put(dx, -2, SLUG_BODY)
+        } else {
+            put(2, -2, SLUG_BODY)
+            put(3, -2, SLUG_SHINE)
+            for (dx in 4..6) put(dx, -2, SLUG_BODY)
+        }
+
+        if (!squish) put(0, -1, SLUG_BODY)
+        for (dx in 1..3) put(dx, -1, SLUG_BODY)
+        put(4, -1, if (happy) rgb(255, 22, 110) else SLUG_BLUSH)
+        put(5, -1, if (blinking) SLUG_BLINK else SLUG_EYE)
+        put(6, -1, SLUG_BODY)
+
+        if (!squish) put(0, 0, SLUG_BODY)
+        for (dx in 1..5) put(dx, 0, SLUG_BELLY)
+        put(6, 0, SLUG_BODY)
+    }
+
+    fun frameKawaiiSlugs(t: Double): IntArray {
+        val period = 6.4
+        val u = (((t % period) + period) % period) / period
+        val step = (u * 32.0).toInt() % 32
+        val buf = IntArray(256)
+
+        for (y in 0 until 14) {
+            val sky = rgb(10 + (y * 6) / 13, 8 + (y * 5) / 13, 26 + (y * 10) / 13)
+            for (x in 0 until 16) buf[y * 16 + x] = sky
+        }
+
+        val moonCol = rgb(255, 240, 175)
+        buf[1 * 16 + 1] = moonCol; buf[1 * 16 + 2] = moonCol
+        buf[2 * 16 + 1] = moonCol; buf[2 * 16 + 2] = rgb(46, 40, 68)
+        buf[3 * 16 + 1] = moonCol; buf[3 * 16 + 2] = moonCol
+
+        blendPx(buf, 9, 1, rgb(255, 236, 140), 0.40 + 0.60 * (0.5 + 0.5 * sin(2.0 * PI * u + 0.2)))
+        blendPx(buf, 13, 2, rgb(150, 232, 255), 0.40 + 0.60 * (0.5 + 0.5 * sin(2.0 * PI * u + 2.1)))
+        blendPx(buf, 5, 2, rgb(225, 175, 255), 0.40 + 0.60 * (0.5 + 0.5 * sin(2.0 * PI * u + 4.0)))
+
+        val fx = (7.0 + 3.5 * sin(2.0 * PI * (u + 0.38))).roundToInt()
+        val fy = (3.8 + 1.0 * sin(4.0 * PI * (u + 0.38))).roundToInt()
+        val ffPulse = 0.65 + 0.35 * sin(2.0 * PI * u * 3.0)
+        blendPx(buf, fx + 1, fy, rgb(190, 175, 70), 0.30 * ffPulse)
+        blendPx(buf, fx, fy + 1, rgb(190, 175, 70), 0.25 * ffPulse)
+        blendPx(buf, fx, fy, rgb(255, 246, 135), 0.55 + 0.45 * ffPulse)
+
+        for (x in 0 until 16) {
+            buf[14 * 16 + x] = if (x % 2 == 0) rgb(64, 178, 86) else rgb(36, 132, 62)
+            buf[15 * 16 + x] = if (x % 3 == 1) rgb(26, 86, 42) else rgb(18, 64, 30)
+        }
+        for (x in 5 until 10) {
+            buf[13 * 16 + x] = if (x in 6..8) rgb(76, 194, 96) else rgb(46, 154, 72)
+        }
+        buf[14 * 16 + 2] = rgb(255, 215, 110)
+
+        buf[13 * 16 + 14] = rgb(245, 232, 200)
+        buf[12 * 16 + 13] = rgb(238, 56, 88)
+        buf[12 * 16 + 14] = rgb(255, 248, 242)
+        buf[12 * 16 + 15] = rgb(238, 56, 88)
+        buf[11 * 16 + 14] = rgb(238, 56, 88)
+
+        val x0: Int
+        val facingRight: Boolean
+        val squish: Boolean
+        val happy: Boolean
+        val blinking: Boolean
+        val wiggle: Int
+
+        if (step <= 11) {
+            x0 = step / 2
+            facingRight = true
+            squish = step % 2 == 1
+            happy = false
+            blinking = step == 7
+            wiggle = (step % 2) + 1
+        } else if (step <= 16) {
+            x0 = 6
+            facingRight = true
+            squish = step == 13 || step == 15
+            happy = true
+            blinking = step == 14
+            wiggle = if (step % 2 == 0) 1 else 2
+        } else if (step <= 28) {
+            x0 = 6 - (step - 17) / 2
+            facingRight = false
+            squish = (step - 17) % 2 == 1
+            happy = false
+            blinking = step == 24
+            wiggle = (step % 2) + 1
+        } else {
+            x0 = 0
+            facingRight = step >= 30
+            squish = step == 30
+            happy = false
+            blinking = step == 29
+            wiggle = if (step == 31) 1 else 2
+        }
+
+        val baseY = if (x0 in 2..5) 12 else 13
+
+        if (step in 1..15) {
+            val tailEdge = x0 + (if (squish) 1 else 0)
+            for (tx in max(0, tailEdge - 4) until tailEdge) {
+                val dist = tailEdge - tx
+                val fade = max(0.22, 0.85 - dist * 0.18)
+                val ty = if (tx in 5..9) 12 else 13
+                val tint = if (tx % 2 == 0) rgb(165, 248, 255) else rgb(255, 190, 238)
+                blendPx(buf, tx, ty, tint, fade)
             }
-            val hx = if (step % 2 == 0) 5 else 6
-            val cEdge = rgb(255, 48, 128)
-            val cMid = rgb(255, 145, 190)
-            val cSpec = rgb(255, 235, 245)
-            setPx(buf, hx + 1, hy, cEdge); setPx(buf, hx + 3, hy, cEdge)
-            setPx(buf, hx, hy + 1, cEdge); setPx(buf, hx + 1, hy + 1, cSpec)
-            setPx(buf, hx + 2, hy + 1, cMid); setPx(buf, hx + 3, hy + 1, cMid); setPx(buf, hx + 4, hy + 1, cEdge)
-            setPx(buf, hx + 1, hy + 2, cEdge); setPx(buf, hx + 2, hy + 2, cEdge); setPx(buf, hx + 3, hy + 2, cEdge)
-            setPx(buf, hx + 2, hy + 3, cEdge)
-        } else if (step == 14 || step == 15) {
-            val alpha = if (step == 14) 0.95 else 0.45
-            blendPx(buf, 6, 1, rgb(255, 110, 175), alpha)
-            blendPx(buf, 10, 1, rgb(255, 235, 140), alpha)
-            blendPx(buf, 7, 3, rgb(140, 255, 225), alpha)
-            blendPx(buf, 9, 3, rgb(255, 170, 230), alpha)
+        } else if (step in 18..30) {
+            val tailRight = x0 + (if (squish) 5 else 6)
+            for (tx in (tailRight + 1) until min(13, tailRight + 5)) {
+                val dist = tx - tailRight
+                val fade = max(0.22, 0.85 - dist * 0.18)
+                val ty = if (tx in 5..9) 12 else 13
+                val tint = if (tx % 2 == 0) rgb(165, 248, 255) else rgb(255, 190, 238)
+                blendPx(buf, tx, ty, tint, fade)
+            }
+        }
+
+        drawHeroSlug(buf, x0, baseY, facingRight, squish, happy, blinking, wiggle)
+
+        if (step == 13 || step == 14 || step == 15) {
+            val hy = 6 - (step - 13)
+            val hx = 11
+            val heartC = rgb(255, 68, 142)
+            val hiC = rgb(255, 210, 230)
+            setPx(buf, hx, hy, heartC)
+            setPx(buf, hx + 2, hy, heartC)
+            setPx(buf, hx, hy + 1, hiC)
+            setPx(buf, hx + 1, hy + 1, heartC)
+            setPx(buf, hx + 2, hy + 1, heartC)
+            setPx(buf, hx + 1, hy + 2, heartC)
+        } else if (step == 16) {
+            blendPx(buf, 11, 3, rgb(255, 145, 200), 0.7)
+            blendPx(buf, 13, 3, rgb(255, 235, 150), 0.7)
         }
 
         return buf
