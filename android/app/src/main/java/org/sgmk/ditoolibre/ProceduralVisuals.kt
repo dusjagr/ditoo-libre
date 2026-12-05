@@ -16,7 +16,7 @@ import kotlin.random.Random
 object ProceduralVisuals {
 
     val ALL_PREVIEW_KINDS: List<String> = listOf(
-        "dingir", "storm_dingir", "petri", "fire", "plankton",
+        "dingir", "storm_dingir", "petri", "fire", "plankton", "kawaii_slugs",
         "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield",
         "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
         "rave_laser", "acid_mandala", "glitch_skull", "bass_woofer", "hypno_tunnel",
@@ -103,6 +103,7 @@ object ProceduralVisuals {
         "petri" -> framePetriLife()
         "fire" -> frameFirePit()
         "plankton" -> framePlankton(t)
+        "kawaii_slugs" -> frameKawaiiSlugs(t)
         "enki" -> frameEnkiTablet(t)
         "inanna" -> frameInannaStar(t)
         "plasma_cosmic" -> framePlasmaPalette(t, cosmic = true)
@@ -316,6 +317,201 @@ object ProceduralVisuals {
             }
         }
         return pixels
+    }
+
+    // Palette indices: [body, shine, belly, blush, eye, tip]
+    private val SLUG_PINK = intArrayOf(
+        rgb(255, 128, 192),
+        rgb(255, 232, 244),
+        rgb(255, 200, 225),
+        rgb(255, 42, 124),
+        rgb(18, 10, 32),
+        rgb(255, 240, 165),
+    )
+    private val SLUG_MINT = intArrayOf(
+        rgb(96, 238, 192),
+        rgb(222, 255, 245),
+        rgb(186, 255, 228),
+        rgb(255, 86, 162),
+        rgb(16, 20, 38),
+        rgb(255, 212, 242),
+    )
+
+    private fun setPx(buf: IntArray, x: Int, y: Int, c: Int) {
+        if (x in 0..15 && y in 0..15) buf[y * 16 + x] = c
+    }
+
+    private fun blendPx(buf: IntArray, x: Int, y: Int, c: Int, alpha: Double) {
+        if (x !in 0..15 || y !in 0..15) return
+        val a = clamp01(alpha)
+        val b = buf[y * 16 + x]
+        buf[y * 16 + x] = rgb(
+            clamp8(rOf(b) * (1.0 - a) + rOf(c) * a),
+            clamp8(gOf(b) * (1.0 - a) + gOf(c) * a),
+            clamp8(bOf(b) * (1.0 - a) + bOf(c) * a),
+        )
+    }
+
+    private fun drawKawaiiSlug(
+        buf: IntArray,
+        x0: Int,
+        baseY: Int,
+        facingRight: Boolean,
+        squish: Boolean,
+        happy: Boolean,
+        pal: IntArray,
+        wiggle: Int,
+    ) {
+        fun put(dx: Int, dy: Int, c: Int) {
+            val wx = if (facingRight) x0 + dx else x0 + (5 - dx)
+            setPx(buf, wx, baseY + dy, c)
+        }
+        val body = pal[0]
+        val shine = pal[1]
+        val belly = pal[2]
+        val blush = pal[3]
+        val eye = pal[4]
+        val tip = pal[5]
+
+        val tipDyL = if (wiggle == 1) -5 else -4
+        val tipDyR = if (wiggle == 2) -5 else -4
+        put(3, -3, body)
+        if (tipDyL == -5) put(3, -4, body)
+        put(3, tipDyL, tip)
+        put(5, -3, body)
+        if (tipDyR == -5) put(5, -4, body)
+        put(5, tipDyR, tip)
+
+        if (squish) {
+            put(2, -3, shine)
+            put(1, -2, body)
+            put(2, -2, body)
+        } else {
+            put(1, -2, body)
+            put(2, -2, shine)
+        }
+        put(3, -2, body)
+        put(4, -2, body)
+        put(5, -2, body)
+
+        if (!squish) put(0, -1, body)
+        put(1, -1, body)
+        put(2, -1, body)
+        put(3, -1, if (happy) rgb(255, 25, 115) else blush)
+        put(4, -1, eye)
+        put(5, -1, body)
+
+        if (!squish) put(0, 0, body)
+        for (dx in 1..4) put(dx, 0, belly)
+        put(5, 0, body)
+    }
+
+    fun frameKawaiiSlugs(t: Double): IntArray {
+        val period = 4.8
+        val u = (((t % period) + period) % period) / period
+        val step = (u * 24.0).toInt() % 24
+        val buf = IntArray(256)
+
+        for (y in 0 until 14) {
+            val sky = rgb(10 + (y * 6) / 13, 8 + (y * 5) / 13, 26 + (y * 12) / 13)
+            for (x in 0 until 16) buf[y * 16 + x] = sky
+        }
+
+        val moonCol = rgb(255, 240, 175)
+        buf[1 * 16 + 1] = moonCol; buf[1 * 16 + 2] = moonCol
+        buf[2 * 16 + 1] = moonCol; buf[2 * 16 + 2] = rgb(46, 40, 68)
+        buf[3 * 16 + 1] = moonCol; buf[3 * 16 + 2] = moonCol
+
+        blendPx(buf, 13, 1, rgb(255, 236, 130), 0.45 + 0.55 * (0.5 + 0.5 * sin(2.0 * PI * u)))
+        blendPx(buf, 10, 2, rgb(150, 232, 255), 0.45 + 0.55 * (0.5 + 0.5 * sin(2.0 * PI * u + 1.6)))
+        blendPx(buf, 14, 4, rgb(218, 170, 255), 0.45 + 0.55 * (0.5 + 0.5 * sin(2.0 * PI * u + 3.1)))
+        blendPx(buf, 5, 1, rgb(255, 205, 236), 0.45 + 0.55 * (0.5 + 0.5 * sin(2.0 * PI * u + 4.5)))
+
+        for (x in 0 until 16) {
+            buf[14 * 16 + x] = if (x % 2 == 0) rgb(64, 178, 86) else rgb(36, 132, 62)
+            buf[15 * 16 + x] = if (x % 3 == 1) rgb(26, 86, 42) else rgb(18, 64, 30)
+        }
+        buf[14 * 16 + 5] = rgb(255, 215, 110)
+        buf[14 * 16 + 12] = rgb(255, 160, 225)
+
+        val xPink: Int
+        val xMint: Int
+        val facePink: Boolean
+        val faceMint: Boolean
+        val squish: Boolean
+        val happy: Boolean
+        val wiggle: Int
+
+        if (step <= 7) {
+            xPink = if (step <= 2) 0 else if (step <= 5) 1 else 2
+            xMint = if (step <= 2) 10 else if (step <= 5) 9 else 8
+            facePink = true; faceMint = false
+            squish = step == 1 || step == 2 || step == 4 || step == 5
+            happy = false
+            wiggle = step % 3
+        } else if (step <= 15) {
+            xPink = 2; xMint = 8
+            facePink = true; faceMint = false
+            squish = step == 9 || step == 12
+            happy = true
+            wiggle = if (step % 2 == 0) 1 else 2
+        } else if (step <= 21) {
+            xPink = if (step <= 17) 2 else if (step <= 19) 1 else 0
+            xMint = if (step <= 17) 8 else if (step <= 19) 9 else 10
+            facePink = false; faceMint = true
+            squish = step == 17 || step == 19 || step == 21
+            happy = false
+            wiggle = step % 3
+        } else {
+            xPink = 0; xMint = 10
+            facePink = true; faceMint = false
+            squish = step == 22
+            happy = false
+            wiggle = step % 2 + 1
+        }
+
+        if (step in 1..9) {
+            for (tx in 0 until xPink) {
+                val fade = max(0.25, 1.0 - (xPink - tx) * 0.3)
+                blendPx(buf, tx, 13, rgb(255, 195, 240), fade * 0.75)
+            }
+            for (tx in (xMint + 6) until 16) {
+                val fade = max(0.25, 1.0 - (tx - (xMint + 5)) * 0.3)
+                blendPx(buf, tx, 13, rgb(165, 250, 235), fade * 0.75)
+            }
+        } else if (step in 17..22) {
+            for (tx in (xPink + 6) until 8) blendPx(buf, tx, 13, rgb(255, 195, 240), 0.5)
+            for (tx in 8 until xMint) blendPx(buf, tx, 13, rgb(165, 250, 235), 0.5)
+        }
+
+        drawKawaiiSlug(buf, xPink, 13, facePink, squish, happy, SLUG_PINK, wiggle)
+        drawKawaiiSlug(buf, xMint, 13, faceMint, squish, happy, SLUG_MINT, if (wiggle != 0) 3 - wiggle else 0)
+
+        if (step in 8..13) {
+            val hy = when (step) {
+                8 -> 4
+                9 -> 3
+                10, 11 -> 2
+                else -> 1
+            }
+            val hx = if (step % 2 == 0) 5 else 6
+            val cEdge = rgb(255, 48, 128)
+            val cMid = rgb(255, 145, 190)
+            val cSpec = rgb(255, 235, 245)
+            setPx(buf, hx + 1, hy, cEdge); setPx(buf, hx + 3, hy, cEdge)
+            setPx(buf, hx, hy + 1, cEdge); setPx(buf, hx + 1, hy + 1, cSpec)
+            setPx(buf, hx + 2, hy + 1, cMid); setPx(buf, hx + 3, hy + 1, cMid); setPx(buf, hx + 4, hy + 1, cEdge)
+            setPx(buf, hx + 1, hy + 2, cEdge); setPx(buf, hx + 2, hy + 2, cEdge); setPx(buf, hx + 3, hy + 2, cEdge)
+            setPx(buf, hx + 2, hy + 3, cEdge)
+        } else if (step == 14 || step == 15) {
+            val alpha = if (step == 14) 0.95 else 0.45
+            blendPx(buf, 6, 1, rgb(255, 110, 175), alpha)
+            blendPx(buf, 10, 1, rgb(255, 235, 140), alpha)
+            blendPx(buf, 7, 3, rgb(140, 255, 225), alpha)
+            blendPx(buf, 9, 3, rgb(255, 170, 230), alpha)
+        }
+
+        return buf
     }
 
     fun frameEnkiTablet(t: Double): IntArray {

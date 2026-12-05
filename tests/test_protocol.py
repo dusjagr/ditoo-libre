@@ -58,6 +58,7 @@ from ditoo_libre.visuals import (
     frame_hal9000,
     frame_hal_eye,
     frame_hypno_tunnel,
+    frame_kawaii_slugs,
     frame_kitt,
     frame_oscilloscope,
     frame_outrun_sun,
@@ -145,8 +146,23 @@ class TestDitooLibre(unittest.TestCase):
             lambda: frame_petri_life(0.5),
             lambda: frame_c64_starfield(0.5),
             lambda: frame_plasma_palette(0.5, "plasma_cosmic"),
+            lambda: frame_kawaii_slugs(0.0),
+            lambda: frame_kawaii_slugs(0.8),
+            lambda: frame_kawaii_slugs(2.2),
+            lambda: frame_kawaii_slugs(3.8),
         ):
-            self.assertEqual(len(fn()), 256)
+            px = fn()
+            self.assertEqual(len(px), 256)
+            self.assertTrue(all(0 <= c <= 255 for rgb in px for c in rgb))
+
+        slug_frames = build_preset_frames("kawaii-slugs")
+        self.assertEqual(len(slug_frames), 24)
+        total_slug_bytes = 0
+        for px, dur in slug_frames:
+            self.assertEqual(len(px), 256)
+            self.assertGreaterEqual(dur, 80)
+            total_slug_bytes += len(encode_anim_frame_block(px, dur))
+        self.assertLess(total_slug_bytes, 51200)
         cfg = load_config()
         self.assertIn("mac", cfg)
         self.assertIn("channel", cfg)

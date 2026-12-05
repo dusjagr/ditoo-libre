@@ -1,5 +1,5 @@
 """Procedural & sprite 16x16 visual engines for the Divoom Ditoo."""
-from .biolab import frame_petri_life, frame_plankton
+from .biolab import frame_kawaii_slugs, frame_petri_life, frame_plankton
 from .effects import (
     apply_subtle_thinking_fx,
     frame_cancel,
@@ -60,6 +60,7 @@ __all__ = [
     "frame_hal_eye",
     "frame_hypno_tunnel",
     "frame_inanna_star",
+    "frame_kawaii_slugs",
     "frame_kitt",
     "frame_oscilloscope",
     "frame_outrun_sun",

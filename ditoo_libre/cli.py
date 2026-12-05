@@ -328,7 +328,7 @@ def main(argv=None) -> int:
         default="bruce-fight",
         choices=[
             "dingir", "bruce", "bruce-fight", "bruce-run", "bruce-climb", "ninja", "yamo",
-            "starfield", "reactive-pulse", "kitt",
+            "starfield", "kawaii-slugs", "reactive-pulse", "kitt",
             "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
             "rave_laser", "acid_mandala", "glitch_skull", "bass_woofer", "hypno_tunnel",
         ],

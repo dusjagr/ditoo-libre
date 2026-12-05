@@ -16,6 +16,7 @@ from ..visuals import (
     frame_glitch_skull,
     frame_hal_eye,
     frame_hypno_tunnel,
+    frame_kawaii_slugs,
     frame_kitt,
     frame_oscilloscope,
     frame_outrun_sun,
@@ -324,6 +325,11 @@ SOUND_REACTIVE_PRESETS: Dict[str, Tuple[str, Callable[[], List[Tuple[List[Pixel]
 }
 
 
+def build_kawaii_slugs_frames() -> List[Tuple[List[Pixel], int]]:
+    """Build 24 crisp standalone 0x49 frames of cute kawaii meadow slugs (4.8 s loop)."""
+    return [(frame_kawaii_slugs(i * 0.2 + 0.01), 160) for i in range(24)]
+
+
 def build_preset_frames(preset: str = "dingir") -> List[Tuple[List[Pixel], int]]:
     """Build standalone 0x49 / 0xB7 animation frames for a named preset."""
     p = preset.lower()
@@ -331,6 +337,8 @@ def build_preset_frames(preset: str = "dingir") -> List[Tuple[List[Pixel], int]]
         return build_dingir_boot_frames()
     if p == "bruce-fight":
         return build_bruce_fight_frames()
+    if p in ("kawaii-slugs", "kawaii_slugs"):
+        return build_kawaii_slugs_frames()
     if p in SOUND_REACTIVE_PRESETS:
         return SOUND_REACTIVE_PRESETS[p][1]()
     if p == "starfield":

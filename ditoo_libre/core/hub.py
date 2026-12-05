@@ -30,6 +30,7 @@ from ..visuals import (
     frame_hal_eye,
     frame_hypno_tunnel,
     frame_inanna_star,
+    frame_kawaii_slugs,
     frame_kitt,
     frame_oscilloscope,
     frame_outrun_sun,
@@ -107,6 +108,8 @@ def _render_exact_kind(kind: str, t: float):
         px = frame_fire_pit(t)
     elif kind == "plankton":
         px = frame_plankton(t)
+    elif kind == "kawaii_slugs":
+        px = frame_kawaii_slugs(t)
     elif kind == "enki":
         px = frame_enki_tablet(t)
     elif kind == "inanna":
@@ -140,7 +143,7 @@ def _render_exact_kind(kind: str, t: float):
 
 
 _ALL_PREVIEW_KINDS = (
-    "dingir", "storm_dingir", "petri", "fire", "plankton",
+    "dingir", "storm_dingir", "petri", "fire", "plankton", "kawaii_slugs",
     "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield",
     "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
     "rave_laser", "acid_mandala", "glitch_skull", "bass_woofer", "hypno_tunnel",
