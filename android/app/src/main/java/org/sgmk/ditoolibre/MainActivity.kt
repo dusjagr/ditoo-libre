@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -196,7 +197,24 @@ class MainActivity : AppCompatActivity() {
                     return true
                 }
             }
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onPermissionRequest(request: PermissionRequest?) {
+                    if (request == null) return
+                    val originStr = request.origin?.toString().orEmpty()
+                    val isLocal = originStr.startsWith("http://127.0.0.1:$port") ||
+                        originStr.startsWith("http://localhost:$port")
+                    val wantsAudio = PermissionRequest.RESOURCE_AUDIO_CAPTURE in (request.resources ?: emptyArray())
+                    val hasMic = ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.RECORD_AUDIO,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (isLocal && wantsAudio && hasMic) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    } else {
+                        request.deny()
+                    }
+                }
+            }
         }
         webView = wv
         rootLayout.addView(wv)

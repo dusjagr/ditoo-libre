@@ -399,6 +399,7 @@ class LocalHubServer(
             "/fire", "/fire.html" -> sendAsset(out, "fire.html")
             "/kitt", "/kitt.html" -> sendAsset(out, "kitt.html")
             "/23q", "/23q.html" -> sendAsset(out, "23q.html")
+            "/vj", "/vj.html" -> sendAsset(out, "vj.html")
             "/studio", "/studio.html", "/ditoo_pixel_studio.html" -> sendAsset(out, "studio.html")
             "/simple", "/simple.html" -> sendAsset(out, "simple.html")
             "/audio/jingles/c64_bruce_lee_sid.wav" -> sendAsset(out, "c64_bruce_lee_sid.wav", "audio/wav")
@@ -590,12 +591,14 @@ class LocalHubServer(
                     sendJson(out, 400, JSONObject().put("ok", false).put("error", e.message ?: "Invalid pixel array"))
                     return
                 }
+                val fState = data.optString("state", "STUDIO").ifBlank { "STUDIO" }
+                val fLabel = data.optString("label", "Pixel Studio").ifBlank { "Pixel Studio" }
                 synchronized(streamLock) {
-                    stopPreset()
+                    if (activePreset != null) stopPreset()
                     overrideActive = true
                     livePixels = pixels
-                    liveState = "STUDIO"
-                    liveLabel = "Pixel Studio"
+                    liveState = fState
+                    liveLabel = fLabel
                 }
                 try {
                     bt.sendPacketWithReconnect(DitooProtocol.encode16x16Frame(pixels))

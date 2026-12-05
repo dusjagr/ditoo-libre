@@ -305,6 +305,7 @@ def main(argv=None) -> int:
     p_bruce.add_argument("--no-music", action="store_true", help="Start with C64 SID music muted")
 
     sub.add_parser("studio", help="Start 16x16 Pixel Studio & Live Simple Mirror web server (:5004)")
+    sub.add_parser("vj", help="Start live microphone FFT & generative VJ Deck (:5004/vj)")
 
     p_kitt = sub.add_parser("kitt", help="Start live audio-reactive Knight Rider K.I.T.T. Voice Box (:5004/kitt)")
     p_kitt.add_argument("--source", default="bt", choices=["bt", "mic", "demo"], help="Audio source (default: bt)")
@@ -402,6 +403,10 @@ def main(argv=None) -> int:
         run_bruce_game(cfg, enable_music=not args.no_music)
         return 0
     if args.cmd == "studio":
+        _start_studio()
+        return 0
+    if args.cmd == "vj":
+        print(f"⚡ Live VJ Deck ready at http://{cfg['web_host']}:{cfg['web_port']}/vj", flush=True)
         _start_studio()
         return 0
     if args.cmd == "kitt":

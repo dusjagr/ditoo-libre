@@ -418,6 +418,9 @@ class DitooHub:
                 if path in ("/23q", "/23q.html"):
                     self._send_file(WEB_DIR, "23q.html", "text/html; charset=utf-8")
                     return
+                if path in ("/vj", "/vj.html"):
+                    self._send_file(WEB_DIR, "vj.html", "text/html; charset=utf-8")
+                    return
                 if path == "/favicon.ico":
                     self.send_response(204)
                     self.end_headers()
@@ -628,9 +631,12 @@ class DitooHub:
                     if len(pixels) != 256:
                         self._send_json(400, {"ok": False, "error": "Expected 256 RGB pixels"})
                         return
-                    hub.stop_preset()
+                    if hub.active_preset is not None:
+                        hub.stop_preset()
                     hub.set_override(True)
-                    hub.update_live_frame(pixels, state="STUDIO", label="Pixel Studio")
+                    f_state = str(data.get("state") or "STUDIO").strip() or "STUDIO"
+                    f_label = str(data.get("label") or "Pixel Studio").strip() or "Pixel Studio"
+                    hub.update_live_frame(pixels, state=f_state, label=f_label)
                     pkt = encode_16x16_frame(pixels)
                     if not hub.conn.connected:
                         try:

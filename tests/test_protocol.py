@@ -152,6 +152,11 @@ class TestDitooLibre(unittest.TestCase):
         self.assertIn("channel", cfg)
         self.assertTrue((SPRITES_DIR / "c64_bruce_punch.gif").exists())
         self.assertTrue((AUDIO_DIR / "c64_bruce_lee_sid.wav").exists())
+        vj_html = Path(__file__).resolve().parent.parent / "web" / "vj.html"
+        self.assertTrue(vj_html.is_file())
+        vj_src = vj_html.read_text(encoding="utf-8")
+        for eng in ("ikeda_data", "ikeda_matrix", "paik_crt", "vasulka_lissajous", "game_of_rave", "fft_city", "cyber_tunnel", "ferro_blob"):
+            self.assertIn(eng, vj_src)
 
     def test_ditoo_pro_discovery_and_sdp_parsing(self):
         lines = [
