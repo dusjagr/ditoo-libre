@@ -48,17 +48,22 @@ from ditoo_libre.modes.uploader import (
     build_sound_reactive_test_frames,
 )
 from ditoo_libre.visuals import (
+    frame_acid_mandala,
+    frame_bass_woofer,
     frame_biolab_cell,
     frame_c64_starfield,
     frame_dingir,
     frame_fire_pit,
+    frame_glitch_skull,
     frame_hal9000,
     frame_hal_eye,
+    frame_hypno_tunnel,
     frame_kitt,
     frame_oscilloscope,
     frame_outrun_sun,
     frame_petri_life,
     frame_plasma_palette,
+    frame_rave_laser,
     frame_tape_vu,
 )
 
@@ -241,7 +246,10 @@ Protocol Descriptor List:
             _, s_pkts = build_sound_reactive_chunks(kitt_frames, slot=slot_idx)
             self.assertEqual(s_pkts[0][3:-3][1], slot_idx)
 
-        for fn in (frame_oscilloscope, frame_hal_eye, frame_biolab_cell, frame_tape_vu, frame_outrun_sun):
+        for fn in (
+            frame_oscilloscope, frame_hal_eye, frame_biolab_cell, frame_tape_vu, frame_outrun_sun,
+            frame_rave_laser, frame_acid_mandala, frame_glitch_skull, frame_bass_woofer, frame_hypno_tunnel,
+        ):
             for lvl in (None, 0.0, 0.5, 1.0):
                 px = fn(0.25, level=lvl)
                 self.assertEqual(len(px), 256)
@@ -266,17 +274,17 @@ Protocol Descriptor List:
 
     def test_explorer_visualizer_cycle(self):
         default_cycle = build_visualizer_cycle_list({})
-        self.assertEqual(len(default_cycle), 19)
-        self.assertEqual([vid for vid, _ in default_cycle], list(range(19)))
-        self.assertIn("Outrun Horizon (0xB7)", default_cycle[-1][1])
+        self.assertEqual(len(default_cycle), 24)
+        self.assertEqual([vid for vid, _ in default_cycle], list(range(24)))
+        self.assertIn("Op-Art Tunnel (0xB7)", default_cycle[-1][1])
 
         custom_cycle = build_visualizer_cycle_list({
             13: {"label": "K.I.T.T."},
-            19: {"label": "Test Slot"},
+            24: {"label": "Test Slot"},
         })
-        self.assertEqual([vid for vid, _ in custom_cycle], list(range(20)))
+        self.assertEqual([vid for vid, _ in custom_cycle], list(range(25)))
         self.assertEqual(dict(custom_cycle)[13], "K.I.T.T. (0xB7)")
-        self.assertEqual(dict(custom_cycle)[19], "Test Slot (0xB7)")
+        self.assertEqual(dict(custom_cycle)[24], "Test Slot (0xB7)")
         self.assertEqual(cmd_visualizer_for_id(3), cmd_visualizer(3))
         self.assertEqual(cmd_visualizer_for_id(14), cmd_visualizer_ext(14))
 

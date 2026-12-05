@@ -172,10 +172,10 @@
     <section class="panel">
       <div class="tab-bar">
         <div class="tabs">
-          <button id="tabPremade" class="tab-btn active" onclick="switchTab('premade', true)">📡 Streamed Visuals (18)</button>
+          <button id="tabPremade" class="tab-btn active" onclick="switchTab('premade', true)">📡 Streamed Visuals (23)</button>
           <button id="tabViz" class="tab-btn" onclick="switchTab('viz', true)">🎵 Audio-Reactive Visuals (28)</button>
         </div>
-        <div class="hint" id="tabHint">Our own 16×16 visuals streamed over BT (6 live audio-reactive!) · ☼ Sun or ◀/▶ cycles (+ Clock)</div>
+        <div class="hint" id="tabHint">Our own 16×16 visuals streamed over BT (11 live audio-reactive!) · ☼ Sun or ◀/▶ cycles (+ Clock)</div>
       </div>
 
       <div id="premadeGrid" class="presets"></div>
@@ -223,7 +223,12 @@ const PRESET_LABELS = {
   hal_eye: "HAL Iris (Audio)",
   biolab_cell: "Biolab Mitosis (Audio)",
   tape_vu: "Tape VU (Audio)",
-  outrun_sun: "Outrun Sun (Audio)"
+  outrun_sun: "Outrun Sun (Audio)",
+  rave_laser: "Techno Laser X (Audio)",
+  acid_mandala: "Acid Mandala (Audio)",
+  glitch_skull: "Glitch Skull (Audio)",
+  bass_woofer: "Dub Subwoofer (Audio)",
+  hypno_tunnel: "Op-Art Tunnel (Audio)"
 };
 const PRESET_KEYS = Object.keys(PRESET_LABELS);
 
@@ -377,7 +382,7 @@ const CUSTOM_PALETTES = [
 ];
 for (let slot = 1; slot <= CUSTOM_MAX_SLOT; slot++) {
   const id = 11 + slot;
-  if (slot >= 1 && slot <= 7) {
+  if (slot >= 1 && slot <= 12) {
     const slotIcons = {
       1: { name: 'Reactive Pulse (0xB7)', draw: (p) => {
         for (let x = 0; x <= 11; x++) p(x, 0, x === 11 ? '#ffffff' : '#005f82');
@@ -459,6 +464,66 @@ for (let slot = 1; slot <= CUSTOM_MAX_SLOT; slot++) {
         for (let x = 0; x < 16; x++) p(x, 10, '#28f5ff');
         for (let y = 11; y < 16; y++) for (let x = 0; x < 16; x++) {
           p(x, y, (y % 2 === 1 || Math.abs(x - 7.5) % 3 < 0.8) ? '#c81cd8' : '#0c0318');
+        }
+      }},
+      8: { name: 'Techno Laser X (0xB7)', draw: (p) => {
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          const dx = x - 7.5, dy = y - 7.5;
+          if (Math.abs(dx - dy) < 1.1 || Math.abs(dx + dy) < 1.1) {
+            p(x, y, Math.hypot(dx, dy) < 4.5 ? '#b8ff00' : '#00f5ff');
+          } else if (Math.abs(dx) < 0.7 || Math.abs(dy) < 0.7) {
+            p(x, y, '#008899');
+          }
+        }
+        for (const [x, y] of [[7,7],[8,7],[7,8],[8,8],[0,0],[15,0],[0,15],[15,15]]) p(x, y, '#ffffff');
+      }},
+      9: { name: 'Acid Mandala (0xB7)', draw: (p) => {
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          const ax = Math.abs(x - 7.5), ay = Math.abs(y - 7.5);
+          const r = Math.hypot(ax, ay);
+          const ang = Math.atan2(Math.min(ax, ay), Math.max(ax, ay) || 1);
+          const w = Math.sin(r * 1.0 - 3.6 + Math.cos(ang * 8) * 2.1);
+          if (r <= 2.0) p(x, y, '#ffe137');
+          else if (w > 0.1) p(x, y, r < 5.0 ? '#ff14af' : (r < 7.8 ? '#7d19eb' : '#00f5d2'));
+        }
+      }},
+      10: { name: 'Glitch Skull (0xB7)', draw: (p) => {
+        for (let y = 1; y <= 8; y++) {
+          const x0 = y === 1 ? 5 : ((y === 2 || y >= 7) ? 4 : 3);
+          const x1 = 15 - x0;
+          for (let x = x0; x <= x1; x++) p(x, y, '#ebf2ff');
+        }
+        for (let y = 4; y <= 6; y++) for (const x of [4,5,6,9,10,11]) p(x, y, '#020206');
+        p(5, 5, '#ff1ea5'); p(10, 5, '#ff1ea5');
+        p(7, 7, '#03020a'); p(8, 7, '#03020a'); p(7, 8, '#03020a'); p(8, 8, '#03020a');
+        for (const x of [4,5,7,8,10,11]) p(x, 9, '#ebf2ff');
+        for (let x = 5; x <= 10; x++) p(x, 11, (x === 7 || x === 8) ? '#ff23a5' : '#00f0ff');
+        for (let x = 5; x <= 10; x++) p(x, 14, '#ebf2ff');
+        for (let x = 6; x <= 9; x++) p(x, 15, '#ebf2ff');
+        p(2, 3, '#ff1e38'); p(13, 3, '#00f5ff'); p(2, 9, '#ff1e38'); p(13, 10, '#00f5ff');
+      }},
+      11: { name: 'Dub Subwoofer (0xB7)', draw: (p) => {
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          const r = Math.hypot(x - 7.5, y - 7.5);
+          if (r > 7.4) {
+            if ((x === 1 || x === 14) && (y === 1 || y === 14)) p(x, y, '#cfd5e6');
+            else p(x, y, '#0c0e14');
+          } else if (r >= 6.05) p(x, y, '#ff5212');
+          else if (r >= 2.9) p(x, y, ((r * 2.4) % 2) < 1 ? '#2b68d9' : '#13284f');
+          else p(x, y, '#282c3a');
+        }
+        p(6, 6, '#ffe59c'); p(6, 5, '#ffd870'); p(5, 6, '#ffd870');
+      }},
+      12: { name: 'Op-Art Tunnel (0xB7)', draw: (p) => {
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+          if (x === 0 || x === 15 || y === 0 || y === 15) {
+            p(x, y, (x + y) % 2 === 0 ? '#ff1941' : '#00f0ff');
+          } else if (d <= 2.1) {
+            p(x, y, '#ff1941');
+          } else {
+            p(x, y, ((d % 2.4) < 1.15) ? '#06060a' : '#f5f5fa');
+          }
         }
       }},
     };
@@ -553,7 +618,7 @@ function getVizDisplayName(vizObj) {
 function populateSlotSelect() {
   const sel = document.getElementById('reactiveSlotSelect');
   if (!sel) return;
-  const prevVal = sel.value || '8';
+  const prevVal = sel.value || '13';
   sel.innerHTML = '';
   for (let slot = 1; slot <= CUSTOM_MAX_SLOT; slot++) {
     const vid = 11 + slot;
@@ -650,7 +715,7 @@ function switchTab(tab, triggerOnDitoo = false) {
   document.getElementById('toneToolbar')?.classList.toggle('hidden', tab !== 'viz');
   document.getElementById('uploadBtn').classList.toggle('hidden', tab !== 'premade');
   document.getElementById('tabHint').textContent = tab === 'premade'
-    ? 'Our own 16×16 visuals streamed over BT (6 live audio-reactive!) · ☼ Sun or ◀/▶ cycles (+ Clock)'
+    ? 'Our own 16×16 visuals streamed over BT (11 live audio-reactive!) · ☼ Sun or ◀/▶ cycles (+ Clock)'
     : 'Built-in ROM (#0–#11) + Custom 0xB7 flash slots (#12–#27, audio-reactive) · ☼ Sun or ◀/▶ cycles (+ Clock)';
   if (tab === 'viz' && changed) refreshCustomSlots();
   if (triggerOnDitoo) {
@@ -830,7 +895,7 @@ function cacheCustomUpload(uj) {
 async function uploadSoundReactiveTest() {
   if (uploadInFlight) return;
   uploadInFlight = true;
-  const slot = Number(document.getElementById('reactiveSlotSelect')?.value || 8);
+  const slot = Number(document.getElementById('reactiveSlotSelect')?.value || 13);
   document.getElementById('liveMeta').textContent = `Uploading 16-frame Reactive Pulse to Slot ${slot} (0xB7)…`;
   try {
     const uj = await fetchJsonWithTimeout('/api/sound_reactive', {
@@ -858,14 +923,17 @@ async function uploadSoundReactiveTest() {
   }
 }
 
-const NATIVE_REACTIVE_PRESETS = new Set(['kitt', 'oscilloscope', 'hal_eye', 'biolab_cell', 'tape_vu', 'outrun_sun']);
+const NATIVE_REACTIVE_PRESETS = new Set([
+  'kitt', 'oscilloscope', 'hal_eye', 'biolab_cell', 'tape_vu', 'outrun_sun',
+  'rave_laser', 'acid_mandala', 'glitch_skull', 'bass_woofer', 'hypno_tunnel'
+]);
 
 async function uploadSelectedSoundReactive() {
   if (uploadInFlight) return;
   uploadInFlight = true;
   const kind = selectedKind || 'dingir';
   const label = PRESET_LABELS[kind] || kind;
-  const slot = Number(document.getElementById('reactiveSlotSelect')?.value || 8);
+  const slot = Number(document.getElementById('reactiveSlotSelect')?.value || 13);
   try {
     let bodyObj;
     if (NATIVE_REACTIVE_PRESETS.has(kind)) {

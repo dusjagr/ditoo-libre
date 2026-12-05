@@ -8,13 +8,18 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from ..config import load_config, save_custom_viz_slot
 from ..core.protocol import DitooConnection, Pixel
 from ..visuals import (
+    frame_acid_mandala,
+    frame_bass_woofer,
     frame_biolab_cell,
     frame_c64_starfield,
     frame_dingir,
+    frame_glitch_skull,
     frame_hal_eye,
+    frame_hypno_tunnel,
     frame_kitt,
     frame_oscilloscope,
     frame_outrun_sun,
+    frame_rave_laser,
     frame_tape_vu,
     load_sprite_frames,
 )
@@ -311,6 +316,11 @@ SOUND_REACTIVE_PRESETS: Dict[str, Tuple[str, Callable[[], List[Tuple[List[Pixel]
     "biolab_cell": ("Biolab Mitosis", lambda: build_level_reactive_frames(frame_biolab_cell)),
     "tape_vu": ("Analog Tape VU", lambda: build_level_reactive_frames(frame_tape_vu)),
     "outrun_sun": ("Outrun Horizon", lambda: build_level_reactive_frames(frame_outrun_sun)),
+    "rave_laser": ("Techno Laser X", lambda: build_level_reactive_frames(frame_rave_laser)),
+    "acid_mandala": ("Acid Mandala", lambda: build_level_reactive_frames(frame_acid_mandala)),
+    "glitch_skull": ("Glitch Skull", lambda: build_level_reactive_frames(frame_glitch_skull)),
+    "bass_woofer": ("Dub Subwoofer", lambda: build_level_reactive_frames(frame_bass_woofer)),
+    "hypno_tunnel": ("Op-Art Tunnel", lambda: build_level_reactive_frames(frame_hypno_tunnel)),
 }
 
 

@@ -16,6 +16,8 @@ from .audio_meter import AudioLevelMonitor
 from .inputs import AvrcpWatcher, RfcommButtonParser
 from ..modes.uploader import SOUND_REACTIVE_PRESETS
 from ..visuals import (
+    frame_acid_mandala,
+    frame_bass_woofer,
     frame_biolab_cell,
     frame_c64_starfield,
     frame_cancel,
@@ -23,8 +25,10 @@ from ..visuals import (
     frame_dingir,
     frame_enki_tablet,
     frame_fire_pit,
+    frame_glitch_skull,
     frame_hal9000,
     frame_hal_eye,
+    frame_hypno_tunnel,
     frame_inanna_star,
     frame_kitt,
     frame_oscilloscope,
@@ -32,6 +36,7 @@ from ..visuals import (
     frame_petri_life,
     frame_plankton,
     frame_plasma_palette,
+    frame_rave_laser,
     frame_rec_hal,
     frame_scroll,
     frame_storm_dingir,
@@ -77,8 +82,16 @@ _LEVEL_AUDIO_RENDERERS = {
     "biolab_cell": frame_biolab_cell,
     "tape_vu": frame_tape_vu,
     "outrun_sun": frame_outrun_sun,
+    "rave_laser": frame_rave_laser,
+    "acid_mandala": frame_acid_mandala,
+    "glitch_skull": frame_glitch_skull,
+    "bass_woofer": frame_bass_woofer,
+    "hypno_tunnel": frame_hypno_tunnel,
 }
-LIVE_AUDIO_KINDS = ("kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun")
+LIVE_AUDIO_KINDS = (
+    "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
+    "rave_laser", "acid_mandala", "glitch_skull", "bass_woofer", "hypno_tunnel",
+)
 
 
 def _render_exact_kind(kind: str, t: float):
@@ -130,6 +143,7 @@ _ALL_PREVIEW_KINDS = (
     "dingir", "storm_dingir", "petri", "fire", "plankton",
     "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield",
     "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
+    "rave_laser", "acid_mandala", "glitch_skull", "bass_woofer", "hypno_tunnel",
 )
 
 

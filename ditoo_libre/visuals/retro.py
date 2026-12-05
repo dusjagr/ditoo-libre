@@ -706,3 +706,277 @@ def frame_outrun_sun(t: float, level: Optional[float] = None) -> List[Pixel]:
                     rc, gc, bc = 12, 3, 24
             buf.append((rc, gc, bc))
     return buf
+
+
+def _clamp01(v: float) -> float:
+    return max(0.0, min(1.0, float(v)))
+
+
+def frame_rave_laser(t: float, level: Optional[float] = None) -> List[Pixel]:
+    """Techno Laser X: breathing center diode -> lime/cyan X + cross beams -> white strobe peak."""
+    lv = _demo_level(t) if level is None else _clamp01(level)
+    reach = 2.0 + 9.2 * lv
+    th = 0.62 + 0.82 * lv
+    px: List[Pixel] = []
+    for y in range(16):
+        for x in range(16):
+            dx = x - 7.5
+            dy = y - 7.5
+            r = math.hypot(dx, dy)
+            manh = abs(dx) + abs(dy)
+            d_diag = min(abs(dx - dy), abs(dx + dy)) * 0.7071
+            d_axis = min(abs(dx), abs(dy))
+
+            rc, gc, bc = 2, 4, 3
+
+            if d_diag <= th and r <= reach:
+                intens = (1.0 - d_diag / th) * (0.45 + 0.55 * lv)
+                tip = _clamp01(r / max(1.0, reach))
+                lr = 184 * (1.0 - tip)
+                lg = 255 * (1.0 - tip) + 245 * tip
+                lb = 255 * tip
+                rc = max(rc, _clamp8(lr * intens))
+                gc = max(gc, _clamp8(lg * intens))
+                bc = max(bc, _clamp8(lb * intens))
+
+            if lv >= 0.42:
+                cross_th = 0.55 + 0.45 * ((lv - 0.42) / 0.58)
+                cross_r = reach * 0.94
+                if d_axis <= cross_th and r <= cross_r:
+                    c_int = (1.0 - d_axis / cross_th) * _clamp01((lv - 0.35) / 0.65)
+                    rc = max(rc, _clamp8(40 * c_int))
+                    gc = max(gc, _clamp8(245 * c_int))
+                    bc = max(bc, _clamp8(255 * c_int))
+
+            if r <= 1.25:
+                dot = (1.0 - r / 1.25) * (0.4 + 0.6 * lv)
+                rc = max(rc, _clamp8(184 * dot))
+                gc = max(gc, _clamp8(255 * dot))
+                bc = max(bc, _clamp8(70 * dot))
+
+            if lv >= 0.80:
+                p_frac = _clamp01((lv - 0.80) / 0.20)
+                if manh <= 2.3 + 0.7 * p_frac:
+                    hot = 1.0 - manh / 3.2
+                    rc = max(rc, _clamp8(255 * (0.7 + 0.3 * hot)))
+                    gc = 255
+                    bc = max(bc, _clamp8(225 + 30 * p_frac))
+                if (x in (0, 15) and y in (0, 15)) or (p_frac > 0.5 and x in (1, 14) and y in (1, 14)):
+                    rc = 255 if x in (0, 15) else 184
+                    gc = 255
+                    bc = 255 if x in (0, 15) else 20
+            elif x in (0, 15) and y in (0, 15):
+                rc = max(rc, 22)
+                gc = max(gc, 42)
+                bc = max(bc, 10)
+
+            px.append((rc, gc, bc))
+    return px
+
+
+def frame_acid_mandala(t: float, level: Optional[float] = None) -> List[Pixel]:
+    """Acid Mandala: 8-fold UV/magenta/turquoise geometric petal bloom & gold core star."""
+    lv = _demo_level(t) if level is None else _clamp01(level)
+    max_r = 2.3 + 8.5 * lv
+    px: List[Pixel] = []
+    for y in range(16):
+        for x in range(16):
+            ax = abs(x - 7.5)
+            ay = abs(y - 7.5)
+            u = max(ax, ay)
+            v = min(ax, ay)
+            r = math.hypot(ax, ay)
+            ang = math.atan2(v, u) if u > 0 else 0.0
+
+            rc, gc, bc = 8, 2, 18
+            if r <= max_r + 0.9:
+                gate = _clamp01(1.0 - max(0.0, r - max_r) / 0.9)
+                wave = math.sin(r * (1.25 - 0.32 * lv) - lv * 4.5 + math.cos(ang * 8.0) * (1.1 + 1.45 * lv))
+                petal = _clamp01((wave + 0.65) / 1.65) ** 1.05
+                e = min(1.0, petal * gate * (0.62 + 0.58 * lv))
+                radial = _clamp01(r / 10.5)
+                if radial < 0.45:
+                    m = radial / 0.45
+                    br = 255 * (1.0 - m) + 125 * m
+                    bg = 25.0
+                    bb = 175 * (1.0 - m) + 235 * m
+                else:
+                    m = (radial - 0.45) / 0.55
+                    br = 125 * (1.0 - m)
+                    bg = 25 * (1.0 - m) + 245 * m
+                    bb = 235 * (1.0 - m) + 210 * m
+                rc = max(rc, _clamp8(br * e))
+                gc = max(gc, _clamp8(bg * e))
+                bc = max(bc, _clamp8(bb * e))
+
+            manh = ax + ay
+            if manh <= 2.1:
+                seed = (1.0 - manh / 2.2) * (0.45 + 0.55 * lv)
+                if lv >= 0.68:
+                    rc = max(rc, _clamp8(255 * seed))
+                    gc = max(gc, _clamp8(225 * seed))
+                    bc = max(bc, _clamp8(55 * seed))
+                else:
+                    rc = max(rc, _clamp8(190 * seed))
+                    gc = max(gc, _clamp8(45 * seed))
+                    bc = max(bc, _clamp8(255 * seed))
+            px.append((rc, gc, bc))
+    return px
+
+
+def frame_glitch_skull(t: float, level: Optional[float] = None) -> List[Pixel]:
+    """Glitch Skull: pixel cranium with glowing eyes, jaw-drop mouth EQ, and RGB chromatic glitch."""
+    lv = _demo_level(t) if level is None else _clamp01(level)
+    drop = int(round(lv * 3))
+    base: List[Pixel] = [(4, 3, 12)] * 256
+
+    skull_col = (_clamp8(38 + 198 * lv), _clamp8(42 + 200 * lv), _clamp8(88 + 167 * lv))
+
+    for y in range(1, 9):
+        if y == 1:
+            xs = range(5, 11)
+        elif y in (2, 7, 8):
+            xs = range(4, 12)
+        else:
+            xs = range(3, 13)
+        for x in xs:
+            base[y * 16 + x] = skull_col
+
+    for x in (4, 5, 7, 8, 10, 11):
+        base[9 * 16 + x] = skull_col
+
+    for y in range(4, 7):
+        for x in (4, 5, 6, 9, 10, 11):
+            base[y * 16 + x] = (2, 2, 6)
+
+    if lv >= 0.22:
+        eye_col = (0, 245, 255) if lv < 0.72 else (255, 30, 165)
+        base[5 * 16 + 5] = eye_col
+        base[5 * 16 + 10] = eye_col
+        if lv >= 0.50:
+            side_col = (0, 180, 220) if lv < 0.72 else (0, 245, 255)
+            for ex in (4, 6, 9, 11):
+                base[5 * 16 + ex] = side_col
+        if lv >= 0.85:
+            base[5 * 16 + 5] = (255, 255, 255)
+            base[5 * 16 + 10] = (255, 255, 255)
+
+    for y in (7, 8):
+        base[y * 16 + 7] = (3, 2, 10)
+        base[y * 16 + 8] = (3, 2, 10)
+
+    jaw_top = 10 + drop
+    for dy, xs in ((0, (4, 6, 9, 11)), (1, range(5, 11)), (2, range(6, 10))):
+        yy = jaw_top + dy
+        if 0 <= yy < 16:
+            for x in xs:
+                base[yy * 16 + x] = skull_col
+
+    if drop >= 1:
+        for my in range(10, min(15, jaw_top + 1)):
+            for x in (5, 6, 7, 8, 9, 10):
+                if base[my * 16 + x] == (4, 3, 12) or (my == jaw_top and x in (5, 7, 8, 10)):
+                    base[my * 16 + x] = (255, 35, 165) if x in (7, 8) else (0, 240, 255)
+
+    if lv < 0.70:
+        return base
+
+    shift = 1 if lv < 0.90 else 2
+    out: List[Pixel] = list(base)
+    glitch_rows = (3, 4, 9, 10, 13, 14)
+    for y in glitch_rows:
+        dir_sign = 1 if (y % 2 == 0) else -1
+        dx_r = dir_sign * shift
+        dx_b = -dir_sign * shift
+        for x in range(16):
+            xr = max(0, min(15, x + dx_r))
+            xb = max(0, min(15, x + dx_b))
+            rr = base[y * 16 + xr][0]
+            gg = base[y * 16 + x][1]
+            bb = base[y * 16 + xb][2]
+            if dir_sign > 0 and rr > 60:
+                rr = min(255, rr + 35)
+            out[y * 16 + x] = (rr, gg, bb)
+    return out
+
+
+def frame_bass_woofer(t: float, level: Optional[float] = None) -> List[Pixel]:
+    """Dub Subwoofer: pumping cobalt-chrome cone, moving dust cap specular, molten surround."""
+    lv = _demo_level(t) if level is None else _clamp01(level)
+    dust_r = 2.45 + 0.65 * lv
+    surround_glow = _clamp01((lv - 0.38) / 0.62)
+    spec_x = 6.3 - 0.35 * lv
+    spec_y = 6.3 - 0.35 * lv
+    px: List[Pixel] = []
+    for y in range(16):
+        for x in range(16):
+            r = math.hypot(x - 7.5, y - 7.5)
+            if r > 7.4:
+                if x in (1, 14) and y in (1, 14):
+                    b = 75 + 140 * lv
+                    rc, gc, bc = _clamp8(b), _clamp8(b * 0.95), _clamp8(b * 1.05)
+                else:
+                    rc, gc, bc = 12, 14, 20
+            elif r >= 6.05:
+                base_c = 28 + 22 * lv
+                rc = _clamp8(base_c + 227 * surround_glow)
+                gc = _clamp8(base_c + 68 * surround_glow)
+                bc = _clamp8(base_c + 12 * (1.0 - surround_glow))
+            elif r >= dust_r:
+                rib = 0.5 + 0.5 * math.cos((r - lv * 1.85) * 2.75)
+                shine = 0.25 + 0.75 * rib * (0.45 + 0.55 * lv)
+                rc = _clamp8(38 * shine + 145 * surround_glow * (r / 6.1) * rib)
+                gc = _clamp8(95 * shine + 55 * surround_glow * rib)
+                bc = _clamp8(195 * shine)
+            else:
+                dome = 1.0 - 0.45 * (r / max(0.5, dust_r))
+                spec = math.exp(-((x - spec_x) ** 2 + (y - spec_y) ** 2) / 1.45)
+                rc = _clamp8(28 * dome + (185 + 70 * lv) * spec)
+                gc = _clamp8(32 * dome + (195 + 45 * lv) * spec)
+                bc = _clamp8(46 * dome + (220 - 80 * max(0.0, lv - 0.75)) * spec)
+            px.append((rc, gc, bc))
+    return px
+
+
+def frame_hypno_tunnel(t: float, level: Optional[float] = None) -> List[Pixel]:
+    """Op-Art Hypno Tunnel: high-contrast monochrome zoom corridor with inverted strobe peaks."""
+    lv = _demo_level(t) if level is None else _clamp01(level)
+    invert = lv >= 0.78
+    morph = _clamp01((lv - 0.22) / 0.58) * 0.48
+    px: List[Pixel] = []
+    for y in range(16):
+        for x in range(16):
+            ax = abs(x - 7.5)
+            ay = abs(y - 7.5)
+            d_sq = max(ax, ay)
+            d_dia = (ax + ay) * 0.72
+            d = d_sq * (1.0 - morph) + d_dia * morph
+
+            if lv < 0.22:
+                if abs(d_sq - 4.5) <= 0.55:
+                    c = _clamp8(135 + 100 * (lv / 0.22))
+                    px.append((c, c, min(255, c + 15)))
+                elif d_sq <= 0.8:
+                    px.append((70, 90, 110))
+                else:
+                    px.append((0, 0, 0))
+                continue
+
+            band = (d - lv * 3.4) % 2.4
+            lit = band < 1.15
+            if not invert:
+                if lit:
+                    px.append((120, 230, 255) if d <= 2.3 else (245, 248, 255))
+                else:
+                    px.append((4, 5, 8))
+            else:
+                border = x in (0, 15) or y in (0, 15)
+                if border:
+                    px.append((255, 25, 65) if (x + y) % 2 == 0 else (0, 240, 255))
+                elif not lit:
+                    px.append((250, 250, 255))
+                elif d <= 2.2:
+                    px.append((255, 25, 65))
+                else:
+                    px.append((6, 6, 10))
+    return px

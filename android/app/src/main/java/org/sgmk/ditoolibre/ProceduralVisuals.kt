@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -18,16 +19,19 @@ object ProceduralVisuals {
         "dingir", "storm_dingir", "petri", "fire", "plankton",
         "enki", "inanna", "plasma_cosmic", "plasma_copper", "hal9000", "bruce", "starfield",
         "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
+        "rave_laser", "acid_mandala", "glitch_skull", "bass_woofer", "hypno_tunnel",
     )
 
     val LIVE_AUDIO_KINDS: Set<String> = setOf(
         "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
+        "rave_laser", "acid_mandala", "glitch_skull", "bass_woofer", "hypno_tunnel",
     )
 
     private fun clamp8(v: Double): Int {
         if (!v.isFinite()) return 0
         return v.roundToInt().coerceIn(0, 255)
     }
+    private fun clamp01(v: Double): Double = if (!v.isFinite()) 0.0 else v.coerceIn(0.0, 1.0)
     private fun demoLevel(t: Double): Double = (0.5 + 0.45 * sin(t * 2.4)).coerceIn(0.0, 1.0)
     private fun degToRad(deg: Double): Double = deg * PI / 180.0
 
@@ -112,6 +116,11 @@ object ProceduralVisuals {
         "biolab_cell" -> frameBiolabCell(t)
         "tape_vu" -> frameTapeVu(t)
         "outrun_sun" -> frameOutrunSun(t)
+        "rave_laser" -> frameRaveLaser(t)
+        "acid_mandala" -> frameAcidMandala(t)
+        "glitch_skull" -> frameGlitchSkull(t)
+        "bass_woofer" -> frameBassWoofer(t)
+        "hypno_tunnel" -> frameHypnoTunnel(t)
         else -> frameDingir(t)
     }
 
@@ -129,6 +138,11 @@ object ProceduralVisuals {
         "biolab_cell" -> frameBiolabCell(t, level = c)
         "tape_vu" -> frameTapeVu(t, level = c)
         "outrun_sun" -> frameOutrunSun(t, level = c)
+        "rave_laser" -> frameRaveLaser(t, level = c)
+        "acid_mandala" -> frameAcidMandala(t, level = c)
+        "glitch_skull" -> frameGlitchSkull(t, level = c)
+        "bass_woofer" -> frameBassWoofer(t, level = c)
+        "hypno_tunnel" -> frameHypnoTunnel(t, level = c)
         else -> renderKind(kind, t)
     }
 
@@ -877,6 +891,329 @@ object ProceduralVisuals {
         return buf
     }
 
+    fun frameRaveLaser(t: Double, level: Double? = null): IntArray {
+        val lv = level?.let { clamp01(it) } ?: demoLevel(t)
+        val buf = IntArray(256)
+        val reach = 2.0 + 9.2 * lv
+        val th = 0.62 + 0.82 * lv
+        for (y in 0 until 16) {
+            for (x in 0 until 16) {
+                val dx = x - 7.5
+                val dy = y - 7.5
+                val r = hypot(dx, dy)
+                val manh = abs(dx) + abs(dy)
+                val dDiag = min(abs(dx - dy), abs(dx + dy)) * 0.7071
+                val dAxis = min(abs(dx), abs(dy))
+
+                var rc = 2; var gc = 4; var bc = 3
+
+                if (dDiag <= th && r <= reach) {
+                    val intens = (1.0 - dDiag / th) * (0.45 + 0.55 * lv)
+                    val tip = clamp01(r / max(1.0, reach))
+                    val lr = 184.0 * (1.0 - tip)
+                    val lg = 255.0 * (1.0 - tip) + 245.0 * tip
+                    val lb = 255.0 * tip
+                    rc = max(rc, clamp8(lr * intens))
+                    gc = max(gc, clamp8(lg * intens))
+                    bc = max(bc, clamp8(lb * intens))
+                }
+
+                if (lv >= 0.42) {
+                    val crossTh = 0.55 + 0.45 * ((lv - 0.42) / 0.58)
+                    val crossR = reach * 0.94
+                    if (dAxis <= crossTh && r <= crossR) {
+                        val cInt = (1.0 - dAxis / crossTh) * clamp01((lv - 0.35) / 0.65)
+                        rc = max(rc, clamp8(40.0 * cInt))
+                        gc = max(gc, clamp8(245.0 * cInt))
+                        bc = max(bc, clamp8(255.0 * cInt))
+                    }
+                }
+
+                if (r <= 1.25) {
+                    val dot = (1.0 - r / 1.25) * (0.4 + 0.6 * lv)
+                    rc = max(rc, clamp8(184.0 * dot))
+                    gc = max(gc, clamp8(255.0 * dot))
+                    bc = max(bc, clamp8(70.0 * dot))
+                }
+
+                val isOuterCorner = (x == 0 || x == 15) && (y == 0 || y == 15)
+                val isInnerCorner = (x == 1 || x == 14) && (y == 1 || y == 14)
+                if (lv >= 0.80) {
+                    val pFrac = clamp01((lv - 0.80) / 0.20)
+                    if (manh <= 2.3 + 0.7 * pFrac) {
+                        val hot = 1.0 - manh / 3.2
+                        rc = max(rc, clamp8(255.0 * (0.7 + 0.3 * hot)))
+                        gc = 255
+                        bc = max(bc, clamp8(225.0 + 30.0 * pFrac))
+                    }
+                    if (isOuterCorner || (pFrac > 0.5 && isInnerCorner)) {
+                        rc = if (isOuterCorner) 255 else 184
+                        gc = 255
+                        bc = if (isOuterCorner) 255 else 20
+                    }
+                } else if (isOuterCorner) {
+                    rc = max(rc, 22); gc = max(gc, 42); bc = max(bc, 10)
+                }
+
+                buf[y * 16 + x] = rgb(rc, gc, bc)
+            }
+        }
+        return buf
+    }
+
+    fun frameAcidMandala(t: Double, level: Double? = null): IntArray {
+        val lv = level?.let { clamp01(it) } ?: demoLevel(t)
+        val buf = IntArray(256)
+        val maxR = 2.3 + 8.5 * lv
+        for (y in 0 until 16) {
+            for (x in 0 until 16) {
+                val ax = abs(x - 7.5)
+                val ay = abs(y - 7.5)
+                val u = max(ax, ay)
+                val v = min(ax, ay)
+                val r = hypot(ax, ay)
+                val ang = if (u > 0.0) atan2(v, u) else 0.0
+
+                var rc = 8; var gc = 2; var bc = 18
+                if (r <= maxR + 0.9) {
+                    val gate = clamp01(1.0 - max(0.0, r - maxR) / 0.9)
+                    val wave = sin(r * (1.25 - 0.32 * lv) - lv * 4.5 + cos(ang * 8.0) * (1.1 + 1.45 * lv))
+                    val petal = clamp01((wave + 0.65) / 1.65).pow(1.05)
+                    val e = min(1.0, petal * gate * (0.62 + 0.58 * lv))
+                    val radial = clamp01(r / 10.5)
+                    val br: Double; val bg: Double; val bb: Double
+                    if (radial < 0.45) {
+                        val m = radial / 0.45
+                        br = 255.0 * (1.0 - m) + 125.0 * m
+                        bg = 25.0
+                        bb = 175.0 * (1.0 - m) + 235.0 * m
+                    } else {
+                        val m = (radial - 0.45) / 0.55
+                        br = 125.0 * (1.0 - m)
+                        bg = 25.0 * (1.0 - m) + 245.0 * m
+                        bb = 235.0 * (1.0 - m) + 210.0 * m
+                    }
+                    rc = max(rc, clamp8(br * e))
+                    gc = max(gc, clamp8(bg * e))
+                    bc = max(bc, clamp8(bb * e))
+                }
+
+                val manh = ax + ay
+                if (manh <= 2.1) {
+                    val seed = (1.0 - manh / 2.2) * (0.45 + 0.55 * lv)
+                    if (lv >= 0.68) {
+                        rc = max(rc, clamp8(255.0 * seed))
+                        gc = max(gc, clamp8(225.0 * seed))
+                        bc = max(bc, clamp8(55.0 * seed))
+                    } else {
+                        rc = max(rc, clamp8(190.0 * seed))
+                        gc = max(gc, clamp8(45.0 * seed))
+                        bc = max(bc, clamp8(255.0 * seed))
+                    }
+                }
+                buf[y * 16 + x] = rgb(rc, gc, bc)
+            }
+        }
+        return buf
+    }
+
+    fun frameGlitchSkull(t: Double, level: Double? = null): IntArray {
+        val lv = level?.let { clamp01(it) } ?: demoLevel(t)
+        val drop = (lv * 3.0).roundToInt()
+        val bg = rgb(4, 3, 12)
+        val base = IntArray(256) { bg }
+
+        val skullCol = rgb(clamp8(38.0 + 198.0 * lv), clamp8(42.0 + 200.0 * lv), clamp8(88.0 + 167.0 * lv))
+
+        for (y in 1..8) {
+            val x0 = when {
+                y == 1 -> 5
+                y == 2 || y >= 7 -> 4
+                else -> 3
+            }
+            val x1 = 15 - x0
+            for (x in x0..x1) base[y * 16 + x] = skullCol
+        }
+
+        for (x in 4..11) {
+            if (x != 6 && x != 9) base[9 * 16 + x] = skullCol
+        }
+
+        val socketCol = rgb(2, 2, 6)
+        for (y in 4..6) {
+            for (x in 4..6) base[y * 16 + x] = socketCol
+            for (x in 9..11) base[y * 16 + x] = socketCol
+        }
+
+        if (lv >= 0.22) {
+            val eyeCol = if (lv < 0.72) rgb(0, 245, 255) else rgb(255, 30, 165)
+            base[5 * 16 + 5] = eyeCol
+            base[5 * 16 + 10] = eyeCol
+            if (lv >= 0.50) {
+                val sideCol = if (lv < 0.72) rgb(0, 180, 220) else rgb(0, 245, 255)
+                base[5 * 16 + 4] = sideCol
+                base[5 * 16 + 6] = sideCol
+                base[5 * 16 + 9] = sideCol
+                base[5 * 16 + 11] = sideCol
+            }
+            if (lv >= 0.85) {
+                val white = rgb(255, 255, 255)
+                base[5 * 16 + 5] = white
+                base[5 * 16 + 10] = white
+            }
+        }
+
+        val noseCol = rgb(3, 2, 10)
+        for (y in 7..8) {
+            base[y * 16 + 7] = noseCol
+            base[y * 16 + 8] = noseCol
+        }
+
+        val jawTop = 10 + drop
+        if (jawTop in 0..15) {
+            base[jawTop * 16 + 4] = skullCol
+            base[jawTop * 16 + 6] = skullCol
+            base[jawTop * 16 + 9] = skullCol
+            base[jawTop * 16 + 11] = skullCol
+        }
+        val jawMid = jawTop + 1
+        if (jawMid in 0..15) {
+            for (x in 5..10) base[jawMid * 16 + x] = skullCol
+        }
+        val jawBot = jawTop + 2
+        if (jawBot in 0..15) {
+            for (x in 6..9) base[jawBot * 16 + x] = skullCol
+        }
+
+        if (drop >= 1) {
+            val maxMy = min(14, jawTop)
+            val pink = rgb(255, 35, 165)
+            val cyan = rgb(0, 240, 255)
+            for (my in 10..maxMy) {
+                for (x in 5..10) {
+                    if (base[my * 16 + x] == bg || (my == jawTop && (x == 5 || x == 7 || x == 8 || x == 10))) {
+                        base[my * 16 + x] = if (x == 7 || x == 8) pink else cyan
+                    }
+                }
+            }
+        }
+
+        if (lv < 0.70) return base
+
+        val shift = if (lv < 0.90) 1 else 2
+        val out = base.copyOf()
+        for (y in 0 until 16) {
+            if (y != 3 && y != 4 && y != 9 && y != 10 && y != 13 && y != 14) continue
+            val dirSign = if (y % 2 == 0) 1 else -1
+            val dxR = dirSign * shift
+            val dxB = -dirSign * shift
+            for (x in 0 until 16) {
+                val xr = (x + dxR).coerceIn(0, 15)
+                val xb = (x + dxB).coerceIn(0, 15)
+                var rr = rOf(base[y * 16 + xr])
+                val gg = gOf(base[y * 16 + x])
+                val bb = bOf(base[y * 16 + xb])
+                if (dirSign > 0 && rr > 60) rr = min(255, rr + 35)
+                out[y * 16 + x] = rgb(rr, gg, bb)
+            }
+        }
+        return out
+    }
+
+    fun frameBassWoofer(t: Double, level: Double? = null): IntArray {
+        val lv = level?.let { clamp01(it) } ?: demoLevel(t)
+        val buf = IntArray(256)
+        val dustR = 2.45 + 0.65 * lv
+        val surroundGlow = clamp01((lv - 0.38) / 0.62)
+        val specX = 6.3 - 0.35 * lv
+        val specY = 6.3 - 0.35 * lv
+        for (y in 0 until 16) {
+            for (x in 0 until 16) {
+                val r = hypot(x - 7.5, y - 7.5)
+                val rc: Int; val gc: Int; val bc: Int
+                if (r > 7.4) {
+                    if ((x == 1 || x == 14) && (y == 1 || y == 14)) {
+                        val b = 75.0 + 140.0 * lv
+                        rc = clamp8(b); gc = clamp8(b * 0.95); bc = clamp8(b * 1.05)
+                    } else {
+                        rc = 12; gc = 14; bc = 20
+                    }
+                } else if (r >= 6.05) {
+                    val baseC = 28.0 + 22.0 * lv
+                    rc = clamp8(baseC + 227.0 * surroundGlow)
+                    gc = clamp8(baseC + 68.0 * surroundGlow)
+                    bc = clamp8(baseC + 12.0 * (1.0 - surroundGlow))
+                } else if (r >= dustR) {
+                    val rib = 0.5 + 0.5 * cos((r - lv * 1.85) * 2.75)
+                    val shine = 0.25 + 0.75 * rib * (0.45 + 0.55 * lv)
+                    rc = clamp8(38.0 * shine + 145.0 * surroundGlow * (r / 6.1) * rib)
+                    gc = clamp8(95.0 * shine + 55.0 * surroundGlow * rib)
+                    bc = clamp8(195.0 * shine)
+                } else {
+                    val dome = 1.0 - 0.45 * (r / max(0.5, dustR))
+                    val dx = x - specX
+                    val dy = y - specY
+                    val spec = exp(-(dx * dx + dy * dy) / 1.45)
+                    rc = clamp8(28.0 * dome + (185.0 + 70.0 * lv) * spec)
+                    gc = clamp8(32.0 * dome + (195.0 + 45.0 * lv) * spec)
+                    bc = clamp8(46.0 * dome + (220.0 - 80.0 * max(0.0, lv - 0.75)) * spec)
+                }
+                buf[y * 16 + x] = rgb(rc, gc, bc)
+            }
+        }
+        return buf
+    }
+
+    fun frameHypnoTunnel(t: Double, level: Double? = null): IntArray {
+        val lv = level?.let { clamp01(it) } ?: demoLevel(t)
+        val buf = IntArray(256)
+        val invert = lv >= 0.78
+        val morph = clamp01((lv - 0.22) / 0.58) * 0.48
+        for (y in 0 until 16) {
+            for (x in 0 until 16) {
+                val ax = abs(x - 7.5)
+                val ay = abs(y - 7.5)
+                val dSq = max(ax, ay)
+                val dDia = (ax + ay) * 0.72
+                val d = dSq * (1.0 - morph) + dDia * morph
+
+                if (lv < 0.22) {
+                    buf[y * 16 + x] = if (abs(dSq - 4.5) <= 0.55) {
+                        val c = clamp8(135.0 + 100.0 * (lv / 0.22))
+                        rgb(c, c, min(255, c + 15))
+                    } else if (dSq <= 0.8) {
+                        rgb(70, 90, 110)
+                    } else {
+                        rgb(0, 0, 0)
+                    }
+                    continue
+                }
+
+                val band = (((d - lv * 3.4) % 2.4) + 2.4) % 2.4
+                val lit = band < 1.15
+                buf[y * 16 + x] = if (!invert) {
+                    if (lit) {
+                        if (d <= 2.3) rgb(120, 230, 255) else rgb(245, 248, 255)
+                    } else {
+                        rgb(4, 5, 8)
+                    }
+                } else {
+                    val border = x == 0 || x == 15 || y == 0 || y == 15
+                    if (border) {
+                        if ((x + y) % 2 == 0) rgb(255, 25, 65) else rgb(0, 240, 255)
+                    } else if (!lit) {
+                        rgb(250, 250, 255)
+                    } else if (d <= 2.2) {
+                        rgb(255, 25, 65)
+                    } else {
+                        rgb(6, 6, 10)
+                    }
+                }
+            }
+        }
+        return buf
+    }
+
     fun buildLevelReactiveFrames(render: (Double) -> IntArray): List<Pair<IntArray, Int>> {
         val frames = ArrayList<Pair<IntArray, Int>>(16)
         for (i in 0 until 16) {
@@ -895,6 +1232,11 @@ object ProceduralVisuals {
             "biolab_cell" -> "Biolab Mitosis" to buildLevelReactiveFrames { lv -> frameBiolabCell(0.0, level = lv) }
             "tape_vu" -> "Analog Tape VU" to buildLevelReactiveFrames { lv -> frameTapeVu(0.0, level = lv) }
             "outrun_sun" -> "Outrun Horizon" to buildLevelReactiveFrames { lv -> frameOutrunSun(0.0, level = lv) }
+            "rave_laser" -> "Techno Laser X" to buildLevelReactiveFrames { lv -> frameRaveLaser(0.0, level = lv) }
+            "acid_mandala" -> "Acid Mandala" to buildLevelReactiveFrames { lv -> frameAcidMandala(0.0, level = lv) }
+            "glitch_skull" -> "Glitch Skull" to buildLevelReactiveFrames { lv -> frameGlitchSkull(0.0, level = lv) }
+            "bass_woofer" -> "Dub Subwoofer" to buildLevelReactiveFrames { lv -> frameBassWoofer(0.0, level = lv) }
+            "hypno_tunnel" -> "Op-Art Tunnel" to buildLevelReactiveFrames { lv -> frameHypnoTunnel(0.0, level = lv) }
             else -> null
         }
 }

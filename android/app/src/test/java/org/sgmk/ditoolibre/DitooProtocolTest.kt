@@ -97,7 +97,10 @@ class DitooProtocolTest {
             assertEquals("Expected 256 pixels for $kind", 256, px.size)
         }
         assertTrue("kitt should be in ALL_PREVIEW_KINDS", "kitt" in ProceduralVisuals.ALL_PREVIEW_KINDS)
-        for (kind in listOf("oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun")) {
+        for (kind in listOf(
+            "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
+            "rave_laser", "acid_mandala", "glitch_skull", "bass_woofer", "hypno_tunnel",
+        )) {
             assertTrue("$kind should be in ALL_PREVIEW_KINDS", kind in ProceduralVisuals.ALL_PREVIEW_KINDS)
             assertTrue("$kind should be in LIVE_AUDIO_KINDS", kind in ProceduralVisuals.LIVE_AUDIO_KINDS)
         }
@@ -150,7 +153,10 @@ class DitooProtocolTest {
         val (mc, ml, mr) = AndroidAudioMeter.computePcm16Levels(loud, gain = 1.2)
         assertTrue(mc > 0.5 && ml > 0.5 && mr > 0.5)
 
-        val allNamed = listOf("reactive-pulse", "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun")
+        val allNamed = listOf(
+            "reactive-pulse", "kitt", "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
+            "rave_laser", "acid_mandala", "glitch_skull", "bass_woofer", "hypno_tunnel",
+        )
         for (preset in allNamed) {
             val pair = ProceduralVisuals.buildNamedSoundReactiveFrames(preset)
             assertTrue("Expected named preset $preset", pair != null)

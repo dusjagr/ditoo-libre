@@ -96,6 +96,11 @@ DEFAULT_CUSTOM_VIZ_NAMES: Dict[int, str] = {
     16: "Biolab Mitosis (0xB7)",
     17: "Analog Tape VU (0xB7)",
     18: "Outrun Horizon (0xB7)",
+    19: "Techno Laser X (0xB7)",
+    20: "Acid Mandala (0xB7)",
+    21: "Glitch Skull (0xB7)",
+    22: "Dub Subwoofer (0xB7)",
+    23: "Op-Art Tunnel (0xB7)",
 }
 
 

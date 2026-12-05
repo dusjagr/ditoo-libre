@@ -329,6 +329,7 @@ def main(argv=None) -> int:
             "dingir", "bruce", "bruce-fight", "bruce-run", "bruce-climb", "ninja", "yamo",
             "starfield", "reactive-pulse", "kitt",
             "oscilloscope", "hal_eye", "biolab_cell", "tape_vu", "outrun_sun",
+            "rave_laser", "acid_mandala", "glitch_skull", "bass_woofer", "hypno_tunnel",
         ],
     )
     p_up.add_argument(
