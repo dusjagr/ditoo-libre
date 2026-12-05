@@ -20,7 +20,15 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicLong
 
-data class PairedDitoo(val name: String, val mac: String)
+data class PairedDitoo(val name: String, val mac: String, val active: Boolean = false)
+
+data class BondedCandidate(
+    val name: String,
+    val mac: String,
+    val isLeOnly: Boolean = false,
+    val isConnected: Boolean = false,
+    val rawName: String = name,
+)
 
 class DitooBluetooth(private val context: Context) {
 
@@ -29,6 +37,51 @@ class DitooBluetooth(private val context: Context) {
         private const val MID_VOL = 12
         private const val MAX_RX_BUF = 4096
         private const val MAX_CONNECT_DRAIN_BYTES = 4096
+        private const val PREFS_NAME = "ditoo_prefs"
+        private const val PREF_LAST_MAC = "last_mac"
+
+        fun rankPairedDevices(candidates: List<BondedCandidate>, lastMac: String? = null): List<PairedDitoo> {
+            val normalizedLast = lastMac?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+            val dedup = LinkedHashMap<String, BondedCandidate>()
+            for (c in candidates) {
+                val mac = c.mac.trim().uppercase()
+                if (mac.isEmpty()) continue
+                val cleaned = c.copy(mac = mac)
+                val prev = dedup[mac]
+                if (prev == null ||
+                    (cleaned.isConnected && !prev.isConnected) ||
+                    (!cleaned.isLeOnly && prev.isLeOnly) ||
+                    (cleaned.name.isNotBlank() && prev.name == prev.mac)
+                ) {
+                    dedup[mac] = cleaned
+                }
+            }
+
+            fun sortKey(c: BondedCandidate): Triple<Int, Int, String> {
+                val low = "${c.rawName} ${c.name}".lowercase()
+                val isLegacyNonProLight = "ditoo-light" in low && "pro" !in low
+                val isDitooPro = "ditoopro" in low || "ditoo pro" in low
+                val isDitooAudio = "ditoo-audio" in low || "ditoopro-audio" in low
+                val isDitooAny = ("ditoo" in low || "divoom" in low) && !isLegacyNonProLight
+                val lastMatch = normalizedLast != null && c.mac == normalizedLast
+                val tier = when {
+                    isDitooAny && c.isConnected -> 0
+                    isDitooAny && lastMatch -> 1
+                    isDitooPro || isDitooAudio -> 2
+                    isDitooAny -> 3
+                    !isLegacyNonProLight && c.isConnected -> 4
+                    !isLegacyNonProLight && !c.isLeOnly -> 5
+                    !isLegacyNonProLight -> 6
+                    else -> 7
+                }
+                val tie = (if (isDitooAudio) 0 else 2) + (if (!c.isLeOnly) 0 else 1)
+                return Triple(tier, tie, c.name.lowercase())
+            }
+
+            return dedup.values
+                .sortedWith(compareBy({ sortKey(it).first }, { sortKey(it).second }, { sortKey(it).third }))
+                .map { PairedDitoo(name = it.name, mac = it.mac, active = it.isConnected) }
+        }
     }
 
     private class ActiveConn(
@@ -95,30 +148,56 @@ class DitooBluetooth(private val context: Context) {
         return mgr?.adapter
     }
 
+    private val prefs by lazy { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+
+    private fun lastConnectedMac(): String? = prefs.getString(PREF_LAST_MAC, null)
+
+    private fun saveLastConnectedMac(mac: String) {
+        try {
+            prefs.edit().putString(PREF_LAST_MAC, mac).apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun isDeviceConnected(dev: BluetoothDevice): Boolean {
+        return try {
+            (dev.javaClass.getMethod("isConnected").invoke(dev) as? Boolean) == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun createRfcommChannelSocket(device: BluetoothDevice, channel: Int, insecure: Boolean): BluetoothSocket? {
+        return try {
+            val methodName = if (insecure) "createInsecureRfcommSocket" else "createRfcommSocket"
+            val m = device.javaClass.getMethod(methodName, Int::class.javaPrimitiveType)
+            m.invoke(device, channel) as? BluetoothSocket
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     @SuppressLint("MissingPermission")
     fun listPairedDitoos(): List<PairedDitoo> {
         if (!hasConnectPermission()) return emptyList()
         val bt = adapter() ?: return emptyList()
         return try {
             val bonded = bt.bondedDevices ?: emptySet()
-            val audioFirst = mutableListOf<PairedDitoo>()
-            val otherDitoos = mutableListOf<PairedDitoo>()
-            val classicOthers = mutableListOf<PairedDitoo>()
-
-            for (dev in bonded) {
-                val name = dev.name ?: dev.address
-                val low = name.lowercase()
-                if ("ditoo-light" in low || "ditoopro-light" in low) continue
-                if (dev.type == BluetoothDevice.DEVICE_TYPE_LE) continue
-
-                val item = PairedDitoo(name = name, mac = dev.address)
-                when {
-                    "ditoo-audio" in low || "ditoopro-audio" in low -> audioFirst.add(item)
-                    "ditoo" in low -> otherDitoos.add(item)
-                    else -> classicOthers.add(item)
-                }
+            val candidates = bonded.map { dev ->
+                val rawName = dev.name ?: dev.address
+                val aliasName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) dev.alias else null
+                val displayName = aliasName?.takeIf { it.isNotBlank() }
+                    ?: dev.name?.takeIf { it.isNotBlank() }
+                    ?: dev.address
+                BondedCandidate(
+                    name = displayName,
+                    mac = dev.address,
+                    isLeOnly = dev.type == BluetoothDevice.DEVICE_TYPE_LE,
+                    isConnected = isDeviceConnected(dev),
+                    rawName = rawName,
+                )
             }
-            audioFirst + otherDitoos + classicOthers
+            rankPairedDevices(candidates, lastMac = lastConnectedMac())
         } catch (_: SecurityException) {
             emptyList()
         }
@@ -135,7 +214,10 @@ class DitooBluetooth(private val context: Context) {
         }
         val rawMac = mac?.takeIf { it.isNotBlank() }
             ?: selectedMac?.takeIf { it.isNotBlank() }
-            ?: listPairedDitoos().firstOrNull { "ditoo" in it.name.lowercase() }?.mac
+            ?: listPairedDitoos().firstOrNull {
+                val low = it.name.lowercase()
+                "ditoo" in low || "divoom" in low
+            }?.mac
             ?: listPairedDitoos().firstOrNull()?.mac
             ?: throw IllegalStateException("No paired Ditoo found — pair Ditoo-audio or DitooPro-Audio in Android Bluetooth settings")
 
@@ -158,18 +240,24 @@ class DitooBluetooth(private val context: Context) {
                 }
             }
 
+            val channels = if ("pro" in (device.name ?: "").lowercase()) listOf(2, 1) else listOf(1, 2)
+            val socketFactories = mutableListOf<() -> BluetoothSocket?>().apply {
+                add { device.createRfcommSocketToServiceRecord(SPP_UUID) }
+                add { device.createInsecureRfcommSocketToServiceRecord(SPP_UUID) }
+                for (ch in channels) {
+                    add { createRfcommChannelSocket(device, ch, insecure = true) }
+                    add { createRfcommChannelSocket(device, ch, insecure = false) }
+                }
+            }
+
             var sock: BluetoothSocket? = null
             var lastErr: Exception? = null
-            for (insecure in listOf(false, true)) {
+            for (factory in socketFactories) {
                 if (connGen.get() != myGen) {
                     throw IOException("Connection cancelled")
                 }
                 try {
-                    val candidate = if (insecure) {
-                        device.createInsecureRfcommSocketToServiceRecord(SPP_UUID)
-                    } else {
-                        device.createRfcommSocketToServiceRecord(SPP_UUID)
-                    }
+                    val candidate = factory() ?: continue
                     pendingSocket = candidate
                     try {
                         candidate.connect()
@@ -222,6 +310,7 @@ class DitooBluetooth(private val context: Context) {
                 activeConn = conn
                 lastVol = null
                 lastConnectFailNanos = 0L
+                saveLastConnectedMac(targetMac)
             } catch (e: InterruptedException) {
                 closeSocketQuietly(sock)
                 lastConnectFailNanos = System.nanoTime()

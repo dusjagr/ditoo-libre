@@ -195,4 +195,50 @@ class DitooProtocolTest {
         val starNeg = ProceduralVisuals.frameC64Starfield(-5.0)
         assertEquals(256, starNeg.size)
     }
+
+    @Test
+    fun pairedDeviceRankingIncludesDitooProAndLe() {
+        // 1. Offline DitooPro-Light (even with DEVICE_TYPE_LE) is NOT dropped and ranks above non-Ditoo devices
+        val ranked1 = DitooBluetooth.rankPairedDevices(
+            listOf(
+                BondedCandidate(name = "Other BT Audio", mac = "AA:BB:CC:DD:EE:03", isLeOnly = false, isConnected = false),
+                BondedCandidate(name = "DitooPro-Light", mac = "AA:BB:CC:DD:EE:02", isLeOnly = true, isConnected = false),
+                BondedCandidate(name = "Ditoo-audio", mac = "AA:BB:CC:DD:EE:01", isLeOnly = false, isConnected = false),
+            )
+        )
+        assertEquals(3, ranked1.size)
+        assertTrue(ranked1.any { it.mac == "AA:BB:CC:DD:EE:02" })
+        assertEquals("AA:BB:CC:DD:EE:03", ranked1.last().mac)
+
+        // 2. Actively connected DitooPro-Light (even cached as LE) ranks #1 above offline Ditoo-audio
+        val ranked2 = DitooBluetooth.rankPairedDevices(
+            listOf(
+                BondedCandidate(name = "Ditoo-audio", mac = "AA:BB:CC:DD:EE:01", isLeOnly = false, isConnected = false),
+                BondedCandidate(name = "DitooPro-Light", mac = "AA:BB:CC:DD:EE:02", isLeOnly = true, isConnected = true),
+                BondedCandidate(name = "Other BT Audio", mac = "AA:BB:CC:DD:EE:03", isLeOnly = false, isConnected = false),
+            )
+        )
+        assertEquals("AA:BB:CC:DD:EE:02", ranked2.first().mac)
+        assertTrue(ranked2.first().active)
+
+        // 3. DitooPro-Audio (LE-cached) with matching lastMac beats offline Ditoo-audio
+        val ranked3 = DitooBluetooth.rankPairedDevices(
+            listOf(
+                BondedCandidate(name = "Ditoo-audio", mac = "AA:BB:CC:DD:EE:01", isLeOnly = false, isConnected = false),
+                BondedCandidate(name = "DitooPro-Audio", mac = "AA:BB:CC:DD:EE:02", isLeOnly = true, isConnected = false),
+            ),
+            lastMac = "aa:bb:cc:dd:ee:02",
+        )
+        assertEquals("AA:BB:CC:DD:EE:02", ranked3.first().mac)
+
+        // 4. Renamed connected speaker ranks ahead of offline non-Ditoo, while legacy Ditoo-light stays at bottom
+        val ranked4 = DitooBluetooth.rankPairedDevices(
+            listOf(
+                BondedCandidate(name = "Ditoo-light", mac = "AA:BB:CC:DD:EE:04", isLeOnly = true, isConnected = false),
+                BondedCandidate(name = "Other BT Audio", mac = "AA:BB:CC:DD:EE:03", isLeOnly = false, isConnected = false),
+                BondedCandidate(name = "Kitchen Speaker", mac = "AA:BB:CC:DD:EE:05", isLeOnly = false, isConnected = true),
+            )
+        )
+        assertEquals(listOf("AA:BB:CC:DD:EE:05", "AA:BB:CC:DD:EE:03", "AA:BB:CC:DD:EE:04"), ranked4.map { it.mac })
+    }
 }

@@ -342,7 +342,9 @@ class MainActivity : AppCompatActivity() {
                 val labels = if (found.isEmpty()) {
                     listOf("Pair Ditoo-audio / DitooPro-Audio in BT Settings")
                 } else {
-                    found.map { "${it.name} (${it.mac})" }
+                    found.map {
+                        if (it.active) "● ${it.name} (${it.mac})" else "${it.name} (${it.mac})"
+                    }
                 }
                 val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).apply {
                     setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -350,8 +352,17 @@ class MainActivity : AppCompatActivity() {
                 deviceSpinner.adapter = adapter
 
                 if (found.isNotEmpty()) {
-                    bt.selectedMac = found.first().mac
-                    if (autoConnect && "ditoo" in found.first().name.lowercase()) {
+                    val curMac = bt.selectedMac?.uppercase()
+                    val curIdx = if (!autoConnect && curMac != null && !found.first().active) {
+                        found.indexOfFirst { it.mac.uppercase() == curMac }
+                    } else {
+                        -1
+                    }
+                    val chosenIdx = if (curIdx >= 0) curIdx else 0
+                    deviceSpinner.setSelection(chosenIdx)
+                    bt.selectedMac = found[chosenIdx].mac
+                    val firstLow = found.first().name.lowercase()
+                    if (autoConnect && ("ditoo" in firstLow || "divoom" in firstLow)) {
                         connectSelectedDevice(silent = true)
                     }
                 } else {
@@ -424,6 +435,9 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         webView?.onResume()
         mediaSession?.isActive = true
+        if (!bt.isConnected && bt.hasConnectPermission()) {
+            refreshPairedDevices(autoConnect = false)
+        }
     }
 
     override fun onPause() {
