@@ -163,12 +163,14 @@ class DitooHub:
         port: int = 5004,
         mode_name: str = "studio",
         on_override: Optional[Callable[[bool], None]] = None,
+        manage_inputs: bool = True,
     ) -> None:
         self.conn = conn
         self.host = host
         self.port = port
         self.mode_name = mode_name
         self.on_override = on_override
+        self.manage_inputs = bool(manage_inputs)
         self.override_active = False
         self.live_pixels: Optional[list] = None
         self.live_state: str = "IDLE"
@@ -305,12 +307,27 @@ class DitooHub:
             self.audio_meter.start()
         else:
             self.audio_meter.stop()
-        self.set_override(False)
+        self.override_active = False
         self._ensure_stream_thread()
+        if self.on_override:
+            self.on_override(True)
 
-    def stop_preset(self) -> None:
+    def stop_preset(self, notify: bool = False) -> None:
         self.active_preset = None
         self.audio_meter.stop()
+        if notify and not self.override_active and self.on_override:
+            self.on_override(False)
+
+    @property
+    def is_controlling_display(self) -> bool:
+        return bool(self.override_active or self.active_preset is not None)
+
+    def release_display(self) -> None:
+        self.active_preset = None
+        self.audio_meter.stop()
+        self.override_active = False
+        if self.on_override:
+            self.on_override(False)
 
     def send_hw_packet(self, pkt: bytes) -> None:
         """Ensure RFCOMM connection and send a hardware command packet."""
@@ -446,6 +463,7 @@ class DitooHub:
                         "connected": hub.conn.connected,
                         "mode": hub.mode_name,
                         "override": hub.override_active,
+                        "controlling": hub.is_controlling_display,
                     })
                     return
                 if path == "/api/events":
@@ -518,7 +536,9 @@ class DitooHub:
                     return
 
                 if path == "/api/resume":
-                    if hub.last_preset:
+                    if hub.mode_name != "studio":
+                        hub.release_display()
+                    elif hub.last_preset:
                         hub.start_preset(hub.last_preset)
                     else:
                         hub.set_override(False)
@@ -532,7 +552,7 @@ class DitooHub:
                     return
 
                 if path == "/api/stop":
-                    hub.stop_preset()
+                    hub.stop_preset(notify=True)
                     self._send_json(200, {"ok": True})
                     return
 
@@ -748,7 +768,8 @@ class DitooHub:
         class _Server(http.server.ThreadingHTTPServer):
             allow_reuse_address = True
 
-        self._start_avrcp()
+        if self.manage_inputs:
+            self._start_avrcp()
         self._ensure_audio_async(wait_s=2.5)
         self.httpd = _Server((self.host, self.port), self._make_handler())
         print(f"🎨 Ditoo Hub running at http://{self.host}:{self.port}/ (Studio: /studio)", flush=True)
@@ -760,7 +781,8 @@ class DitooHub:
         class _Server(http.server.ThreadingHTTPServer):
             allow_reuse_address = True
 
-        self._start_avrcp()
+        if self.manage_inputs:
+            self._start_avrcp()
         self._ensure_audio_async(wait_s=2.5)
         self.httpd = _Server((self.host, self.port), self._make_handler())
         print(f"🎨 Ditoo Studio & Guide Hub running at http://{self.host}:{self.port}/ (Studio: /studio)", flush=True)
