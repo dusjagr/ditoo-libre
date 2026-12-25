@@ -163,7 +163,7 @@
   }
 
   .scenes-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 11px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 9px;
   }
   .scene-card {
     background: var(--panel2); border: 1px solid var(--border); border-radius: 12px;
@@ -1955,7 +1955,7 @@ function updateSliders() {
 }
 
 async function sendCurrentFrameToDitoo(nowMs) {
-  if (!streamEnabled || document.hidden || frameInFlight) return;
+  if (!streamEnabled || frameInFlight) return;
   const intervalMs = 1000 / Math.max(4, targetFps);
   if (nowMs - lastFrameSentMs < intervalMs) return;
   lastFrameSentMs = nowMs;
@@ -2340,23 +2340,36 @@ function renderPresentSurprise(buf, nowMs, dt) {
 }
 
 let lastLoopMs = performance.now();
-function loop(nowMs) {
+function stepAndStream(nowMs, drawUi) {
   const dt = Math.min(0.08, Math.max(0.004, (nowMs - lastLoopMs) / 1000));
   lastLoopMs = nowMs;
-  if (!document.hidden) {
-    sampleAudio(nowMs, dt);
-    if (presentState.active) {
-      renderPresentSurprise(rawFrame, nowMs, dt);
-    } else if (!fx.freeze) {
-      SCENES[activeSceneIdx].render(rawFrame, nowMs / 1000, dt, audioState);
-    }
-    applyPostFx(nowMs, dt);
+  sampleAudio(nowMs, dt);
+  if (presentState.active) {
+    renderPresentSurprise(rawFrame, nowMs, dt);
+  } else if (!fx.freeze) {
+    SCENES[activeSceneIdx].render(rawFrame, nowMs / 1000, dt, audioState);
+  }
+  applyPostFx(nowMs, dt);
+  if (drawUi) {
     drawStage(stageCanvas, fxFrame);
     drawSpectrumUi();
-    sendCurrentFrameToDitoo(nowMs);
+  }
+  sendCurrentFrameToDitoo(nowMs);
+}
+
+function loop(nowMs) {
+  if (!document.hidden) {
+    stepAndStream(nowMs, true);
   }
   requestAnimationFrame(loop);
 }
+
+// Background fallback driver when phone switches apps or locks screen
+setInterval(() => {
+  if (document.hidden && streamEnabled) {
+    stepAndStream(performance.now(), false);
+  }
+}, 85);
 
 // Physical Ditoo buttons + Ping status
 let pingBusy = false;

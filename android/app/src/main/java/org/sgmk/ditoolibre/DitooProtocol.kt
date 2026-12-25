@@ -272,6 +272,10 @@ object DitooProtocol {
         )
     }
 
+    fun cmdTimeMode(is24h: Boolean = true): ByteArray = buildPacket(
+        byteArrayOf(0x2D, if (is24h) 1 else 0)
+    )
+
     fun cmdClock(
         clockType: Int = 0,
         showTime: Boolean = true,

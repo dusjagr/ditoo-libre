@@ -141,7 +141,9 @@
         <button class="btn sm" onclick="sendCmd({action:'keyboard', mode:'next'})">Next ▶</button>
       </div>
       <div class="row">
-        <button class="btn primary" onclick="sendCmd({action:'sync_time'})">🕒 Sync Ditoo Clock to Host Time (0x18)</button>
+        <button class="btn primary" onclick="sendCmd({action:'sync_time'})">🕒 Sync Clock (0x18)</button>
+        <button class="btn sm" onclick="sendCmd({action:'time_mode', is_24h:true})">24h (0x2D)</button>
+        <button class="btn sm" onclick="sendCmd({action:'time_mode', is_24h:false})">12h (0x2D)</button>
       </div>
     </section>
 

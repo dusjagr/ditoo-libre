@@ -57,6 +57,7 @@ from .protocol import (
     cmd_scoreboard_tool,
     cmd_set_datetime,
     cmd_sleep_sound,
+    cmd_time_mode,
     cmd_visualizer,
     cmd_visualizer_ext,
     cmd_vj_effect,
@@ -582,6 +583,8 @@ class DitooHub:
                     try:
                         if action == "sync_time":
                             pkt = cmd_set_datetime()
+                        elif action == "time_mode":
+                            pkt = cmd_time_mode(bool(data.get("is_24h", True)))
                         elif action == "clock":
                             hub.stop_preset()
                             hub.set_override(True)

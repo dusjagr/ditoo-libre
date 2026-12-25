@@ -195,6 +195,11 @@ def cmd_set_datetime(dt: Optional[datetime.datetime] = None) -> bytes:
     ]))
 
 
+def cmd_time_mode(is_24h: bool = True) -> bytes:
+    """Set Ditoo clock display format: 24-hour (0x2D 0x01) or 12-hour (0x2D 0x00)."""
+    return build_packet(bytes([0x2D, 0x01 if is_24h else 0x00]))
+
+
 def cmd_clock(
     clock_type: int = 0,
     show_time: bool = True,

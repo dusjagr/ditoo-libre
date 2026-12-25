@@ -265,6 +265,22 @@ class LocalHubServer(
         if (slotsLoaded) return
         synchronized(slotsLock) {
             if (slotsLoaded) return
+            // 1. Seed bundled default slot thumbnails & labels (e.g. Xmas 0xB7 slots)
+            try {
+                val text = assets.open("custom_viz_defaults.json").use {
+                    it.readBytes().toString(StandardCharsets.UTF_8)
+                }
+                val raw = JSONObject(text)
+                val keys = raw.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val vid = k.toIntOrNull() ?: continue
+                    val obj = raw.optJSONObject(k) ?: continue
+                    customVizSlots[vid] = obj
+                }
+            } catch (_: Exception) {
+            }
+            // 2. Overlay any user-uploaded slot metadata saved locally on this phone
             if (customVizFile.isFile) {
                 try {
                     val raw = JSONObject(customVizFile.readText(StandardCharsets.UTF_8))
@@ -766,6 +782,7 @@ class LocalHubServer(
                 try {
                     val pkt = when (action) {
                         "sync_time" -> DitooProtocol.cmdSetDateTime()
+                        "time_mode" -> DitooProtocol.cmdTimeMode(data.optBoolean("is_24h", true))
                         "clock" -> {
                             synchronized(streamLock) {
                                 stopPreset()

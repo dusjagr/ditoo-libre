@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
@@ -65,6 +66,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         bt = DitooBluetooth(applicationContext)
         server = LocalHubServer(applicationContext, assets, bt)
@@ -422,6 +424,11 @@ class MainActivity : AppCompatActivity() {
         connectBtn.isEnabled = true
         connectBtn.text = label
         btStatusDot.setTextColor(Color.parseColor(if (connected) "#38FF7A" else "#988FB8"))
+        if (connected && bt.hasConnectPermission()) {
+            DitooStreamService.start(applicationContext, "Connected to Ditoo")
+        } else if (!connected) {
+            DitooStreamService.stop(applicationContext)
+        }
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -442,17 +449,22 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         mediaSession?.isActive = false
-        webView?.onPause()
+        if (!bt.isConnected) {
+            webView?.onPause()
+        }
         super.onPause()
     }
 
     override fun onStop() {
-        server.onAppBackground()
+        if (!bt.isConnected) {
+            server.onAppBackground()
+        }
         super.onStop()
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        DitooStreamService.stop(applicationContext)
         mediaSession?.isActive = false
         mediaSession?.release()
         mediaSession = null
