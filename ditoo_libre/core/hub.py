@@ -441,6 +441,9 @@ class DitooHub:
                 if path in ("/vj", "/vj.html"):
                     self._send_file(WEB_DIR, "vj.html", "text/html; charset=utf-8")
                     return
+                if path in ("/xmas", "/xmas.html"):
+                    self._send_file(WEB_DIR, "xmas.html", "text/html; charset=utf-8")
+                    return
                 if path == "/favicon.ico":
                     self.send_response(204)
                     self.end_headers()
@@ -669,6 +672,9 @@ class DitooHub:
                             return
                     if hub.conn.send_packet(pkt):
                         self._send_json(200, {"ok": True})
+                    elif hub.conn.connected:
+                        # Socket still alive; brief RFCOMM TX backpressure — drop frame cleanly
+                        self._send_json(200, {"ok": True, "dropped": True})
                     else:
                         try:
                             hub.conn.connect()

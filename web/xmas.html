@@ -1,0 +1,2439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ditoo-libre · Cozy Xmas Deck</title>
+<style>
+  :root {
+    --bg: #0c080a;
+    --panel: #171013;
+    --panel2: #21161b;
+    --border: #3a262d;
+    --text: #f7efe8;
+    --muted: #b39b96;
+    --gold: #f6c453;
+    --amber: #ff9838;
+    --berry: #d9465a;
+    --pine: #3fa66b;
+    --frost: #9cd4f2;
+    --cream: #fff3d6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(circle at 12% 0%, rgba(217,70,90,0.16) 0%, transparent 42%),
+      radial-gradient(circle at 88% 8%, rgba(63,166,107,0.14) 0%, transparent 45%),
+      radial-gradient(circle at 50% 100%, rgba(255,152,56,0.10) 0%, var(--bg) 60%);
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    min-height: 100vh;
+    padding: 14px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 10px; margin-bottom: 12px;
+  }
+  h1 { margin: 0; font-size: 1.32rem; letter-spacing: 0.3px; color: var(--cream); }
+  .sub { color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+  .actions { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+  .pill {
+    padding: 5px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
+    background: #23171c; border: 1px solid var(--border); color: var(--muted);
+  }
+  .pill.ok { color: var(--pine); border-color: rgba(63,166,107,0.45); }
+  .pill.err { color: var(--berry); border-color: rgba(217,70,90,0.45); }
+  .btn {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 12px; border-radius: 9px; font-weight: 600; cursor: pointer;
+    font-size: 0.84rem; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    user-select: none; -webkit-user-select: none;
+  }
+  .btn:hover { border-color: var(--gold); color: #fff; }
+  .btn.primary { background: linear-gradient(135deg, var(--amber), var(--berry)); border: none; color: #fff; }
+  .btn.active { background: #2c1e14; border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(246,196,83,0.2); }
+  .btn.pine { background: #142b1e; border-color: var(--pine); color: #7ef0ae; box-shadow: 0 0 12px rgba(63,166,107,0.22); }
+
+  .top-strip {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 13px;
+    padding: 10px 14px; margin-bottom: 12px;
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  }
+  .audio-left { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .audio-right { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  select.mic-sel {
+    background: #120b0e; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 8px; font-size: 0.8rem; max-width: 210px;
+  }
+  .beat-box {
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px;
+    border-radius: 9px; background: #120b0e; border: 1px solid var(--border);
+    font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .beat-led {
+    width: 11px; height: 11px; border-radius: 50%; background: #3b262c;
+    transition: transform 0.08s, background 0.08s;
+  }
+  .beat-led.on { background: var(--gold); box-shadow: 0 0 12px var(--amber); transform: scale(1.22); }
+  canvas.spec {
+    width: 150px; height: 34px; border-radius: 6px; background: #10090c;
+    border: 1px solid #352228; display: block;
+  }
+  .band-bars { display: flex; gap: 6px; align-items: flex-end; }
+  .band-item { text-align: center; font-size: 0.65rem; color: var(--muted); width: 26px; }
+  .band-track { height: 26px; background: #120b0e; border: 1px solid #352228; border-radius: 4px; position: relative; overflow: hidden; margin-bottom: 2px; }
+  .band-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: linear-gradient(0deg, var(--pine), var(--gold), var(--berry)); }
+
+  .deck {
+    display: grid; grid-template-columns: 336px 1fr; gap: 14px; align-items: start;
+  }
+  @media (max-width: 820px) { .deck { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px; box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+  }
+  .panel h2 {
+    margin: 0 0 10px; font-size: 0.82rem; color: var(--gold);
+    text-transform: uppercase; letter-spacing: 0.9px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .stage-wrap {
+    position: relative; width: 256px; height: 256px; margin: 0 auto;
+    border-radius: 12px; border: 2px solid #4a3136; background: #070506;
+    box-shadow: 0 0 34px rgba(255,152,56,0.16); overflow: hidden;
+  }
+  canvas.stage {
+    width: 256px; height: 256px; image-rendering: pixelated; display: block;
+  }
+  .stage-grid {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgba(8,5,6,0.40) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(8,5,6,0.40) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+  .stage-meta {
+    text-align: center; margin-top: 8px; font-size: 0.86rem; font-weight: 700; color: var(--gold);
+    font-variant-numeric: tabular-nums;
+  }
+  .stream-stats {
+    text-align: center; font-size: 0.74rem; color: var(--muted); margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fx-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-top: 12px;
+  }
+  .fx-btn {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 9px; padding: 8px 8px; font-size: 0.78rem; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  }
+  .fx-btn kbd {
+    font-family: ui-monospace, monospace; font-size: 0.68rem; color: var(--muted);
+    background: #120b0e; border: 1px solid #3a262d; border-radius: 4px; padding: 1px 5px;
+  }
+  .fx-btn.on {
+    background: #2f2014; border-color: var(--gold); color: var(--gold);
+    box-shadow: 0 0 12px rgba(246,196,83,0.2);
+  }
+  .fx-btn.sparkle.on {
+    background: #422216; border-color: var(--amber); color: var(--cream);
+    box-shadow: 0 0 16px rgba(255,152,56,0.4);
+  }
+
+  .sliders {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px 12px; margin-top: 12px;
+  }
+  .slider-row {
+    background: #120b0e; border: 1px solid #342127; border-radius: 9px; padding: 7px 9px;
+  }
+  .slider-head {
+    display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-bottom: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .slider-head b { color: var(--text); }
+  input[type=range] {
+    width: 100%; accent-color: var(--gold); cursor: pointer; margin: 0;
+  }
+
+  .scenes-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 11px;
+  }
+  .scene-card {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 11px; cursor: pointer; text-align: center; transition: transform 0.12s, border-color 0.14s, box-shadow 0.14s;
+    position: relative;
+  }
+  .scene-card:hover { transform: translateY(-2px); border-color: #7c515c; }
+  .scene-card.active {
+    border-color: var(--gold); box-shadow: 0 0 0 2px rgba(246,196,83,0.25), 0 8px 20px rgba(0,0,0,0.35);
+    background: #281b1a;
+  }
+  .scene-card .key-badge {
+    position: absolute; top: 7px; right: 8px; font-family: ui-monospace, monospace;
+    font-size: 0.68rem; color: var(--muted); background: #120b0e;
+    border: 1px solid #3a262d; border-radius: 4px; padding: 1px 5px;
+  }
+  .scene-card canvas.thumb {
+    width: 80px; height: 80px; image-rendering: pixelated; border-radius: 8px;
+    background: #070506; border: 1px solid #3d282f; margin: 0 auto 8px; display: block;
+  }
+  .scene-card .sname { font-size: 0.88rem; font-weight: 700; color: var(--cream); }
+  .scene-card .sstyle { font-size: 0.72rem; color: var(--muted); margin-top: 3px; line-height: 1.3; }
+
+  .auto-bar {
+    margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    font-size: 0.78rem; color: var(--muted);
+  }
+  .auto-bar select {
+    background: #120b0e; color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 4px 8px; font-size: 0.78rem;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🎄 ditoo-libre · Cozy Xmas Deck</h1>
+      <div class="sub">Warm audio-reactive 16×16 holiday visuals streamed live to your Ditoo</div>
+    </div>
+    <div class="actions">
+      <span id="connPill" class="pill">Checking hub…</span>
+      <button id="streamBtn" class="btn active" onclick="toggleStream()">📡 Stream: ON</button>
+      <a class="btn" href="/">🏠 Live Hub</a>
+      <a class="btn" href="/vj">⚡ VJ Deck</a>
+      <a class="btn" href="/fire">🔥 Fire</a>
+      <a class="btn" href="/controls">🎛️ Controls</a>
+    </div>
+  </header>
+
+  <div class="top-strip">
+    <div class="audio-left">
+      <button id="micBtn" class="btn primary" onclick="toggleMic()">🎤 Start Mic</button>
+      <select id="micSelect" class="mic-sel" onchange="switchMicDevice()" title="Audio input device">
+        <option value="">Default Microphone</option>
+      </select>
+      <button id="demoBtn" class="btn active" onclick="toggleDemoBeat()">🎵 Cozy Groove (96 BPM)</button>
+      <button class="btn" onclick="triggerManualBeat()" title="Warm beat pulse [T] or Ditoo Lever">✨ Pulse [T]</button>
+      <span id="audioSrcPill" class="pill">DEMO 96 BPM</span>
+    </div>
+
+    <div class="audio-right">
+      <div class="beat-box">
+        <span id="beatLed" class="beat-led"></span>
+        <span id="bpmReadout">96 BPM</span>
+      </div>
+      <canvas id="specCanvas" class="spec" width="150" height="34"></canvas>
+      <div class="band-bars">
+        <div class="band-item"><div class="band-track"><div id="bSub" class="band-fill"></div></div>SUB</div>
+        <div class="band-item"><div class="band-track"><div id="bLow" class="band-fill"></div></div>LOW</div>
+        <div class="band-item"><div class="band-track"><div id="bMid" class="band-fill"></div></div>MID</div>
+        <div class="band-item"><div class="band-track"><div id="bHigh" class="band-fill"></div></div>HIGH</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="deck">
+    <section class="panel">
+      <h2>
+        <span>Live 16×16 Matrix</span>
+        <span style="font-size:0.72rem; color:var(--muted);">Ditoo ◀/▶ · Lever = 🎁</span>
+      </h2>
+      <div class="stage-wrap">
+        <canvas id="stageCanvas" class="stage" width="16" height="16"></canvas>
+        <div class="stage-grid"></div>
+      </div>
+      <div id="stageMeta" class="stage-meta">1 · Candlelit Pine Tree</div>
+      <div id="streamStats" class="stream-stats">Connecting to Ditoo Hub…</div>
+
+      <button id="presentBtn" class="btn primary" style="width:100%; justify-content:center; margin-top:10px; padding:10px 12px; font-size:0.9rem;" onclick="openPresentSurprise()">
+        🎁 Open Present · 8-Bit Surprise Jingle <kbd style="margin-left:6px; font-family:ui-monospace,monospace; font-size:0.72rem; background:rgba(0,0,0,0.28); padding:1px 6px; border-radius:4px;">G</kbd>
+      </button>
+
+      <div class="fx-grid">
+        <button id="fxSparkle" class="fx-btn sparkle"
+          onmousedown="setSparkleHold(true)" onmouseup="setSparkleHold(false)" onmouseleave="setSparkleHold(false)"
+          ontouchstart="event.preventDefault();setSparkleHold(true)" ontouchend="setSparkleHold(false)">
+          <span>✨ Sparkle Gust</span><kbd>Space</kbd>
+        </button>
+        <button id="fxSnow" class="fx-btn" onclick="toggleFx('snow')"><span>❄️ Extra Snow</span><kbd>S</kbd></button>
+        <button id="fxWarm" class="fx-btn on" onclick="toggleFx('warm')"><span>🕯️ Warm LED</span><kbd>W</kbd></button>
+        <button id="fxMood" class="fx-btn" onclick="cycleMood()"><span>🎨 <span id="moodName">Original</span></span><kbd>P</kbd></button>
+        <button id="fxAuto" class="fx-btn" onclick="toggleAutoCycle()"><span>🔁 Auto-Cycle</span><kbd>A</kbd></button>
+        <button id="fxFreeze" class="fx-btn" onclick="toggleFx('freeze')"><span>🧊 Freeze</span><kbd>F</kbd></button>
+      </div>
+
+      <div class="sliders">
+        <div class="slider-row">
+          <div class="slider-head"><span>Mic Gain</span><b id="vGain">1.6×</b></div>
+          <input id="rGain" type="range" min="0.4" max="4.0" step="0.1" value="1.6" oninput="updateSliders()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Reactivity</span><b id="vReact">1.0×</b></div>
+          <input id="rReact" type="range" min="0.3" max="2.0" step="0.1" value="1.0" oninput="updateSliders()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Warmth</span><b id="vWarmth">0.35</b></div>
+          <input id="rWarmth" type="range" min="0.00" max="0.70" step="0.05" value="0.35" oninput="updateSliders()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Speed</span><b id="vSpeed">1.0×</b></div>
+          <input id="rSpeed" type="range" min="0.3" max="2.2" step="0.1" value="1.0" oninput="updateSliders()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Stream FPS</span><b id="vFps">14</b></div>
+          <input id="rFps" type="range" min="6" max="18" step="1" value="14" oninput="updateSliders()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Ditoo Bright</span><b id="vBright">85%</b></div>
+          <input id="rBright" type="range" min="10" max="100" step="5" value="85" oninput="setHardwareBrightness(this.value)">
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>
+        <span>Cozy Xmas Visuals (Keys 1–9, 0 · Ditoo ◀/▶/☼)</span>
+        <span style="font-size:0.72rem; color:var(--muted);">10 Audio-Reactive Scenes</span>
+      </h2>
+      <div id="scenesGrid" class="scenes-grid"></div>
+      <div class="auto-bar">
+        <span>Tip: Click <b>Start Mic</b> so your room's Xmas playlist drives the flames, fairy lights, snow &amp; aurora. <b>Warm LED</b> counters the Ditoo's cool blue tint.</span>
+        <label>Auto-Cycle every
+          <select id="autoBeatsSel" onchange="autoCycleBeats = Number(this.value)">
+            <option value="16">16 beats</option>
+            <option value="32" selected>32 beats</option>
+            <option value="64">64 beats</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="auto-bar" style="margin-top:10px; gap:8px;">
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <b style="color:var(--gold);">💾 Save to Ditoo Flash:</b>
+          <button id="btnUploadLoop" class="btn" onclick="uploadSceneLoop()" title="Upload 20-frame standalone loop (0x49) — keeps playing even without Bluetooth!">🎞️ Store Loop (0x49)</button>
+          <select id="xmasSlotSel" title="Target standalone 0xB7 sound-reactive flash slot">
+            <option value="13" selected>Slot 13 (Viz #24 · Free)</option>
+            <option value="14">Slot 14 (Viz #25 · Free)</option>
+            <option value="15">Slot 15 (Viz #26 · Free)</option>
+            <option value="16">Slot 16 (Viz #27 · Free)</option>
+            <option value="1">Slot 1 (Viz #12)</option>
+            <option value="2">Slot 2 (Viz #13)</option>
+            <option value="3">Slot 3 (Viz #14)</option>
+            <option value="4">Slot 4 (Viz #15)</option>
+            <option value="5">Slot 5 (Viz #16)</option>
+            <option value="6">Slot 6 (Viz #17)</option>
+            <option value="7">Slot 7 (Viz #18)</option>
+            <option value="8">Slot 8 (Viz #19)</option>
+            <option value="9">Slot 9 (Viz #20)</option>
+            <option value="10">Slot 10 (Viz #21)</option>
+            <option value="11">Slot 11 (Viz #22)</option>
+            <option value="12">Slot 12 (Viz #23)</option>
+          </select>
+          <button id="btnUploadReactive" class="btn primary" onclick="uploadSceneReactive()" title="Upload 16-level standalone audio-reactive visualizer (0xB7) into Ditoo flash!">🎵 Store Sound-Reactive (0xB7)</button>
+        </div>
+        <span id="uploadStatus" style="font-size:0.76rem; color:var(--cream);">Stores selected scene directly on Ditoo (works offline!)</span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+// ─── Audio & Beat Engine (Cozy Smooth Tuning) ─────────────────────────────────
+const FFT_SIZE = 1024;
+let audioCtx = null;
+let analyser = null;
+let micStream = null;
+let micSource = null;
+let freqData = new Uint8Array(FFT_SIZE / 2);
+
+let micActive = false;
+let demoBeatActive = true;
+let gainVal = 1.6;
+let reactivity = 1.0;
+let warmthVal = 0.35;
+let speedMul = 1.0;
+let targetFps = 14;
+let streamEnabled = true;
+
+let bandBins = null;
+const audioState = {
+  bands: new Float32Array(16),
+  peaks: new Float32Array(16),
+  sub: 0, low: 0, mid: 0, high: 0, rms: 0,
+  beat: 0,
+  beatCount: 0,
+  bpm: 96,
+  avgFluxEnergy: 0.08,
+  lastBeatAt: 0,
+  beatIntervals: [],
+  demoNextBeatAt: 0,
+  demoStep: 0,
+};
+
+function computeBandMap(sampleRate, binCount) {
+  const map = [];
+  const fMin = 50;
+  const fMax = Math.min(12000, sampleRate * 0.48);
+  const hzPerBin = (sampleRate * 0.5) / binCount;
+  for (let i = 0; i < 16; i++) {
+    const f0 = fMin * Math.pow(fMax / fMin, i / 16);
+    const f1 = fMin * Math.pow(fMax / fMin, (i + 1) / 16);
+    const b0 = Math.max(1, Math.floor(f0 / hzPerBin));
+    const b1 = Math.min(binCount - 1, Math.max(b0, Math.ceil(f1 / hzPerBin)));
+    map.push([b0, b1]);
+  }
+  return map;
+}
+
+function registerBeatHit(nowMs) {
+  audioState.beat = 1.0;
+  audioState.beatCount++;
+  if (audioState.lastBeatAt > 0) {
+    const dt = nowMs - audioState.lastBeatAt;
+    if (dt >= 280 && dt <= 1800) {
+      audioState.beatIntervals.push(dt);
+      if (audioState.beatIntervals.length > 8) audioState.beatIntervals.shift();
+      const avgDt = audioState.beatIntervals.reduce((a, b) => a + b, 0) / audioState.beatIntervals.length;
+      audioState.bpm = Math.round(Math.max(50, Math.min(200, 60000 / avgDt)));
+    }
+  }
+  audioState.lastBeatAt = nowMs;
+  onBeatCallback();
+}
+
+function triggerManualBeat() {
+  registerBeatHit(performance.now());
+}
+
+async function refreshMicDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  try {
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    const sel = document.getElementById('micSelect');
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">Default Microphone</option>';
+    for (const d of devs) {
+      if (d.kind === 'audioinput') {
+        const opt = document.createElement('option');
+        opt.value = d.deviceId;
+        opt.textContent = d.label || `Mic ${sel.options.length}`;
+        sel.appendChild(opt);
+      }
+    }
+    if (prev) sel.value = prev;
+  } catch (e) {}
+}
+
+async function startMicWithDevice(deviceId) {
+  stopMicOnly();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    document.getElementById('audioSrcPill').textContent = 'Mic API unavailable (Cozy Groove)';
+    return;
+  }
+  const constraints = {
+    audio: {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+    },
+  };
+  micStream = await navigator.mediaDevices.getUserMedia(constraints);
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') await audioCtx.resume();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = FFT_SIZE;
+  analyser.smoothingTimeConstant = 0.74; // silkier cozy smoothing
+  micSource = audioCtx.createMediaStreamSource(micStream);
+  micSource.connect(analyser);
+  freqData = new Uint8Array(analyser.frequencyBinCount);
+  bandBins = computeBandMap(audioCtx.sampleRate, analyser.frequencyBinCount);
+  micActive = true;
+  demoBeatActive = false;
+  await refreshMicDevices();
+  updateAudioButtons();
+}
+
+function stopMicOnly() {
+  micActive = false;
+  if (micSource) { try { micSource.disconnect(); } catch (e) {} micSource = null; }
+  if (micStream) {
+    for (const tr of micStream.getTracks()) { try { tr.stop(); } catch (e) {} }
+    micStream = null;
+  }
+}
+
+async function toggleMic() {
+  if (micActive) {
+    stopMicOnly();
+    demoBeatActive = true;
+    updateAudioButtons();
+    return;
+  }
+  try {
+    const devId = document.getElementById('micSelect').value || '';
+    await startMicWithDevice(devId);
+  } catch (e) {
+    document.getElementById('audioSrcPill').textContent = 'Mic denied — Cozy Groove active';
+    demoBeatActive = true;
+    updateAudioButtons();
+  }
+}
+
+async function switchMicDevice() {
+  if (!micActive) return;
+  try {
+    await startMicWithDevice(document.getElementById('micSelect').value || '');
+  } catch (e) {}
+}
+
+function toggleDemoBeat() {
+  if (!demoBeatActive) {
+    stopMicOnly();
+    demoBeatActive = true;
+    audioState.bpm = 96;
+  } else {
+    demoBeatActive = false;
+  }
+  updateAudioButtons();
+}
+
+function updateAudioButtons() {
+  const mBtn = document.getElementById('micBtn');
+  const dBtn = document.getElementById('demoBtn');
+  const pill = document.getElementById('audioSrcPill');
+  mBtn.className = 'btn ' + (micActive ? 'pine' : 'primary');
+  mBtn.textContent = micActive ? '🎙️ Mic LIVE (Stop)' : '🎤 Start Mic';
+  dBtn.classList.toggle('active', demoBeatActive && !micActive);
+  pill.textContent = micActive ? 'LIVE MIC FFT' : (demoBeatActive ? 'COZY 96 BPM' : 'AMBIENT');
+}
+
+function sampleAudio(nowMs, dtSec) {
+  // Smooth cozy beat decay
+  audioState.beat = Math.max(0, audioState.beat - dtSec * 2.6);
+
+  if (micActive && analyser && bandBins) {
+    analyser.getByteFrequencyData(freqData);
+    for (let i = 0; i < 16; i++) {
+      const [b0, b1] = bandBins[i];
+      let sum = 0;
+      for (let b = b0; b <= b1; b++) sum += freqData[b];
+      const avg = sum / ((b1 - b0 + 1) * 255);
+      const val = Math.min(1, avg * gainVal * (0.85 + 0.045 * i));
+      audioState.bands[i] = audioState.bands[i] * 0.55 + val * 0.45;
+      audioState.peaks[i] = Math.max(audioState.bands[i], audioState.peaks[i] - dtSec * 0.55);
+    }
+    const avgRange = (a, b) => {
+      let s = 0;
+      for (let i = a; i <= b; i++) s += audioState.bands[i];
+      return s / (b - a + 1);
+    };
+    audioState.sub = avgRange(0, 2);
+    audioState.low = avgRange(3, 5);
+    audioState.mid = avgRange(6, 11);
+    audioState.high = avgRange(12, 15);
+    audioState.rms = avgRange(0, 15);
+
+    const punchEnergy = audioState.sub * 0.65 + audioState.low * 0.35;
+    audioState.avgFluxEnergy = audioState.avgFluxEnergy * 0.94 + punchEnergy * 0.06;
+    if (
+      punchEnergy > Math.max(0.13, audioState.avgFluxEnergy * 1.38) &&
+      nowMs - audioState.lastBeatAt > 260
+    ) {
+      registerBeatHit(nowMs);
+    }
+  } else if (demoBeatActive) {
+    // Relaxed 96 BPM warm winter jazz / lofi groove
+    const beatMs = 60000 / 96;
+    const stepMs = beatMs / 2;
+    if (audioState.demoNextBeatAt === 0) audioState.demoNextBeatAt = nowMs;
+    if (nowMs >= audioState.demoNextBeatAt) {
+      audioState.demoNextBeatAt = nowMs + stepMs;
+      const st = audioState.demoStep++ % 8;
+      if (st % 2 === 0) registerBeatHit(nowMs);
+    }
+    const phase = (nowMs - audioState.lastBeatAt) / beatMs;
+    const kickEnv = Math.exp(-Math.max(0, phase) * 3.6) * Math.min(1.0, gainVal * 0.58);
+    const midEnv = (0.35 + 0.45 * Math.pow(0.5 + 0.5 * Math.sin(nowMs * 0.0038 + 0.8), 1.6)) * Math.min(1.0, gainVal * 0.55);
+    const highEnv = (0.22 + 0.52 * Math.pow(0.5 + 0.5 * Math.sin(nowMs * 0.0085 + 2.1), 2.2)) * Math.min(1.0, gainVal * 0.52);
+    for (let i = 0; i < 16; i++) {
+      const f = i < 4 ? kickEnv * (1 - i * 0.1)
+        : (i < 11 ? midEnv * (0.55 + 0.45 * Math.sin(nowMs * 0.005 + i * 0.7))
+          : highEnv * (0.6 + 0.4 * Math.cos(nowMs * 0.011 + i * 0.9)));
+      const clamped = Math.min(1, f);
+      audioState.bands[i] = audioState.bands[i] * 0.55 + clamped * 0.45;
+      audioState.peaks[i] = Math.max(audioState.bands[i], audioState.peaks[i] - dtSec * 0.55);
+    }
+    audioState.sub = (audioState.bands[0] + audioState.bands[1] + audioState.bands[2]) / 3;
+    audioState.low = (audioState.bands[3] + audioState.bands[4] + audioState.bands[5]) / 3;
+    audioState.mid = (audioState.bands[6] + audioState.bands[7] + audioState.bands[8] + audioState.bands[9] + audioState.bands[10]) / 5;
+    audioState.high = (audioState.bands[12] + audioState.bands[13] + audioState.bands[14] + audioState.bands[15]) / 4;
+    audioState.rms = (audioState.sub + audioState.low + audioState.mid + audioState.high) * 0.25;
+  } else {
+    for (let i = 0; i < 16; i++) {
+      audioState.bands[i] *= 0.88;
+      audioState.peaks[i] = Math.max(0, audioState.peaks[i] - dtSec * 0.6);
+    }
+    audioState.sub *= 0.88; audioState.low *= 0.88; audioState.mid *= 0.88; audioState.high *= 0.88;
+    audioState.rms *= 0.88;
+  }
+}
+
+// ─── Pixel & Color Helpers ────────────────────────────────────────────────────
+function clamp8(v) { return v < 0 ? 0 : (v > 255 ? 255 : v | 0); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function setPx(buf, x, y, r, g, b) {
+  x = x | 0; y = y | 0;
+  if (x < 0 || x > 15 || y < 0 || y > 15) return;
+  const i = (y * 16 + x) * 3;
+  buf[i] = clamp8(r); buf[i + 1] = clamp8(g); buf[i + 2] = clamp8(b);
+}
+
+function addPx(buf, x, y, r, g, b) {
+  x = x | 0; y = y | 0;
+  if (x < 0 || x > 15 || y < 0 || y > 15) return;
+  const i = (y * 16 + x) * 3;
+  buf[i] = clamp8(buf[i] + r);
+  buf[i + 1] = clamp8(buf[i + 1] + g);
+  buf[i + 2] = clamp8(buf[i + 2] + b);
+}
+
+function blendPx(buf, x, y, r, g, b, a) {
+  x = x | 0; y = y | 0;
+  if (x < 0 || x > 15 || y < 0 || y > 15 || a <= 0) return;
+  if (a > 1) a = 1;
+  const i = (y * 16 + x) * 3;
+  buf[i] = clamp8(buf[i] * (1 - a) + r * a);
+  buf[i + 1] = clamp8(buf[i + 1] * (1 - a) + g * a);
+  buf[i + 2] = clamp8(buf[i + 2] * (1 - a) + b * a);
+}
+
+function addGlow(buf, cx, cy, radius, r, g, b, intensity) {
+  const r2 = radius * radius;
+  const x0 = Math.max(0, Math.floor(cx - radius));
+  const x1 = Math.min(15, Math.ceil(cx + radius));
+  const y0 = Math.max(0, Math.floor(cy - radius));
+  const y1 = Math.min(15, Math.ceil(cy + radius));
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const dx = x - cx, dy = y - cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= r2) continue;
+      const f = Math.pow(1 - Math.sqrt(d2) / radius, 1.75) * intensity;
+      addPx(buf, x, y, r * f, g * f, b * f);
+    }
+  }
+}
+
+// ─── Scene 1: 🎄 Candlelit Pine Tree ──────────────────────────────────────────
+const treeSnow = Array.from({ length: 14 }, (_, i) => ({
+  x: (i * 3.7) % 16,
+  y: (i * 2.9) % 16,
+  sp: 0.7 + (i % 4) * 0.35,
+  ph: i * 1.1,
+}));
+
+const treeOrnaments = [
+  { x: 7, y: 5, band: 2,  col: [255, 70, 65] },
+  { x: 9, y: 6, band: 5,  col: [255, 195, 70] },
+  { x: 6, y: 7, band: 8,  col: [255, 130, 50] },
+  { x: 8, y: 8, band: 11, col: [255, 225, 130] },
+  { x: 10, y: 9, band: 4, col: [235, 55, 75] },
+  { x: 5, y: 10, band: 9, col: [255, 185, 65] },
+  { x: 8, y: 11, band: 6, col: [255, 80, 60] },
+  { x: 11, y: 11, band: 13, col: [255, 215, 120] },
+  { x: 6, y: 12, band: 3, col: [255, 150, 55] },
+  { x: 9, y: 12, band: 10, col: [255, 235, 165] },
+];
+
+// Half-width of tree branches per row y (rows 3..12)
+const TREE_HALF_W = { 3: 0, 4: 1, 5: 2, 6: 2, 7: 3, 8: 3, 9: 4, 10: 4, 11: 5, 12: 5 };
+
+function renderCozyTree(buf, t, dt, a) {
+  const ts = t * speedMul;
+  const rx = reactivity;
+  const lowGlow = Math.min(1.2, (a.sub * 0.6 + a.low * 0.4) * rx);
+  const midGlow = Math.min(1.2, a.mid * rx);
+  const highGlow = Math.min(1.2, a.high * rx);
+  const beat = a.beat * rx;
+
+  // Deep cozy midnight sky with warm floor reflection
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const sky = y / 15;
+      let r = 8 + sky * 12;
+      let g = 10 + sky * 8;
+      let b = 24 - sky * 8;
+      if (y >= 14) {
+        // Cozy wooden floor / snowy hearth base
+        const dist = Math.abs(x - 7.5) / 8;
+        const hearth = Math.max(0, 1 - dist) * (0.35 + lowGlow * 0.55);
+        r = 26 + hearth * 75;
+        g = 18 + hearth * 38;
+        b = 14 + hearth * 12;
+      }
+      setPx(buf, x, y, r, g, b);
+    }
+  }
+
+  // Gentle falling snowflakes in background
+  for (const fl of treeSnow) {
+    fl.y = (fl.y + dt * speedMul * fl.sp * (0.9 + highGlow * 1.4)) % 14.2;
+    const fx = (fl.x + Math.sin(ts * 0.9 + fl.ph) * 0.8 + 16) % 16;
+    const br = 0.25 + 0.35 * highGlow + 0.2 * Math.sin(ts * 2.5 + fl.ph);
+    addPx(buf, Math.round(fx), Math.floor(fl.y), 150 * br, 170 * br, 200 * br);
+  }
+
+  // Tree trunk
+  for (let y = 13; y <= 14; y++) {
+    for (let x = 7; x <= 8; x++) {
+      setPx(buf, x, y, 78 + lowGlow * 32, 42 + lowGlow * 15, 20);
+    }
+  }
+
+  // Layered evergreen pine foliage
+  for (let y = 3; y <= 12; y++) {
+    const hw = TREE_HALF_W[y];
+    for (let x = 7 - hw; x <= 8 + hw; x++) {
+      if (x < 0 || x > 15) continue;
+      const edge = (x === 7 - hw || x === 8 + hw) ? 0.78 : 1.0;
+      const depth = 0.75 + 0.25 * ((y - 3) / 9);
+      const wave = 0.08 * Math.sin(ts * 1.4 + y * 0.7 + x * 0.5);
+      // Warm golden ripple descending from top on beat
+      const rippleDist = Math.abs((y - 2) - (1 - a.beat) * 11);
+      const ripple = a.beat > 0.05 ? Math.max(0, 1 - rippleDist * 0.55) * a.beat * 0.55 * rx : 0;
+      const r = (14 + lowGlow * 18) * edge + ripple * 125;
+      const g = (52 + depth * 44 + wave * 30 + midGlow * 18) * edge + ripple * 75;
+      const b = (24 + depth * 12) * edge + ripple * 18;
+      setPx(buf, x, y, r, g, b);
+    }
+  }
+
+  // Twinkling fairy-light ornaments
+  for (let i = 0; i < treeOrnaments.length; i++) {
+    const o = treeOrnaments[i];
+    const bVal = a.bands[o.band] * rx;
+    const twinkle = 0.42 + 0.58 * Math.pow(0.5 + 0.5 * Math.sin(ts * 2.2 + i * 1.7), 1.5);
+    const inten = Math.min(1.25, 0.35 + twinkle * 0.45 + bVal * 0.75 + beat * 0.25);
+    addGlow(buf, o.x, o.y, 1.8, o.col[0], o.col[1], o.col[2], inten * 0.35);
+    setPx(buf, o.x, o.y, o.col[0] * inten, o.col[1] * inten, o.col[2] * inten);
+  }
+
+  // Golden star topper at (7.5, 1.5)
+  const starInt = Math.min(1.4, 0.78 + highGlow * 0.5 + beat * 0.45);
+  addGlow(buf, 7.5, 1.8, 3.2 + beat * 1.1, 255, 195, 70, 0.45 * starInt);
+  setPx(buf, 7, 1, 255 * starInt, 225 * starInt, 115 * starInt);
+  setPx(buf, 8, 1, 255 * starInt, 225 * starInt, 115 * starInt);
+  setPx(buf, 7, 2, 255 * starInt, 200 * starInt, 85 * starInt);
+  setPx(buf, 8, 2, 255 * starInt, 200 * starInt, 85 * starInt);
+}
+
+// ─── Scene 2: 🕯️ Four Advent Candles ─────────────────────────────────────────
+const candleEmbers = Array.from({ length: 10 }, (_, i) => ({
+  x: 2 + (i % 4) * 4,
+  y: 4 + (i * 1.3) % 6,
+  vy: 1.5 + (i % 3) * 0.7,
+  life: (i * 0.19) % 1,
+}));
+
+function renderAdventCandles(buf, t, dt, a) {
+  const ts = t * speedMul;
+  const rx = reactivity;
+  const beat = a.beat * rx;
+
+  // Deep burgundy-velvet cozy backdrop
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const grad = y / 15;
+      setPx(buf, x, y, 16 + grad * 14, 6 + grad * 5, 10 + grad * 6);
+    }
+  }
+
+  // Four Adventskranz candles driven by Sub / Low / Mid / High
+  const candles = [
+    { cx: 2,  h: 6, energy: a.sub,  wax: [185, 38, 46] },
+    { cx: 6,  h: 7, energy: a.low,  wax: [195, 44, 52] },
+    { cx: 10, h: 7, energy: a.mid,  wax: [185, 38, 46] },
+    { cx: 14, h: 6, energy: a.high, wax: [195, 44, 52] },
+  ];
+
+  // Warm halos first so they layer softly behind everything
+  for (let i = 0; i < 4; i++) {
+    const c = candles[i];
+    const e = Math.min(1.2, c.energy * rx);
+    const wickY = 14 - c.h;
+    const sway = Math.sin(ts * (3.2 + i * 0.7) + i * 2.1) * (0.35 + e * 0.45);
+    const flameH = 2.1 + e * 2.6 + beat * 0.7;
+    const fy = wickY - 1 - flameH * 0.45;
+    const rad = 3.2 + e * 2.1 + beat * 1.3;
+    addGlow(buf, c.cx - 0.5 + sway, fy, rad, 255, 140, 42, 0.36 + e * 0.25 + beat * 0.16);
+  }
+
+  // Pine evergreen wreath base along bottom row
+  for (let x = 0; x < 16; x++) {
+    const berry = (x === 0 || x === 4 || x === 8 || x === 12 || x === 15);
+    if (berry) {
+      setPx(buf, x, 15, 165, 28, 38);
+    } else {
+      setPx(buf, x, 15, 18, 62 + (x % 2) * 16, 26);
+    }
+    if (x % 3 === 1) setPx(buf, x, 14, 16, 48, 22);
+  }
+
+  // Draw each candle body, wick & dancing teardrop flame
+  for (let i = 0; i < 4; i++) {
+    const c = candles[i];
+    const e = Math.min(1.25, c.energy * rx);
+    const topY = 15 - c.h;
+
+    // Candle pillar (2 px wide: cx-1 and cx)
+    for (let y = topY; y <= 14; y++) {
+      const topGlow = Math.max(0, 1 - (y - topY) * 0.32) * (0.45 + e * 0.45);
+      // Left side slightly lit, right side shadowed
+      setPx(buf, c.cx - 1, y,
+        c.wax[0] * 0.95 + topGlow * 70,
+        c.wax[1] * 0.95 + topGlow * 55,
+        c.wax[2] * 0.85 + topGlow * 20
+      );
+      setPx(buf, c.cx, y,
+        c.wax[0] * 0.65 + topGlow * 55,
+        c.wax[1] * 0.65 + topGlow * 40,
+        c.wax[2] * 0.65 + topGlow * 14
+      );
+    }
+
+    // Melted wax rim
+    setPx(buf, c.cx - 1, topY, 240, 175, 110);
+    setPx(buf, c.cx, topY, 210, 130, 85);
+
+    // Flame teardrop
+    const sway = Math.sin(ts * (3.6 + i * 0.8) + i * 1.9) * (0.35 + e * 0.55);
+    const flameH = Math.min(6, Math.max(2, Math.round(2.0 + e * 3.1 + beat * 0.8)));
+    for (let k = 0; k < flameH; k++) {
+      const frac = k / Math.max(1, flameH - 1);
+      const fx = Math.round(c.cx - 0.5 + sway * frac);
+      const fy = topY - 1 - k;
+      if (fy < 0) continue;
+      if (k === 0) {
+        // Hot creamy-white core
+        setPx(buf, fx, fy, 255, 246, 200);
+        addPx(buf, fx + (sway >= 0 ? 1 : -1), fy, 160, 95, 20);
+      } else if (frac < 0.65) {
+        // Bright golden-amber body
+        setPx(buf, fx, fy, 255, 185 - frac * 55, 42);
+      } else {
+        // Warm orange tip
+        addPx(buf, fx, fy, 235, 95, 18);
+      }
+    }
+  }
+
+  // Rising golden sparks on highs
+  const highE = Math.min(1.2, a.high * rx);
+  for (let i = 0; i < candleEmbers.length; i++) {
+    const em = candleEmbers[i];
+    em.life += dt * speedMul * (0.45 + highE * 1.1);
+    if (em.life >= 1) {
+      em.life = 0;
+      const ci = i % 4;
+      em.x = candles[ci].cx - 0.5 + (Math.random() - 0.5) * 1.2;
+      em.y = 14 - candles[ci].h - 2;
+    }
+    const y = em.y - em.life * (3.5 + highE * 3.5);
+    const x = em.x + Math.sin(ts * 3 + i) * 0.5;
+    const alpha = Math.sin(em.life * Math.PI) * (0.2 + highE * 0.85);
+    addPx(buf, Math.round(x), Math.round(y), 255 * alpha, 195 * alpha, 75 * alpha);
+  }
+}
+
+// ─── Scene 3: ❄️ Snow Globe Alpine Cabin ─────────────────────────────────────
+const cabinSnow = Array.from({ length: 18 }, (_, i) => ({
+  x: (i * 2.7) % 16,
+  y: (i * 1.9) % 13,
+  sp: 0.7 + (i % 5) * 0.28,
+  ph: i * 0.9,
+}));
+
+const smokePuffs = Array.from({ length: 6 }, (_, i) => ({
+  age: i / 6,
+}));
+
+function renderAlpineCabin(buf, t, dt, a) {
+  const ts = t * speedMul;
+  const rx = reactivity;
+  const hearth = Math.min(1.25, (a.sub * 0.55 + a.low * 0.45) * rx);
+  const midE = Math.min(1.2, a.mid * rx);
+  const highE = Math.min(1.2, a.high * rx);
+  const beat = a.beat * rx;
+
+  // Starry winter night sky
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const g = y / 15;
+      setPx(buf, x, y, 8 + g * 8, 12 + g * 12, 28 + g * 16);
+    }
+  }
+
+  // Crescent moon (top-left)
+  setPx(buf, 2, 1, 240, 228, 185);
+  setPx(buf, 3, 1, 215, 200, 155);
+  setPx(buf, 2, 2, 235, 220, 175);
+  setPx(buf, 3, 2, 14, 18, 36); // crescent cutout
+  addGlow(buf, 2.2, 1.5, 2.6, 220, 205, 160, 0.22);
+
+  // Snowy hills ground (rows 13..15)
+  for (let y = 13; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const hill = (y === 13 && (x < 3 || x > 13)) ? 1 : (y > 13 ? 1 : 0);
+      if (hill) {
+        const shade = 0.85 + 0.15 * Math.sin(x * 0.5);
+        setPx(buf, x, y, 165 * shade, 185 * shade, 215 * shade);
+      }
+    }
+  }
+  for (let x = 3; x <= 13; x++) {
+    setPx(buf, x, 14, 175, 192, 218);
+    setPx(buf, x, 15, 145, 165, 195);
+  }
+
+  // Little pine tree on the left of the cabin
+  setPx(buf, 1, 10, 22, 68, 38);
+  setPx(buf, 0, 11, 20, 62, 34); setPx(buf, 1, 11, 28, 82, 44); setPx(buf, 2, 11, 20, 62, 34);
+  setPx(buf, 0, 12, 18, 56, 30); setPx(buf, 1, 12, 24, 72, 38); setPx(buf, 2, 12, 18, 56, 30);
+  setPx(buf, 1, 13, 62, 36, 20);
+
+  // Chimney (x=11, y=5..7) & rhythmic curling smoke
+  setPx(buf, 11, 5, 95, 72, 68);
+  setPx(buf, 11, 6, 82, 62, 58);
+  setPx(buf, 11, 7, 74, 54, 52);
+
+  for (let i = 0; i < smokePuffs.length; i++) {
+    const p = smokePuffs[i];
+    p.age = (p.age + dt * speedMul * (0.28 + midE * 0.45)) % 1.0;
+    const sy = 4.6 - p.age * 4.6;
+    const sx = 11 + Math.sin(p.age * 5.2 + ts * 1.4) * (0.8 + highE * 0.9) + p.age * 1.8;
+    const alpha = Math.sin(p.age * Math.PI) * (0.35 + midE * 0.45);
+    addPx(buf, Math.round(sx), Math.round(sy), 175 * alpha, 175 * alpha, 190 * alpha);
+  }
+
+  // Wooden cabin walls (x=5..12, y=9..13)
+  for (let y = 9; y <= 13; y++) {
+    for (let x = 5; x <= 12; x++) {
+      const log = (y % 2 === 0) ? 1.0 : 0.82;
+      setPx(buf, x, y, 108 * log, 62 * log, 34 * log);
+    }
+  }
+
+  // Pitched snow-covered roof (y=6..9)
+  const roofRows = [
+    [6, 8, 9],
+    [7, 7, 10],
+    [8, 6, 11],
+    [9, 4, 13],
+  ];
+  for (const [ry, x0, x1] of roofRows) {
+    for (let x = x0; x <= x1; x++) {
+      // Crisp snow on top edge, dark timber underside
+      const isEdge = (ry < 9) || (x === x0 || x === x1);
+      if (isEdge) {
+        setPx(buf, x, ry, 215, 226, 242);
+      }
+    }
+  }
+  // Roof gable timber
+  for (let x = 7; x <= 10; x++) setPx(buf, x, 8, 92, 52, 28);
+  setPx(buf, 8, 7, 98, 56, 30); setPx(buf, 9, 7, 98, 56, 30);
+
+  // Cozy glowing windows (pulse with bass/hearth + beat!)
+  const winGlow = Math.min(1.35, 0.58 + hearth * 0.6 + beat * 0.35);
+  const wr = 255 * winGlow;
+  const wg = (178 + hearth * 35) * winGlow;
+  const wb = (62 + beat * 40) * winGlow;
+
+  // Left 2x2 window (x=6..7, y=10..11) + right window (x=10..11, y=10..11)
+  addGlow(buf, 6.5, 10.5, 3.4 + hearth * 1.2, 255, 155, 45, 0.32 * winGlow);
+  addGlow(buf, 10.5, 10.5, 3.4 + hearth * 1.2, 255, 155, 45, 0.32 * winGlow);
+  for (const wx of [6, 7, 10, 11]) {
+    setPx(buf, wx, 10, wr, wg, wb);
+    setPx(buf, wx, 11, wr * 0.92, wg * 0.85, wb * 0.7);
+  }
+  // Little arched door (x=8..9, y=11..13)
+  setPx(buf, 8, 11, 72, 38, 22); setPx(buf, 9, 11, 72, 38, 22);
+  setPx(buf, 8, 12, 64, 34, 18); setPx(buf, 9, 12, 64, 34, 18);
+  setPx(buf, 8, 13, 58, 30, 16); setPx(buf, 9, 13, 58, 30, 16);
+  // Warm snow spill in front of windows
+  addGlow(buf, 8.5, 14.2, 3.5, 255, 165, 65, 0.25 * winGlow);
+
+  // Swirling snowfall driven by highs
+  const wind = 0.6 + highE * 2.2;
+  for (const fl of cabinSnow) {
+    fl.y = (fl.y + dt * speedMul * fl.sp * (0.9 + highE * 1.3)) % 14.5;
+    fl.x = (fl.x + dt * speedMul * wind * 0.45 + Math.sin(ts + fl.ph) * dt * 0.8 + 16) % 16;
+    const br = 0.45 + highE * 0.45;
+    addPx(buf, Math.floor(fl.x), Math.floor(fl.y), 195 * br, 210 * br, 235 * br);
+  }
+}
+
+// ─── Scene 4: ✨ Fairy-Light Garland (Warm Bokeh) ─────────────────────────────
+const garlandBulbs = [
+  // Upper draped swag (6 bulbs)
+  { x: 1.5,  y: 3.0, band: 0,  col: [255, 190, 75] },
+  { x: 4.2,  y: 4.8, band: 2,  col: [255, 135, 65] },
+  { x: 7.0,  y: 5.5, band: 5,  col: [255, 220, 120] },
+  { x: 9.8,  y: 5.3, band: 8,  col: [245, 95, 95] },
+  { x: 12.5, y: 4.3, band: 11, col: [255, 185, 70] },
+  { x: 14.8, y: 2.7, band: 14, col: [255, 230, 145] },
+  // Lower draped swag (6 bulbs)
+  { x: 1.2,  y: 9.4, band: 1,  col: [245, 105, 85] },
+  { x: 3.8,  y: 11.4, band: 4, col: [255, 210, 100] },
+  { x: 6.7,  y: 12.4, band: 7, col: [255, 155, 60] },
+  { x: 9.6,  y: 12.2, band: 10, col: [255, 225, 135] },
+  { x: 12.4, y: 11.1, band: 12, col: [255, 120, 75] },
+  { x: 14.8, y: 9.2, band: 15, col: [255, 195, 80] },
+];
+
+let garlandWavePos = -4;
+
+function renderFairyGarland(buf, t, dt, a) {
+  const ts = t * speedMul;
+  const rx = reactivity;
+  const warmBg = Math.min(1.0, (a.sub * 0.5 + a.low * 0.5) * rx);
+  const highE = Math.min(1.2, a.high * rx);
+
+  if (a.beat > 0.85) garlandWavePos = -2;
+  garlandWavePos += dt * speedMul * 14;
+
+  // Cozy deep espresso-velvet background with gentle amber ambient wash
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const vignette = 1 - (Math.hypot(x - 7.5, y - 7.5) / 13) * 0.5;
+      setPx(buf, x, y,
+        (14 + warmBg * 24) * vignette,
+        (8 + warmBg * 12) * vignette,
+        (10 + warmBg * 4) * vignette
+      );
+    }
+  }
+
+  // Subtle dark pine wire catenaries
+  for (let x = 0; x < 16; x++) {
+    const u = (x - 7.5) / 7.5;
+    const y1 = Math.round(5.4 - u * u * 2.8);
+    const y2 = Math.round(12.2 - u * u * 3.1);
+    blendPx(buf, x, y1, 32, 58, 36, 0.7);
+    blendPx(buf, x, y2, 32, 58, 36, 0.7);
+  }
+
+  // Soft out-of-focus background bokeh circles
+  const bgBokeh = [
+    [3.5, 8.0, 255, 160, 60],
+    [11.5, 7.6, 240, 100, 80],
+    [7.8, 1.5, 255, 200, 100],
+    [8.0, 14.6, 255, 175, 75],
+  ];
+  for (let i = 0; i < bgBokeh.length; i++) {
+    const [bx, by, r, g, b] = bgBokeh[i];
+    const pulse = 0.14 + 0.14 * Math.sin(ts * 1.1 + i * 1.8) + warmBg * 0.16;
+    addGlow(buf, bx, by, 3.4, r, g, b, pulse);
+  }
+
+  // Glowing fairy bulbs mapped to 16-band spectrum + beat glide wave
+  for (let i = 0; i < garlandBulbs.length; i++) {
+    const bl = garlandBulbs[i];
+    const bVal = a.bands[bl.band] * rx;
+    const waveHit = Math.max(0, 1 - Math.abs(bl.x - garlandWavePos) * 0.35) * 0.65;
+    const breath = 0.25 + 0.2 * Math.sin(ts * 1.8 + i * 1.3);
+    const inten = Math.min(1.4, 0.38 + breath + bVal * 0.85 + waveHit);
+    const rad = 2.4 + bVal * 1.9 + waveHit * 1.2;
+    addGlow(buf, bl.x, bl.y, rad, bl.col[0], bl.col[1], bl.col[2], 0.58 * inten);
+    // Bright warm filament core
+    addPx(buf, Math.round(bl.x), Math.round(bl.y),
+      Math.min(255, bl.col[0] * 0.6 + 130 * inten),
+      Math.min(255, bl.col[1] * 0.6 + 115 * inten),
+      Math.min(255, bl.col[2] * 0.5 + 80 * inten)
+    );
+  }
+
+  // Delicate high-frequency star-twinkles
+  if (highE > 0.18) {
+    for (let k = 0; k < 5; k++) {
+      const tx = Math.floor((Math.sin(k * 12.7 + Math.floor(ts * 4) * 0.7) * 0.5 + 0.5) * 16);
+      const ty = Math.floor((Math.cos(k * 9.3 + Math.floor(ts * 3.2) * 0.9) * 0.5 + 0.5) * 16);
+      const tw = Math.max(0, Math.sin(ts * 7 + k * 2.1)) * highE * 0.7;
+      addPx(buf, tx, ty, 255 * tw, 235 * tw, 185 * tw);
+    }
+  }
+}
+
+// ─── Scene 5: 🌌 Nordic Winter Aurora ─────────────────────────────────────────
+const auroraStars = [
+  [1, 1], [4, 0], [7, 2], [11, 1], [14, 0], [15, 2], [2, 3], [9, 0], [13, 3],
+];
+// Snowy alpine pine horizon heights per column x=0..15
+const HORIZON_H = [3, 4, 3, 2, 3, 5, 3, 2, 2, 3, 4, 3, 2, 4, 5, 3];
+
+function renderNordicAurora(buf, t, dt, a) {
+  const ts = t * speedMul;
+  const rx = reactivity;
+  const bassH = Math.min(1.25, (a.sub * 0.6 + a.low * 0.4) * rx);
+  const midFlow = Math.min(1.25, a.mid * rx);
+  const highStar = Math.min(1.25, a.high * rx);
+  const beat = a.beat * rx;
+
+  // Deep Nordic winter night sky
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const f = y / 15;
+      setPx(buf, x, y, 6 + f * 6, 10 + f * 12, 22 + f * 16);
+    }
+  }
+
+  // Twinkling winter stars above the aurora
+  for (let i = 0; i < auroraStars.length; i++) {
+    const [sx, sy] = auroraStars[i];
+    const tw = 0.25 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(ts * 2.4 + i * 1.9), 2) + highStar * 0.45;
+    addPx(buf, sx, sy, 225 * tw, 230 * tw, 255 * tw);
+  }
+
+  // Silky aurora curtains (cozy Nordic palette: muted teal -> pine -> dusty rose -> moonlight gold)
+  for (let x = 0; x < 16; x++) {
+    const bandE = a.bands[x] * rx;
+    const wave1 = Math.sin(x * 0.42 + ts * 0.65) * 1.8 + Math.sin(x * 0.23 - ts * 0.4) * 1.2;
+    const baseLine = 9.5 + wave1 * 0.55;
+    const curtainH = 3.2 + bassH * 3.8 + bandE * 2.2 + beat * 1.2;
+
+    for (let y = 0; y < 14; y++) {
+      const distAbove = baseLine - y;
+      if (distAbove < -1.5 || distAbove > curtainH + 1.5) continue;
+      // Vertical ribbon intensity
+      let v = 0;
+      if (distAbove >= 0 && distAbove <= curtainH) {
+        const norm = distAbove / curtainH;
+        v = Math.sin(norm * Math.PI) * (0.65 + 0.35 * Math.sin(x * 0.7 - ts * 1.3 + y * 0.3));
+      } else {
+        v = Math.max(0, 1 - Math.abs(distAbove < 0 ? distAbove : distAbove - curtainH) / 1.5) * 0.22;
+      }
+
+      // Cozy color gradient along ribbon height: pine-teal bottom -> warm gold/rose top
+      const hFrac = Math.max(0, Math.min(1, distAbove / Math.max(1, curtainH)));
+      const roseMix = Math.min(1, midFlow * 0.75 + beat * 0.35) * hFrac;
+      const r = lerp(38, 228, roseMix) * v + beat * 35 * v;
+      const g = lerp(175, 128, roseMix) * v + (1 - hFrac) * 35 * v;
+      const b = lerp(142, 132, roseMix) * v;
+      addPx(buf, x, y, r * (0.72 + bandE * 0.45), g * (0.72 + bandE * 0.45), b * (0.72 + bandE * 0.45));
+    }
+  }
+
+  // Snowy pine-tree silhouette horizon along bottom
+  for (let x = 0; x < 16; x++) {
+    const topY = 16 - HORIZON_H[x];
+    for (let y = topY; y < 16; y++) {
+      if (y === topY) {
+        // Subtle moonlight/snow frosting on pine tips
+        setPx(buf, x, y, 28 + beat * 16, 46 + beat * 16, 56 + beat * 18);
+      } else if (y === 15) {
+        // Deep snow bank at very bottom
+        setPx(buf, x, y, 42, 54, 68);
+      } else {
+        setPx(buf, x, y, 10, 20, 22);
+      }
+    }
+  }
+}
+
+// ─── Scene 6: ❄️ Cozy Snowfall (Lantern & Parallax Flurry) ───────────────────
+const snowfallLayers = [
+  // Distant slow pale-blue flakes
+  ...Array.from({ length: 14 }, (_, i) => ({
+    layer: 0,
+    x: (i * 3.1 + 0.5) % 16,
+    y: (i * 2.3) % 14,
+    vy: 0.75 + (i % 3) * 0.25,
+    ph: i * 1.13,
+  })),
+  // Mid-depth drifting silver-white flakes
+  ...Array.from({ length: 12 }, (_, i) => ({
+    layer: 1,
+    x: (i * 2.7 + 1.2) % 16,
+    y: (i * 1.9 + 0.7) % 14,
+    vy: 1.35 + (i % 4) * 0.3,
+    ph: i * 1.61,
+  })),
+  // Foreground close bright flakes catching the golden lantern light
+  ...Array.from({ length: 7 }, (_, i) => ({
+    layer: 2,
+    x: (i * 4.3 + 0.3) % 16,
+    y: (i * 3.1 + 1.1) % 14,
+    vy: 2.15 + (i % 3) * 0.45,
+    ph: i * 2.07,
+  })),
+];
+
+function renderCozySnowfall(buf, t, dt, a) {
+  const ts = t * speedMul;
+  const rx = reactivity;
+  const bassGlow = Math.min(1.3, (a.sub * 0.6 + a.low * 0.4) * rx);
+  const midWind = Math.min(1.3, a.mid * rx);
+  const highShimmer = Math.min(1.3, a.high * rx);
+  const beat = a.beat * rx;
+
+  // Deep winter twilight gradient sky
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const f = y / 15;
+      setPx(buf, x, y, 7 + f * 9, 12 + f * 14, 28 + f * 22);
+    }
+  }
+
+  // Warm cozy streetlamp / lantern on the left (x=2, y=5..13)
+  const lampInt = Math.min(1.35, 0.65 + bassGlow * 0.55 + beat * 0.35);
+  addGlow(buf, 2.5, 5.2, 5.8 + bassGlow * 1.8 + beat * 1.2, 255, 175, 68, 0.36 * lampInt);
+  // Iron lamp post
+  for (let y = 7; y <= 13; y++) {
+    setPx(buf, 2, y, 34, 30, 36);
+  }
+  setPx(buf, 1, 4, 48, 42, 46); setPx(buf, 2, 4, 58, 50, 52); setPx(buf, 3, 4, 48, 42, 46);
+  setPx(buf, 2, 3, 185, 200, 225); // tiny snow cap on lantern
+  // Glowing lantern glass
+  setPx(buf, 2, 5, 255 * lampInt, 225 * lampInt, 130 * lampInt);
+  setPx(buf, 2, 6, 255 * lampInt, 185 * lampInt, 75 * lampInt);
+  addPx(buf, 1, 5, 185 * lampInt, 120 * lampInt, 38 * lampInt);
+  addPx(buf, 3, 5, 185 * lampInt, 120 * lampInt, 38 * lampInt);
+
+  // Soft rolling snowdrifts along the bottom (rows 13..15)
+  for (let x = 0; x < 16; x++) {
+    const driftTop = 13.4 + Math.sin(x * 0.45 + 0.6) * 0.7;
+    const lampWarm = Math.max(0, 1 - Math.abs(x - 2.5) / 7.5) * (0.45 + bassGlow * 0.45);
+    for (let y = Math.floor(driftTop); y < 16; y++) {
+      const depth = (y - driftTop + 1) / 3;
+      const br = Math.max(0.6, 1.0 - depth * 0.2);
+      setPx(buf, x, y,
+        (158 + lampWarm * 92) * br,
+        (178 + lampWarm * 54) * br,
+        (212 - lampWarm * 26) * br
+      );
+    }
+  }
+
+  // 3-layer parallax snowflakes dancing with mid breeze & high shimmer
+  const breeze = Math.sin(ts * 0.55) * (0.8 + midWind * 2.2) + beat * 1.4;
+  for (const fl of snowfallLayers) {
+    const speedScale = 0.75 + highShimmer * 1.15 + beat * 0.45;
+    fl.y = (fl.y + dt * speedMul * fl.vy * speedScale) % 14.3;
+    const sway = Math.sin(ts * (1.2 + fl.layer * 0.4) + fl.ph) * (0.4 + fl.layer * 0.25);
+    fl.x = (fl.x + dt * speedMul * (breeze * (0.35 + fl.layer * 0.3) + sway) + 16) % 16;
+
+    const px = Math.floor(fl.x);
+    const py = Math.floor(fl.y);
+    const distLamp = Math.hypot(fl.x - 2.5, fl.y - 5.2);
+    const warmCatch = Math.max(0, 1 - distLamp / 6.2) * (0.65 + bassGlow * 0.45);
+    const sparkle = fl.layer === 2 ? (0.75 + 0.45 * Math.sin(ts * 6 + fl.ph) * highShimmer) : 1.0;
+
+    if (fl.layer === 0) {
+      addPx(buf, px, py, (75 + warmCatch * 85), (92 + warmCatch * 58), (125 + warmCatch * 10));
+    } else if (fl.layer === 1) {
+      addPx(buf, px, py, (145 + warmCatch * 105), (165 + warmCatch * 65), (205 - warmCatch * 20));
+    } else {
+      const r = (205 + warmCatch * 50) * sparkle;
+      const g = (220 + warmCatch * 25) * sparkle;
+      const b = (245 - warmCatch * 55) * sparkle;
+      setPx(buf, px, py, r, g, b);
+    }
+  }
+}
+
+// ─── Scene 7: 🦌 Golden Reindeer (Rudolph in Shimmering Gold) ────────────────
+const REINDEER_FRAMES = [
+  // Frame A: prancing trot
+  [
+    '..A..A..........',
+    '...AA...A.......',
+    '....A..AA.......',
+    '.....GGG........',
+    '....GGGGN.......',
+    '.....GGG........',
+    '......GGG.......',
+    '.....GGGGGGGG...',
+    '....GGGGGGGGGG..',
+    '....GGGGGGGGGG..',
+    '.....GGGGGGGG...',
+    '.....G......G...',
+    '....G........G..',
+    '...G..........G.',
+  ],
+  // Frame B: hooves lifted / galloping
+  [
+    '..A..A..........',
+    '...AA...A.......',
+    '....A..AA.......',
+    '.....GGG........',
+    '....GGGGN.......',
+    '.....GGG........',
+    '......GGG.......',
+    '.....GGGGGGGG...',
+    '....GGGGGGGGGG..',
+    '....GGGGGGGGGG..',
+    '.....GGGGGGGG...',
+    '......G....G....',
+    '.......G..G.....',
+    '......G....G....',
+  ],
+];
+
+const reindeerDust = Array.from({ length: 14 }, (_, i) => ({
+  x: (i * 2.3) % 16,
+  y: 3 + (i * 1.9) % 11,
+  sp: 1.8 + (i % 4) * 0.7,
+  ph: i * 1.3,
+}));
+
+function renderGoldenReindeer(buf, t, dt, a) {
+  const ts = t * speedMul;
+  const rx = reactivity;
+  const bassE = Math.min(1.3, (a.sub * 0.6 + a.low * 0.4) * rx);
+  const midE = Math.min(1.3, a.mid * rx);
+  const highE = Math.min(1.3, a.high * rx);
+  const beat = a.beat * rx;
+
+  // Deep royal midnight-crimson winter sky
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const f = y / 15;
+      setPx(buf, x, y, 16 + f * 18, 6 + f * 6, 24 - f * 8);
+    }
+  }
+
+  // Golden stardust streaming left-to-right behind Rudolph
+  for (const d of reindeerDust) {
+    d.x = (d.x + dt * speedMul * d.sp * (0.9 + highE * 1.4)) % 16;
+    const dy = d.y + Math.sin(ts * 2.5 + d.ph) * 0.5;
+    const br = 0.28 + 0.45 * highE + 0.25 * Math.sin(ts * 5 + d.ph);
+    addPx(buf, Math.floor(d.x), Math.floor(dy), 255 * br, 205 * br, 85 * br);
+  }
+
+  // Prance bounce & frame toggle on beat/mid
+  const hop = (a.beat > 0.35 || Math.sin(ts * 5.2) > 0.3) ? -1 : 0;
+  const frameIdx = (Math.floor(ts * (3.2 + midE * 2.5)) + a.beatCount) & 1;
+  const sprite = REINDEER_FRAMES[frameIdx];
+
+  // Warm golden aura around the reindeer
+  addGlow(buf, 8.0, 8.5 + hop, 6.2 + bassE * 1.4, 255, 185, 55, 0.24 + bassE * 0.2);
+
+  let noseX = 8, noseY = 5 + hop;
+  for (let r = 0; r < sprite.length; r++) {
+    const row = sprite[r];
+    for (let c = 0; c < 16; c++) {
+      const ch = row[c];
+      if (ch === '.') continue;
+      // Flip horizontally so reindeer faces right proudly (x = 15 - c)
+      const x = 15 - c;
+      const y = r + 1 + hop;
+      if (ch === 'N') {
+        noseX = x; noseY = y;
+      } else if (ch === 'A') {
+        // Gleaming bright gold antlers
+        const sh = 0.85 + 0.35 * Math.sin(ts * 6 + x + y) + highE * 0.3;
+        setPx(buf, x, y, 255 * sh, 228 * sh, 120 * sh);
+      } else if (ch === 'G') {
+        // Metallic gold body with diagonal shimmer wave
+        const sheen = 0.78 + 0.32 * Math.sin(ts * 4.2 + x * 0.55 - y * 0.45) + midE * 0.22;
+        setPx(buf, x, y, 255 * sheen, 188 * sheen, 42 * sheen);
+      }
+    }
+  }
+
+  // Rudolph's glowing ruby-red nose (pulses on bass & beat!)
+  const noseInt = Math.min(1.5, 0.8 + bassE * 0.65 + beat * 0.65);
+  addGlow(buf, noseX, noseY, 2.8 + beat * 1.6, 255, 32, 42, 0.58 * noseInt);
+  setPx(buf, noseX, noseY, 255, 55 + beat * 60, 55 + beat * 40);
+
+  // Subtle snowy rooftop / cloud strip at bottom
+  for (let x = 0; x < 16; x++) {
+    const snow = 140 + Math.sin(x * 0.8 + ts) * 20;
+    setPx(buf, x, 15, snow, snow + 12, snow + 30);
+  }
+}
+
+// ─── Scene 8: 🎅 Dancing Santa (Cheesy Bopping Santa Claus) ──────────────────
+const SANTA_SPRITE = [
+  '......PPPP......',
+  '.....RRRRRR.....',
+  '....RRRRRRRR....',
+  '...WWWWWWWWWW...',
+  '...WSSSSSSSSW...',
+  '...WSKSSSSKSW...',
+  '...WSPSSSSPSW...',
+  '...WWWWWWWWWW...',
+  '....WWWWWWWW....',
+  '.....WWWWWW.....',
+  '...RRRRRRRRRR...',
+  '..RRRRRRRRRRRR..',
+  '..BBBBGGGGGBBB..',
+  '...RRRRRRRRRR...',
+];
+
+function renderDancingSanta(buf, t, dt, a) {
+  const ts = t * speedMul;
+  const rx = reactivity;
+  const bassE = Math.min(1.3, (a.sub * 0.6 + a.low * 0.4) * rx);
+  const midE = Math.min(1.3, a.mid * rx);
+  const highE = Math.min(1.3, a.high * rx);
+  const beat = a.beat * rx;
+
+  // Festive pine-green & cozy gold radial background
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const d = Math.hypot(x - 7.5, y - 8) / 11;
+      setPx(buf, x, y, 16 + (1 - d) * 20, 32 + (1 - d) * 32 + bassE * 14, 24 + (1 - d) * 14);
+    }
+  }
+
+  // Cheesy bop & side-to-side sway!
+  const swayX = Math.round(Math.sin(ts * 3.4) * (0.55 + midE * 0.85));
+  const bopY = (beat > 0.35) ? 0 : 1;
+
+  addGlow(buf, 7.5 + swayX, 8 + bopY, 6.5 + beat * 1.5, 255, 190, 75, 0.22 + bassE * 0.18);
+
+  const pal = {
+    R: [228, 36, 48],
+    W: [245, 244, 240],
+    P: [255, 252, 235], // pom-pom
+    S: [248, 192, 152], // skin
+    K: [24, 22, 34],    // eyes
+    B: [30, 26, 32],    // belt
+    G: [255, 205, 55],  // gold buckle
+  };
+
+  for (let r = 0; r < SANTA_SPRITE.length; r++) {
+    const row = SANTA_SPRITE[r];
+    for (let c = 0; c < 16; c++) {
+      const ch = row[c];
+      if (ch === '.') continue;
+      let dx = swayX;
+      // Pom-pom flops extra playfully!
+      if (ch === 'P') dx = Math.round(Math.sin(ts * 5.2 + 0.8) * (1.2 + midE));
+      const x = c + dx;
+      const y = r + 1 + bopY;
+      if (ch === 'P' && r === 6) {
+        // Rosy cheeks pulse on bass!
+        setPx(buf, x, y, 255, 110 + bassE * 30, 125);
+      } else if (ch === 'G') {
+        const gMul = 0.85 + bassE * 0.4 + beat * 0.3;
+        setPx(buf, x, y, 255 * gMul, 210 * gMul, 65 * gMul);
+      } else {
+        const rgb = pal[ch];
+        if (rgb) setPx(buf, x, y, rgb[0], rgb[1], rgb[2]);
+      }
+    }
+  }
+
+  // Corner sparkles on highs
+  for (let k = 0; k < 4; k++) {
+    const sx = [1, 14, 1, 14][k];
+    const sy = [2, 2, 13, 13][k];
+    const tw = Math.max(0, Math.sin(ts * 6 + k * 1.9)) * (0.35 + highE * 0.85);
+    addPx(buf, sx, sy, 255 * tw, 230 * tw, 135 * tw);
+  }
+}
+
+// ─── Scene 9: 🔔 Jingle Bells & Holly (Swinging Golden Bells) ────────────────
+function renderJingleBells(buf, t, dt, a) {
+  const ts = t * speedMul;
+  const rx = reactivity;
+  const bassE = Math.min(1.3, (a.sub * 0.6 + a.low * 0.4) * rx);
+  const midE = Math.min(1.3, a.mid * rx);
+  const highE = Math.min(1.3, a.high * rx);
+  const beat = a.beat * rx;
+
+  // Deep festive burgundy velvet background
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const v = 1 - Math.hypot(x - 7.5, y - 7.5) / 13;
+      setPx(buf, x, y, 28 + v * 28, 6 + v * 10, 14 + v * 14);
+    }
+  }
+
+  // Golden bell ring halo on beat
+  addGlow(buf, 7.5, 9.0, 5.5 + beat * 2.6, 255, 200, 65, 0.25 + beat * 0.42);
+
+  // Swing angle driven by music
+  const swing = Math.sin(ts * 3.6) * (0.22 + bassE * 0.24 + beat * 0.16);
+
+  // Draw two tilted golden bells pivoting from (7.5, 4.5)
+  for (const side of [-1, 1]) {
+    const ang = side * 0.34 + swing;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    for (let by = 0; by <= 7; by++) {
+      // Bell profile width widens toward mouth
+      const halfW = by <= 1 ? 1.1 : (by <= 4 ? 1.8 : (by <= 6 ? 2.5 : 3.0));
+      for (let bx = -3; bx <= 3; bx += 0.5) {
+        if (Math.abs(bx) > halfW) continue;
+        const lx = bx + side * 1.4;
+        const ly = by + 1.0;
+        const wx = Math.round(7.5 + lx * ca - ly * sa);
+        const wy = Math.round(4.5 + lx * sa + ly * ca);
+        const hi = 0.72 + 0.35 * Math.cos((bx / Math.max(1, halfW)) * 1.5 - ts * 2) + midE * 0.25 + beat * 0.25;
+        const isRim = (by === 7);
+        if (isRim) {
+          setPx(buf, wx, wy, 205 * hi, 138 * hi, 26 * hi);
+        } else {
+          setPx(buf, wx, wy, 255 * hi, 204 * hi, 56 * hi);
+        }
+      }
+    }
+    // Bell clapper dot
+    const cx = Math.round(7.5 + (side * 1.6) * ca - 8.6 * sa);
+    const cy = Math.round(4.5 + (side * 1.6) * sa + 8.6 * ca);
+    setPx(buf, cx, cy, 255, 240, 155);
+  }
+
+  // Green holly leaves flanking the red bow at top
+  for (const [hx, hy] of [[3,3],[4,2],[4,3],[5,3],[10,3],[11,2],[11,3],[12,3]]) {
+    setPx(buf, hx, hy, 28, 138 + bassE * 30, 58);
+  }
+  // Bright ruby-red bow & holly berries at (7..8, 3..4)
+  for (const [rxp, ryp] of [[6,3],[7,3],[8,3],[9,3],[6,4],[9,4],[7,2],[8,2]]) {
+    setPx(buf, rxp, ryp, 235, 36 + beat * 35, 54);
+  }
+  setPx(buf, 7, 3, 255, 95, 105); setPx(buf, 8, 3, 255, 95, 105);
+
+  // Shimmering musical chime sparkles on highs
+  if (highE > 0.15 || beat > 0.3) {
+    for (let k = 0; k < 6; k++) {
+      const ang = (k / 6) * Math.PI * 2 + ts * 1.4;
+      const rad = 5.4 + Math.sin(ts * 5 + k) * 1.4 + beat * 1.2;
+      const sx = Math.round(7.5 + Math.cos(ang) * rad);
+      const sy = Math.round(8.5 + Math.sin(ang) * rad);
+      const br = Math.min(1, highE * 0.9 + beat * 0.6);
+      addPx(buf, sx, sy, 255 * br, 230 * br, 130 * br);
+    }
+  }
+}
+
+// ─── Scene 10 (0): 🥂 Glühwein Mug (Steaming Spiced Wine & Heart) ────────────
+const gluehSteam = Array.from({ length: 12 }, (_, i) => ({
+  age: i / 12,
+  col: 5 + (i % 6),
+  ph: i * 1.4,
+}));
+
+function renderGluehweinMug(buf, t, dt, a) {
+  const ts = t * speedMul;
+  const rx = reactivity;
+  const bassE = Math.min(1.3, (a.sub * 0.6 + a.low * 0.4) * rx);
+  const midE = Math.min(1.3, a.mid * rx);
+  const highE = Math.min(1.3, a.high * rx);
+  const beat = a.beat * rx;
+
+  // Warm cozy Xmas market evening backdrop
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const f = y / 15;
+      setPx(buf, x, y, 22 + f * 16, 10 + f * 8, 18 - f * 6);
+    }
+  }
+  // Wooden table surface at bottom
+  for (let x = 0; x < 16; x++) {
+    setPx(buf, x, 15, 68, 38, 22);
+  }
+
+  // Warm spiced aura behind the mug
+  addGlow(buf, 7.5, 9.5, 6.2 + bassE * 1.4, 255, 135, 50, 0.28 + bassE * 0.2);
+
+  // Rising aromatic steam wisps driven by mids
+  for (const s of gluehSteam) {
+    s.age = (s.age + dt * speedMul * (0.34 + midE * 0.55)) % 1.0;
+    const sy = 6.2 - s.age * 5.8;
+    const sx = s.col + Math.sin(s.age * 6.0 + ts * 2.0 + s.ph) * (0.7 + midE * 0.7);
+    const alpha = Math.sin(s.age * Math.PI) * (0.38 + midE * 0.45);
+    addPx(buf, Math.round(sx), Math.round(sy), 255 * alpha, 232 * alpha, 195 * alpha);
+  }
+
+  // Cinnamon stick poking out on the right (x=9..11, y=4..6)
+  setPx(buf, 11, 4, 158, 92, 42);
+  setPx(buf, 10, 5, 145, 82, 36);
+  setPx(buf, 9, 6, 132, 72, 30);
+
+  // Ceramic mug handle (x=11..13, y=8..12)
+  setPx(buf, 12, 8, 215, 52, 60); setPx(buf, 13, 9, 215, 52, 60);
+  setPx(buf, 13, 10, 195, 42, 52); setPx(buf, 13, 11, 185, 38, 48);
+  setPx(buf, 12, 12, 175, 36, 46);
+
+  // Mug body (x=4..11, y=7..14)
+  for (let y = 7; y <= 14; y++) {
+    for (let x = 4; x <= 11; x++) {
+      const shade = (x === 4 || x === 11) ? 0.75 : (x === 5 ? 1.12 : 0.95);
+      if (y === 7) {
+        // Creamy glazed mug rim + glowing Glühwein inside
+        if (x === 4 || x === 11) setPx(buf, x, y, 240, 232, 215);
+        else setPx(buf, x, y, 165 + bassE * 55, 22, 38);
+      } else {
+        setPx(buf, x, y, 210 * shade, 36 * shade, 48 * shade);
+      }
+    }
+  }
+
+  // Cute pulsing white/gold pixel heart on the mug (x=6..9, y=9..12)
+  const hPulse = Math.min(1.4, 0.8 + bassE * 0.45 + beat * 0.45);
+  for (const [hx, hy] of [[6,9],[9,9],[6,10],[7,10],[8,10],[9,10],[7,11],[8,11],[7,12]]) {
+    setPx(buf, hx, hy, 255 * hPulse, 235 * hPulse, 185 * hPulse);
+  }
+
+  // Twinkling golden Xmas-market fairy sparkles on highs
+  for (let k = 0; k < 4; k++) {
+    const sx = [1, 14, 2, 14][k];
+    const sy = [2, 3, 12, 6][k];
+    const tw = Math.max(0, Math.sin(ts * 5.5 + k * 2.1)) * (0.3 + highE * 0.8 + beat * 0.3);
+    addPx(buf, sx, sy, 255 * tw, 205 * tw, 85 * tw);
+  }
+}
+
+// ─── Scene Registry ───────────────────────────────────────────────────────────
+const SCENES = [
+  { name: 'Candlelit Pine Tree', style: 'Bass hearth · Mid ornaments · High snow', key: '1', render: renderCozyTree },
+  { name: 'Four Advent Candles', style: 'Sub / Low / Mid / High independent flames', key: '2', render: renderAdventCandles },
+  { name: 'Snow Globe Cabin',    style: 'Hearth windows · Chimney smoke · Snow', key: '3', render: renderAlpineCabin },
+  { name: 'Fairy-Light Garland', style: '12-band warm bokeh bulbs · Beat wave', key: '4', render: renderFairyGarland },
+  { name: 'Nordic Winter Aurora', style: 'Silky hygge aurora · Starlight · Pines', key: '5', render: renderNordicAurora },
+  { name: 'Cozy Snowfall',       style: '3-layer parallax snow · Warm lantern · Breeze', key: '6', render: renderCozySnowfall },
+  { name: 'Golden Reindeer',     style: 'Shimmering gold Rudolph · Pulsing red nose', key: '7', render: renderGoldenReindeer },
+  { name: 'Dancing Santa',       style: 'Bopping Santa · Floppy pom-pom · Rosy cheeks', key: '8', render: renderDancingSanta },
+  { name: 'Jingle Bells',        style: 'Swinging gold bells · Red bow · Chime sparkles', key: '9', render: renderJingleBells },
+  { name: 'Glühwein Mug',        style: 'Steaming spiced wine · Cinnamon · Pulsing heart', key: '0', render: renderGluehweinMug },
+];
+
+let activeSceneIdx = 0;
+let autoCycleEnabled = false;
+let autoCycleBeats = 32;
+let beatsSinceSwitch = 0;
+
+function selectScene(idx) {
+  activeSceneIdx = ((idx % SCENES.length) + SCENES.length) % SCENES.length;
+  beatsSinceSwitch = 0;
+  document.querySelectorAll('.scene-card').forEach((el, i) => el.classList.toggle('active', i === activeSceneIdx));
+  document.getElementById('stageMeta').textContent = `${SCENES[activeSceneIdx].key} · ${SCENES[activeSceneIdx].name}`;
+}
+
+function onBeatCallback() {
+  if (!autoCycleEnabled) return;
+  beatsSinceSwitch++;
+  if (beatsSinceSwitch >= autoCycleBeats) {
+    selectScene(activeSceneIdx + 1);
+  }
+}
+
+// ─── Cozy Post-FX (Warmth, Extra Snow, Sparkle Gust, Color Moods) ────────────
+const fx = { snow: false, warm: true, freeze: false };
+let sparkleHeld = false;
+
+const MOODS = [
+  { name: 'Original', fn: null },
+  { name: 'Candlelight', fn: (r, g, b) => [clamp8(r * 1.12), clamp8(g * 0.90), clamp8(b * 0.62)] },
+  { name: 'Mulled Wine', fn: (r, g, b) => [clamp8(r * 1.15 + b * 0.18), clamp8(g * 0.72), clamp8(b * 0.78)] },
+  { name: 'Nordic Frost', fn: (r, g, b) => [clamp8(r * 0.85), clamp8(g * 1.02), clamp8(b * 1.18)] },
+  { name: 'Evergreen', fn: (r, g, b) => [clamp8(r * 0.88), clamp8(g * 1.12), clamp8(b * 0.82)] },
+];
+let moodIdx = 0;
+
+const extraSnow = Array.from({ length: 16 }, (_, i) => ({
+  x: (i * 3.1) % 16,
+  y: (i * 2.3) % 16,
+  sp: 0.9 + (i % 4) * 0.35,
+  ph: i * 1.4,
+}));
+
+function toggleFx(key) {
+  fx[key] = !fx[key];
+  const map = { snow: 'fxSnow', warm: 'fxWarm', freeze: 'fxFreeze' };
+  document.getElementById(map[key])?.classList.toggle('on', fx[key]);
+}
+function setSparkleHold(on) {
+  sparkleHeld = !!on;
+  document.getElementById('fxSparkle')?.classList.toggle('on', sparkleHeld);
+}
+function cycleMood() {
+  moodIdx = (moodIdx + 1) % MOODS.length;
+  document.getElementById('moodName').textContent = MOODS[moodIdx].name;
+  document.getElementById('fxMood')?.classList.toggle('on', moodIdx !== 0);
+}
+function toggleAutoCycle() {
+  autoCycleEnabled = !autoCycleEnabled;
+  document.getElementById('fxAuto')?.classList.toggle('on', autoCycleEnabled);
+}
+
+const rawFrame = new Uint8Array(768);
+const fxFrame = new Uint8Array(768);
+
+function applyPostFx(nowMs, dt) {
+  fxFrame.set(rawFrame);
+
+  // Optional extra snowfall overlay across any scene
+  if (fx.snow) {
+    const t = nowMs / 1000;
+    for (const fl of extraSnow) {
+      fl.y = (fl.y + dt * speedMul * fl.sp * (1.2 + audioState.high * 1.2)) % 16;
+      const fxPos = (fl.x + Math.sin(t * 1.3 + fl.ph) * 0.9 + 16) % 16;
+      addPx(fxFrame, Math.round(fxPos), Math.floor(fl.y), 145, 160, 185);
+    }
+  }
+
+  // Hold Space: cozy golden sparkle gust (replaces harsh strobe!)
+  if (sparkleHeld) {
+    const t = nowMs / 1000;
+    for (let k = 0; k < 18; k++) {
+      const sx = Math.floor((Math.sin(k * 7.3 + t * 5.2) * 0.5 + 0.5) * 16);
+      const sy = Math.floor((Math.cos(k * 5.9 - t * 4.4) * 0.5 + 0.5) * 16);
+      addPx(fxFrame, sx, sy, 235, 195, 95);
+    }
+  }
+
+  // Optional cozy color mood
+  const moodFn = MOODS[moodIdx].fn;
+  if (moodFn) {
+    for (let i = 0; i < 768; i += 3) {
+      const [r, g, b] = moodFn(fxFrame[i], fxFrame[i + 1], fxFrame[i + 2]);
+      fxFrame[i] = r; fxFrame[i + 1] = g; fxFrame[i + 2] = b;
+    }
+  }
+
+  // Warm LED white-balance compensation (counters Ditoo's cool blue/green LED shift)
+  if (fx.warm && warmthVal > 0.001) {
+    const rMul = 1 + warmthVal * 0.22;
+    const gMul = 1 - warmthVal * 0.16;
+    const bMul = Math.max(0.40, 1 - warmthVal * 0.48);
+    for (let i = 0; i < 768; i += 3) {
+      fxFrame[i] = clamp8(fxFrame[i] * rMul);
+      fxFrame[i + 1] = clamp8(fxFrame[i + 1] * gMul);
+      fxFrame[i + 2] = clamp8(fxFrame[i + 2] * bMul);
+    }
+  }
+}
+
+// ─── Stage Rendering & Ditoo Streaming Loop ───────────────────────────────────
+const stageCanvas = document.getElementById('stageCanvas');
+const specCanvas = document.getElementById('specCanvas');
+const specCtx = specCanvas.getContext('2d');
+
+function drawStage(cv, buf768) {
+  const ctx = cv.getContext('2d');
+  const img = cv._imgData || (cv._imgData = ctx.createImageData(16, 16));
+  const d = img.data;
+  for (let i = 0, j = 0; i < 256; i++, j += 3) {
+    d[i * 4] = buf768[j];
+    d[i * 4 + 1] = buf768[j + 1];
+    d[i * 4 + 2] = buf768[j + 2];
+    d[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function drawSpectrumUi() {
+  specCtx.fillStyle = '#10090c';
+  specCtx.fillRect(0, 0, 150, 34);
+  for (let i = 0; i < 16; i++) {
+    const x = 3 + i * 9;
+    const h = Math.round(audioState.bands[i] * 30);
+    specCtx.fillStyle = i < 4 ? '#d9465a' : (i < 11 ? '#f6c453' : '#3fa66b');
+    specCtx.fillRect(x, 32 - h, 7, h);
+    const pkY = Math.max(1, 31 - Math.round(audioState.peaks[i] * 30));
+    specCtx.fillStyle = '#fff3d6';
+    specCtx.fillRect(x, pkY, 7, 1);
+  }
+  document.getElementById('bSub').style.height = Math.round(audioState.sub * 100) + '%';
+  document.getElementById('bLow').style.height = Math.round(audioState.low * 100) + '%';
+  document.getElementById('bMid').style.height = Math.round(audioState.mid * 100) + '%';
+  document.getElementById('bHigh').style.height = Math.round(audioState.high * 100) + '%';
+  document.getElementById('beatLed').classList.toggle('on', audioState.beat > 0.42);
+  document.getElementById('bpmReadout').textContent = `${audioState.bpm || '---'} BPM`;
+}
+
+// Build Scene selector cards with live preview thumbnails
+const scenesGrid = document.getElementById('scenesGrid');
+const thumbBuf = new Uint8Array(768);
+SCENES.forEach((sc, idx) => {
+  const card = document.createElement('div');
+  card.id = 'scene_' + idx;
+  card.className = 'scene-card' + (idx === 0 ? ' active' : '');
+  card.onclick = () => selectScene(idx);
+  const kbd = document.createElement('span');
+  kbd.className = 'key-badge';
+  kbd.textContent = sc.key;
+  const cv = document.createElement('canvas');
+  cv.className = 'thumb';
+  cv.width = 16; cv.height = 16;
+  cv.id = 'thumb_' + idx;
+  const nm = document.createElement('div');
+  nm.className = 'sname';
+  nm.textContent = sc.name;
+  const st = document.createElement('div');
+  st.className = 'sstyle';
+  st.textContent = sc.style;
+  card.appendChild(kbd);
+  card.appendChild(cv);
+  card.appendChild(nm);
+  card.appendChild(st);
+  scenesGrid.appendChild(card);
+
+  sc.render(thumbBuf, 2.2, 0.03, {
+    bands: new Float32Array([0.75,0.7,0.65,0.6,0.72,0.58,0.55,0.68,0.6,0.5,0.52,0.62,0.65,0.55,0.48,0.6]),
+    peaks: new Float32Array(16).fill(0.75),
+    sub: 0.72, low: 0.68, mid: 0.62, high: 0.58, rms: 0.65, beat: 0.45, beatCount: idx + 1,
+  });
+  drawStage(cv, thumbBuf);
+});
+
+let frameInFlight = false;
+let lastFrameSentMs = 0;
+let sentCount = 0;
+let lastFpsStamp = performance.now();
+let measuredFps = 0;
+let lastRttMs = 0;
+
+function toggleStream() {
+  streamEnabled = !streamEnabled;
+  const btn = document.getElementById('streamBtn');
+  btn.textContent = streamEnabled ? '📡 Stream: ON' : '⏸️ Stream: PAUSED';
+  btn.classList.toggle('active', streamEnabled);
+}
+
+function setStreamEnabled(on) {
+  streamEnabled = !!on;
+  const btn = document.getElementById('streamBtn');
+  btn.textContent = streamEnabled ? '📡 Stream: ON' : '⏸️ Stream: PAUSED';
+  btn.classList.toggle('active', streamEnabled);
+}
+
+function _quantizeFrame256(buf768) {
+  // Quantize to 5-level/channel steps (~25-45 colors) so 16-20 frames fit cleanly in Ditoo flash
+  const q = (v) => Math.min(255, Math.round(v / 32) * 32);
+  const out = new Array(256);
+  for (let i = 0, j = 0; i < 256; i++, j += 3) {
+    out[i] = [q(buf768[j]), q(buf768[j + 1]), q(buf768[j + 2])];
+  }
+  return out;
+}
+
+function _captureSceneFrames(scene, mode) {
+  const frames = [];
+  const savedRaw = new Uint8Array(rawFrame);
+  const savedFx = new Uint8Array(fxFrame);
+  const count = mode === 'reactive' ? 16 : 20;
+
+  for (let i = 0; i < count; i++) {
+    let lv, beat, tSim;
+    if (mode === 'reactive') {
+      // 16 progressive audio-level frames from quiet (0.0) to loud peak (1.0)
+      lv = i === 0 ? 0.05 : Math.min(1.0, Math.pow(i / 14.5, 0.82));
+      beat = i >= 12 ? (i - 11) / 4 : 0.0;
+      tSim = 1.0 + i * 0.22;
+    } else {
+      // Smooth 20-frame looping animation
+      const ph = (i / count) * Math.PI * 2;
+      lv = 0.42 + 0.35 * Math.sin(ph);
+      beat = Math.max(0, Math.sin(ph * 2)) * 0.65;
+      tSim = 1.0 + i * 0.16;
+    }
+    const bands = new Float32Array(16);
+    for (let b = 0; b < 16; b++) {
+      bands[b] = Math.min(1.0, Math.max(0.0, lv * (0.72 + 0.38 * Math.sin(i * 0.65 + b * 0.75))));
+    }
+    const fakeAudio = {
+      bands,
+      peaks: bands,
+      sub: lv * 0.95,
+      low: lv * 0.9,
+      mid: lv * 0.85,
+      high: lv * 0.88,
+      rms: lv,
+      beat,
+      beatCount: i,
+    };
+    scene.render(rawFrame, tSim, 0.16, fakeAudio);
+    applyPostFx(tSim * 1000, 0.16);
+    frames.push(_quantizeFrame256(fxFrame));
+  }
+
+  rawFrame.set(savedRaw);
+  fxFrame.set(savedFx);
+  return frames;
+}
+
+async function uploadSceneLoop() {
+  const sc = SCENES[activeSceneIdx];
+  const st = document.getElementById('uploadStatus');
+  const btn = document.getElementById('btnUploadLoop');
+  setStreamEnabled(false); // pause live stream so standalone loop stays visible on Ditoo
+  btn.disabled = true;
+  st.textContent = `⏳ Uploading 20-frame loop "${sc.name}" (0x49)…`;
+  try {
+    const frames = _captureSceneFrames(sc, 'loop');
+    const res = await fetch('/api/anim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ frames, duration_ms: 160 }),
+    });
+    const j = await res.json();
+    if (res.ok && j.ok) {
+      st.textContent = `✅ Stored "${sc.name}" loop on Ditoo (${j.frames} frames, ${j.bytes} B · Stream paused so it plays standalone!)`;
+    } else {
+      st.textContent = `❌ Upload failed: ${j.error || res.status}`;
+    }
+  } catch (e) {
+    st.textContent = `❌ Upload error: ${e.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function uploadSceneReactive() {
+  const sc = SCENES[activeSceneIdx];
+  const slot = Number(document.getElementById('xmasSlotSel').value || 13);
+  const st = document.getElementById('uploadStatus');
+  const btn = document.getElementById('btnUploadReactive');
+  setStreamEnabled(false); // pause live stream so standalone 0xB7 visualizer stays active on Ditoo
+  btn.disabled = true;
+  st.textContent = `⏳ Storing "${sc.name}" into Ditoo Slot ${slot} (Viz #${11 + slot}, 0xB7)…`;
+  try {
+    const frames = _captureSceneFrames(sc, 'reactive');
+    const res = await fetch('/api/sound_reactive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        frames,
+        slot,
+        duration_ms: 500,
+        label: sc.name,
+      }),
+    });
+    const j = await res.json();
+    if (res.ok && j.ok) {
+      st.textContent = `✅ Stored "${sc.name}" in Slot ${j.slot} (Viz #${j.viz_id}, ${j.bytes} B) — reacts to Ditoo audio standalone!`;
+    } else {
+      st.textContent = `❌ Upload failed: ${j.error || res.status}`;
+    }
+  } catch (e) {
+    st.textContent = `❌ Upload error: ${e.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+let brightTimer = null;
+function setHardwareBrightness(val) {
+  document.getElementById('vBright').textContent = `${val}%`;
+  if (brightTimer) clearTimeout(brightTimer);
+  brightTimer = setTimeout(() => {
+    fetch('/api/cmd', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'brightness', level: Number(val) })
+    }).catch(() => {});
+  }, 120);
+}
+
+function updateSliders() {
+  gainVal = Number(document.getElementById('rGain').value);
+  reactivity = Number(document.getElementById('rReact').value);
+  warmthVal = Number(document.getElementById('rWarmth').value);
+  speedMul = Number(document.getElementById('rSpeed').value);
+  targetFps = Number(document.getElementById('rFps').value);
+  document.getElementById('vGain').textContent = gainVal.toFixed(1) + '×';
+  document.getElementById('vReact').textContent = reactivity.toFixed(1) + '×';
+  document.getElementById('vWarmth').textContent = warmthVal.toFixed(2);
+  document.getElementById('vSpeed').textContent = speedMul.toFixed(1) + '×';
+  document.getElementById('vFps').textContent = String(targetFps);
+}
+
+async function sendCurrentFrameToDitoo(nowMs) {
+  if (!streamEnabled || document.hidden || frameInFlight) return;
+  const intervalMs = 1000 / Math.max(4, targetFps);
+  if (nowMs - lastFrameSentMs < intervalMs) return;
+  lastFrameSentMs = nowMs;
+  frameInFlight = true;
+
+  const pixels = new Array(256);
+  const q4 = (v) => Math.min(255, Math.round(v / 16) * 16);
+  for (let i = 0, j = 0; i < 256; i++, j += 3) {
+    // 4-bit color quantization keeps RFCOMM palette tiny (<80 colors, never >=256)
+    pixels[i] = [q4(fxFrame[j]), q4(fxFrame[j + 1]), q4(fxFrame[j + 2])];
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 1200);
+  const t0 = performance.now();
+  try {
+    await fetch('/api/frame', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pixels,
+        state: 'XMAS',
+        label: 'Xmas: ' + SCENES[activeSceneIdx].name,
+      }),
+      signal: ctrl.signal,
+    });
+    lastRttMs = Math.round(performance.now() - t0);
+    sentCount++;
+    if (nowMs - lastFpsStamp >= 1000) {
+      measuredFps = Math.round((sentCount * 1000) / (nowMs - lastFpsStamp));
+      sentCount = 0;
+      lastFpsStamp = nowMs;
+    }
+    document.getElementById('streamStats').textContent =
+      `Streaming @ ${measuredFps} FPS (target ${targetFps}) · RTT ${lastRttMs} ms`;
+  } catch (e) {
+    document.getElementById('streamStats').textContent = 'Waiting for Ditoo / Hub…';
+  } finally {
+    clearTimeout(timer);
+    frameInFlight = false;
+  }
+}
+
+// ─── 🎁 8-Bit Surprise Jingles & Present Unwrap Animation ────────────────────
+const NOTE_FREQ = {
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, Bb4: 466.16, B4: 493.88,
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, A5: 880.00, B5: 987.77, C6: 1046.50,
+  C3: 130.81, F3: 174.61, G3: 196.00, A3: 220.00,
+};
+
+// [note, durationInSteps, bassNote]
+const JINGLES_8BIT = [
+  {
+    name: 'Jingle Bells',
+    stepSec: 0.145,
+    notes: [
+      ['E5',1,'C3'], ['E5',1,null], ['E5',2,'G3'],
+      ['E5',1,'C3'], ['E5',1,null], ['E5',2,'G3'],
+      ['E5',1,'C3'], ['G5',1,null], ['C5',1.5,'G3'], ['D5',0.5,null],
+      ['E5',4,'C3'],
+      ['F5',1,'F3'], ['F5',1,null], ['F5',1.5,'F3'], ['F5',0.5,null],
+      ['F5',1,'C3'], ['E5',1,null], ['E5',1,'G3'], ['E5',1,null],
+      ['G5',1,'G3'], ['G5',1,null], ['F5',1,'G3'], ['D5',1,null],
+      ['C5',4,'C3'],
+    ],
+  },
+  {
+    name: 'We Wish You a Merry Xmas',
+    stepSec: 0.165,
+    notes: [
+      ['D4',1,'G3'], ['G4',1,'G3'], ['G4',0.5,null], ['A4',0.5,null], ['G4',0.5,null], ['Fs5',0.5,null],
+      ['E4',1,'C3'], ['E4',1,'C3'], ['E4',1,null],
+      ['A4',1,'F3'], ['A4',0.5,null], ['B4',0.5,null], ['A4',0.5,null], ['G4',0.5,null],
+      ['Fs5',1,'D4'], ['D4',1,null], ['D4',1,null],
+      ['B4',1,'G3'], ['B4',0.5,null], ['C5',0.5,null], ['B4',0.5,null], ['A4',0.5,null],
+      ['G4',1,'C3'], ['E4',1,null], ['D4',0.5,null], ['D4',0.5,null],
+      ['E4',1,'C3'], ['A4',1,'D4'], ['Fs5',1,'D4'], ['G4',3,'G3'],
+    ],
+  },
+  {
+    name: 'Deck the Halls',
+    stepSec: 0.15,
+    notes: [
+      ['G5',1.5,'C3'], ['F5',0.5,null], ['E5',1,'G3'], ['D5',1,null],
+      ['C5',1,'C3'], ['D5',1,null], ['E5',1,'G3'], ['C5',1,null],
+      ['D5',0.5,'G3'], ['E5',0.5,null], ['F5',0.5,null], ['D5',0.5,null],
+      ['E5',1.5,'C3'], ['D5',0.5,null], ['C5',1,'G3'], ['B4',1,null],
+      ['C5',3,'C3'],
+    ],
+  },
+  {
+    name: 'Silent Night Music Box',
+    stepSec: 0.21,
+    notes: [
+      ['G4',1.5,'C3'], ['A4',0.5,null], ['G4',1,null], ['E4',3,'C3'],
+      ['G4',1.5,'C3'], ['A4',0.5,null], ['G4',1,null], ['E4',3,'C3'],
+      ['D5',2,'G3'], ['D5',1,null], ['B4',3,'G3'],
+      ['C5',2,'C3'], ['C5',1,null], ['G4',3,'C3'],
+    ],
+  },
+  {
+    name: '8-Bit Treasure Fanfare',
+    stepSec: 0.135,
+    notes: [
+      ['G4',1,'C3'], ['A4',1,'C3'], ['B4',1,'G3'], ['C5',1,'G3'],
+      ['D5',1,'F3'], ['E5',1,'F3'], ['Fs5',1,'G3'], ['G5',1.5,'G3'],
+      ['E5',0.5,null], ['G5',0.5,null], ['C6',4.5,'C3'],
+    ],
+  },
+];
+
+let jingleCtx = null;
+let lastJingleIdx = -1;
+let lastGiftIdx = -1;
+
+function play8BitJingle(jingle) {
+  try {
+    if (!jingleCtx) jingleCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (jingleCtx.state === 'suspended') jingleCtx.resume();
+    const ctx = jingleCtx;
+    const now = ctx.currentTime + 0.03;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.18, now);
+    master.connect(ctx.destination);
+
+    let cursor = now;
+    const step = jingle.stepSec;
+    for (const [note, len, bass] of jingle.notes) {
+      const dur = len * step;
+      const freq = NOTE_FREQ[note];
+      if (freq) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, cursor);
+        g.gain.setValueAtTime(0.001, cursor);
+        g.gain.linearRampToValueAtTime(0.65, cursor + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.08, cursor + Math.max(0.04, dur * 0.9));
+        g.gain.linearRampToValueAtTime(0.0001, cursor + dur);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(cursor);
+        osc.stop(cursor + dur + 0.02);
+      }
+      if (bass && NOTE_FREQ[bass]) {
+        const bOsc = ctx.createOscillator();
+        const bG = ctx.createGain();
+        bOsc.type = 'triangle';
+        bOsc.frequency.setValueAtTime(NOTE_FREQ[bass], cursor);
+        bG.gain.setValueAtTime(0.001, cursor);
+        bG.gain.linearRampToValueAtTime(0.55, cursor + 0.015);
+        bG.gain.exponentialRampToValueAtTime(0.001, cursor + Math.min(0.45, dur * 1.4));
+        bOsc.connect(bG);
+        bG.connect(master);
+        bOsc.start(cursor);
+        bOsc.stop(cursor + Math.min(0.48, dur * 1.45));
+      }
+      cursor += dur;
+    }
+  } catch (e) {}
+}
+
+const WRAP_STYLES = [
+  { box: [215, 42, 54],  rib: [255, 205, 65] }, // Berry Red + Gold
+  { box: [38, 148, 82],  rib: [235, 58, 68] },  // Pine Green + Red
+  { box: [56, 108, 195], rib: [240, 244, 255] }, // Frost Blue + Silver
+  { box: [152, 52, 138], rib: [255, 210, 88] }, // Mulled Plum + Gold
+];
+
+// 5 cute 16x16 pixel-art surprise gifts (10x10 sprite centered at x+3, y+3)
+const GIFT_SPRITES = [
+  {
+    name: 'Tiny Snowman',
+    palette: { W: [235,244,255], O: [255,135,35], R: [225,45,55], K: [25,25,35], B: [75,45,25] },
+    rows: [
+      '...KKKK...',
+      '..KKKKKK..',
+      '...WWWW...',
+      '..WKWWKW..',
+      '...WWO....',
+      '..RRRRRR..',
+      '..WWWWWW..',
+      '.BWWKWWWB.',
+      '..WWWWWW..',
+      '...WWWW...',
+    ],
+  },
+  {
+    name: 'Candy Cane',
+    palette: { R: [235,45,58], W: [248,244,240], G: [55,175,90] },
+    rows: [
+      '...RWRW...',
+      '..WR..RW..',
+      '..R....W..',
+      '..W...RG..',
+      '.....GWR..',
+      '.....RW...',
+      '....WR....',
+      '...RW.....',
+      '..WR......',
+      '..R.......',
+    ],
+  },
+  {
+    name: 'Gingerbread Heart',
+    palette: { B: [185,112,52], I: [252,242,225], R: [235,55,68], G: [65,185,95] },
+    rows: [
+      '.III..III.',
+      'IBBBIIBBBI',
+      'IBRBBBBGBI',
+      'IBBBBBBBBI',
+      'IBBBIIBBBI',
+      '.IBBBBBBI.',
+      '..IBBBBI..',
+      '...IBBI...',
+      '....II....',
+      '..........',
+    ],
+  },
+  {
+    name: 'Golden Star',
+    palette: { Y: [255,215,65], L: [255,245,170], O: [235,145,35] },
+    rows: [
+      '....YY....',
+      '....YL....',
+      '...YLLY...',
+      'YYYYLLYYYY',
+      '.YYLLLLYY.',
+      '..YYLLYY..',
+      '..YLOOLY..',
+      '.YYO..OYY.',
+      '.YO....OY.',
+      '..........',
+    ],
+  },
+  {
+    name: '8-Bit Jingle Bell',
+    palette: { Y: [255,205,58], L: [255,242,165], O: [195,125,28], R: [230,48,60] },
+    rows: [
+      '....RR....',
+      '...RRRR...',
+      '...YYYY...',
+      '..YYLLYY..',
+      '..YYLLYY..',
+      '.YYYLLYYY.',
+      '.YYYYYYYY.',
+      'OOOOOOOOOO',
+      '....OO....',
+      '..........',
+    ],
+  },
+];
+
+let presentState = {
+  active: false,
+  startMs: 0,
+  durationMs: 3600,
+  wrapIdx: 0,
+  giftIdx: 0,
+  jingleName: '',
+  confetti: [],
+};
+
+function openPresentSurprise() {
+  let ji = Math.floor(Math.random() * JINGLES_8BIT.length);
+  if (ji === lastJingleIdx) ji = (ji + 1) % JINGLES_8BIT.length;
+  lastJingleIdx = ji;
+
+  let gi = Math.floor(Math.random() * GIFT_SPRITES.length);
+  if (gi === lastGiftIdx) gi = (gi + 1) % GIFT_SPRITES.length;
+  lastGiftIdx = gi;
+
+  const jingle = JINGLES_8BIT[ji];
+  const confetti = Array.from({ length: 18 }, (_, i) => {
+    const ang = (i / 18) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+    const sp = 3.2 + Math.random() * 5.2;
+    const cols = [[255,215,65], [235,60,72], [70,210,120], [130,210,255], [255,155,65]];
+    return {
+      x: 7.5, y: 7.5,
+      vx: Math.cos(ang) * sp,
+      vy: Math.sin(ang) * sp - 2.2,
+      col: cols[i % cols.length],
+    };
+  });
+
+  presentState = {
+    active: true,
+    startMs: performance.now(),
+    durationMs: 3600,
+    wrapIdx: Math.floor(Math.random() * WRAP_STYLES.length),
+    giftIdx: gi,
+    jingleName: jingle.name,
+    confetti,
+  };
+
+  play8BitJingle(jingle);
+  triggerManualBeat();
+  document.getElementById('stageMeta').textContent = `🎁 ${GIFT_SPRITES[gi].name} · ${jingle.name}!`;
+}
+
+function renderPresentSurprise(buf, nowMs, dt) {
+  const elapsed = (nowMs - presentState.startMs) / 1000;
+  if (elapsed >= presentState.durationMs / 1000) {
+    presentState.active = false;
+    document.getElementById('stageMeta').textContent = `${SCENES[activeSceneIdx].key} · ${SCENES[activeSceneIdx].name}`;
+    return false;
+  }
+
+  // Cozy warm dark velvet background
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const v = 1 - Math.hypot(x - 7.5, y - 7.5) / 14;
+      setPx(buf, x, y, 20 + v * 18, 10 + v * 10, 16 + v * 12);
+    }
+  }
+
+  const wrap = WRAP_STYLES[presentState.wrapIdx];
+  if (elapsed < 0.9) {
+    // Phase 1: Wiggling wrapped gift box!
+    const shake = Math.round(Math.sin(elapsed * 38) * (0.6 + elapsed * 1.1));
+    const hop = elapsed > 0.65 ? -Math.round(Math.sin((elapsed - 0.65) * 16) * 1.5) : 0;
+    addGlow(buf, 7.5 + shake, 9 + hop, 5.5, 255, 190, 75, 0.25 + elapsed * 0.3);
+
+    // Box body (x=4..11, y=6..13)
+    for (let y = 6; y <= 13; y++) {
+      for (let x = 4; x <= 11; x++) {
+        const isRibbon = (x === 7 || x === 8 || y === 9);
+        const col = isRibbon ? wrap.rib : wrap.box;
+        setPx(buf, x + shake, y + hop, col[0], col[1], col[2]);
+      }
+    }
+    // Box lid (x=3..12, y=5..6)
+    for (let x = 3; x <= 12; x++) {
+      const isRib = (x === 7 || x === 8);
+      const col = isRib ? wrap.rib : wrap.box;
+      setPx(buf, x + shake, 5 + hop, Math.min(255, col[0] * 1.15), Math.min(255, col[1] * 1.15), Math.min(255, col[2] * 1.15));
+    }
+    // Cute ribbon bow on top
+    setPx(buf, 6 + shake, 4 + hop, wrap.rib[0], wrap.rib[1], wrap.rib[2]);
+    setPx(buf, 9 + shake, 4 + hop, wrap.rib[0], wrap.rib[1], wrap.rib[2]);
+    setPx(buf, 7 + shake, 4 + hop, 255, 245, 195);
+    setPx(buf, 8 + shake, 4 + hop, 255, 245, 195);
+  } else {
+    // Phase 2 & 3: Pop + Confetti + Bouncing 16x16 Surprise Gift!
+    const t2 = elapsed - 0.9;
+    const glowR = Math.max(3.5, 6.5 - t2 * 0.8);
+    addGlow(buf, 7.5, 7.5, glowR, 255, 200, 85, 0.45 + 0.2 * Math.sin(t2 * 9));
+
+    // Flying confetti
+    for (const c of presentState.confetti) {
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.vy += 6.5 * dt; // gentle gravity
+      const fade = Math.max(0, 1 - t2 * 0.48);
+      if (fade > 0.05) {
+        addPx(buf, Math.round(c.x), Math.round(c.y), c.col[0] * fade, c.col[1] * fade, c.col[2] * fade);
+      }
+    }
+
+    // Pop-in bounce for the surprise sprite
+    const bounce = Math.round(Math.sin(t2 * 7.5) * 0.9);
+    const gift = GIFT_SPRITES[presentState.giftIdx];
+    for (let r = 0; r < gift.rows.length; r++) {
+      const row = gift.rows[r];
+      for (let c = 0; c < row.length; c++) {
+        const ch = row[c];
+        if (ch === '.') continue;
+        const rgb = gift.palette[ch];
+        if (!rgb) continue;
+        setPx(buf, c + 3, r + 3 + bounce, rgb[0], rgb[1], rgb[2]);
+      }
+    }
+
+    // Twinkling corner sparkles
+    for (let k = 0; k < 4; k++) {
+      const spX = [1, 14, 2, 13][k];
+      const spY = [2, 2, 13, 13][k];
+      const tw = Math.max(0, Math.sin(t2 * 9 + k * 1.7));
+      addPx(buf, spX, spY, 255 * tw, 235 * tw, 150 * tw);
+    }
+  }
+  return true;
+}
+
+let lastLoopMs = performance.now();
+function loop(nowMs) {
+  const dt = Math.min(0.08, Math.max(0.004, (nowMs - lastLoopMs) / 1000));
+  lastLoopMs = nowMs;
+  if (!document.hidden) {
+    sampleAudio(nowMs, dt);
+    if (presentState.active) {
+      renderPresentSurprise(rawFrame, nowMs, dt);
+    } else if (!fx.freeze) {
+      SCENES[activeSceneIdx].render(rawFrame, nowMs / 1000, dt, audioState);
+    }
+    applyPostFx(nowMs, dt);
+    drawStage(stageCanvas, fxFrame);
+    drawSpectrumUi();
+    sendCurrentFrameToDitoo(nowMs);
+  }
+  requestAnimationFrame(loop);
+}
+
+// Physical Ditoo buttons + Ping status
+let pingBusy = false;
+setInterval(async () => {
+  if (document.hidden || pingBusy) return;
+  pingBusy = true;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 1500);
+  try {
+    const [pRes, eRes] = await Promise.all([
+      fetch('/api/ping', { signal: ctrl.signal }),
+      fetch('/api/events', { signal: ctrl.signal }),
+    ]);
+    const pj = await pRes.json();
+    const ej = await eRes.json();
+    const pill = document.getElementById('connPill');
+    pill.textContent = pj.connected ? 'Ditoo Connected (SPP)' : 'Hub Ready (connects on stream)';
+    pill.className = 'pill ' + (pj.connected ? 'ok' : '');
+    if (ej && Array.isArray(ej.events)) {
+      for (const ev of ej.events) {
+        if (ev === 'prev') selectScene(activeSceneIdx - 1);
+        else if (ev === 'next' || ev === 'sun') selectScene(activeSceneIdx + 1);
+        else if (ev === 'lever') openPresentSurprise();
+      }
+    }
+  } catch (e) {
+    const pill = document.getElementById('connPill');
+    pill.textContent = 'Hub Offline';
+    pill.className = 'pill err';
+  } finally {
+    clearTimeout(timer);
+    pingBusy = false;
+  }
+}, 240);
+
+// Keyboard Shortcuts
+window.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+  const k = e.key.toLowerCase();
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!e.repeat) setSparkleHold(true);
+  } else if (k >= '1' && k <= '9') {
+    selectScene(Number(k) - 1);
+  } else if (k === '0') {
+    selectScene(9);
+  } else if (k === 'arrowleft') {
+    e.preventDefault(); selectScene(activeSceneIdx - 1);
+  } else if (k === 'arrowright') {
+    e.preventDefault(); selectScene(activeSceneIdx + 1);
+  } else if (k === 's') { toggleFx('snow'); }
+  else if (k === 'w') { toggleFx('warm'); }
+  else if (k === 'f') { toggleFx('freeze'); }
+  else if (k === 'p') { cycleMood(); }
+  else if (k === 'a') { toggleAutoCycle(); }
+  else if (k === 't') { triggerManualBeat(); }
+  else if (k === 'g') { openPresentSurprise(); }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') { e.preventDefault(); setSparkleHold(false); }
+});
+window.addEventListener('blur', () => setSparkleHold(false));
+
+// Unlock Web Audio on first click/tap so physical Ditoo Lever can play 8-bit jingles
+function unlockJingleAudio() {
+  try {
+    if (!jingleCtx) jingleCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (jingleCtx.state === 'suspended') jingleCtx.resume();
+  } catch (e) {}
+}
+window.addEventListener('pointerdown', unlockJingleAudio, { once: true });
+window.addEventListener('keydown', unlockJingleAudio, { once: true });
+
+updateAudioButtons();
+updateSliders();
+refreshMicDevices();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

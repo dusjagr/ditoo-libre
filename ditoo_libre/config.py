@@ -137,6 +137,8 @@ def load_config(config_path: Optional[str] = None) -> Dict[str, Any]:
         cfg["channel"] = int(os.environ["DITOO_CHANNEL"])
     if os.environ.get("DITOO_BRIGHTNESS"):
         cfg["brightness"] = int(os.environ["DITOO_BRIGHTNESS"])
+    if os.environ.get("DITOO_WEB_HOST"):
+        cfg["web_host"] = os.environ["DITOO_WEB_HOST"].strip()
     if os.environ.get("DITOO_WEB_PORT"):
         cfg["web_port"] = int(os.environ["DITOO_WEB_PORT"])
 

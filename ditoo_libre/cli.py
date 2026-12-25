@@ -296,6 +296,7 @@ def main(argv=None) -> int:
     parser.add_argument("--config", default=None, help="Optional path to custom config.json")
     parser.add_argument("--mac", default=None, help="Override Ditoo Bluetooth MAC address")
     parser.add_argument("--channel", type=int, default=None, help="Override RFCOMM SPP channel (0=auto via SDP; Ditoo=1, DitooPro=2)")
+    parser.add_argument("--host", default=None, help="Override web server bind host (e.g. 0.0.0.0 for LAN/phone access)")
     sub = parser.add_subparsers(dest="cmd", required=False)
 
     sub.add_parser("menu", help="Open interactive TrueColor TUI launcher (default)")
@@ -306,6 +307,7 @@ def main(argv=None) -> int:
 
     sub.add_parser("studio", help="Start 16x16 Pixel Studio & Live Simple Mirror web server (:5004)")
     sub.add_parser("vj", help="Start live microphone FFT & generative VJ Deck (:5004/vj)")
+    sub.add_parser("xmas", help="Start cozy audio-reactive Xmas Deck (:5004/xmas)")
 
     p_kitt = sub.add_parser("kitt", help="Start live audio-reactive Knight Rider K.I.T.T. Voice Box (:5004/kitt)")
     p_kitt.add_argument("--source", default="bt", choices=["bt", "mic", "demo"], help="Audio source (default: bt)")
@@ -377,6 +379,8 @@ def main(argv=None) -> int:
         cfg["mac"] = args.mac
     if args.channel is not None:
         cfg["channel"] = int(args.channel)
+    if args.host:
+        cfg["web_host"] = args.host.strip()
 
     def _start_studio() -> None:
         conn = DitooConnection(cfg["mac"], brightness=int(cfg["brightness"]), channel=int(cfg.get("channel", 0)))
@@ -407,6 +411,10 @@ def main(argv=None) -> int:
         return 0
     if args.cmd == "vj":
         print(f"⚡ Live VJ Deck ready at http://{cfg['web_host']}:{cfg['web_port']}/vj", flush=True)
+        _start_studio()
+        return 0
+    if args.cmd == "xmas":
+        print(f"🎄 Cozy Xmas Deck ready at http://{cfg['web_host']}:{cfg['web_port']}/xmas", flush=True)
         _start_studio()
         return 0
     if args.cmd == "kitt":

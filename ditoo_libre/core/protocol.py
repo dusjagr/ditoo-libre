@@ -665,13 +665,24 @@ class DitooConnection:
             if self.sock is None:
                 return False
             try:
+                # Use a short blocking timeout during sendall so multi-chunk
+                # packets never get truncated mid-frame by BlockingIOError.
+                self.sock.settimeout(0.35)
                 self.sock.sendall(pkt)
                 return True
+            except socket.timeout:
+                return False
             except BlockingIOError:
                 return False
             except OSError:
                 self._close_unlocked()
                 return False
+            finally:
+                if self.sock is not None:
+                    try:
+                        self.sock.setblocking(False)
+                    except Exception:
+                        pass
 
     def send_frame(self, pixels: Sequence[Pixel]) -> bool:
         return self.send_packet(encode_16x16_frame(pixels))
