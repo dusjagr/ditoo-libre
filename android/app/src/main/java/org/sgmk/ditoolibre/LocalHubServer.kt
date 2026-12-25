@@ -409,6 +409,7 @@ class LocalHubServer(
             "/kitt", "/kitt.html" -> sendAsset(out, "kitt.html")
             "/23q", "/23q.html" -> sendAsset(out, "23q.html")
             "/vj", "/vj.html" -> sendAsset(out, "vj.html")
+            "/xmas", "/xmas.html" -> sendAsset(out, "xmas.html")
             "/studio", "/studio.html", "/ditoo_pixel_studio.html" -> sendAsset(out, "studio.html")
             "/simple", "/simple.html" -> sendAsset(out, "simple.html")
             "/audio/jingles/c64_bruce_lee_sid.wav" -> sendAsset(out, "c64_bruce_lee_sid.wav", "audio/wav")
